@@ -305,3 +305,10 @@ credential scoped to the inviting host and the event’s current invitations.
 The per-IP and event-wide attempt limits apply before short-code lookup. Retired
 codes are reserved against reassignment. Rotation and revocation invalidate the
 recipient’s existing RSVP grant and any member pages unlocked with it.
+
+A host-published invitation template shares only the two designs and their
+artwork in the signed-in host library. It never copies the author’s event,
+recipient, RSVP or account records. Recipients’ names and current Household IDs
+are resolved only in the authenticated host’s generation request. Unpublishing
+revokes library and artwork access while preserving the owner’s template and
+independent copies already saved by other hosts.

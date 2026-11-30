@@ -104,10 +104,20 @@ try {
     for (const { page } of pairs) {
       await page.locator(".hero .eyebrow").waitFor();
     }
+    // Removing the top Create control changes the hero's vertical origin.
+    // Compare at the same pixel alignment so text rasterization is comparable.
     const heroScreenshots = await Promise.all(
-      pairs.map(({ page }) =>
-        page.locator(".hero").screenshot({ animations: "disabled" }),
-      ),
+      pairs.map(async ({ page }) => {
+        const hero = page.locator(".hero");
+        const offset = await hero.evaluate((el) => {
+          const y = el.getBoundingClientRect().y;
+          return Math.round(y) - y;
+        });
+        return hero.screenshot({
+          animations: "disabled",
+          style: `.hero { position: relative; top: ${offset}px; }`,
+        });
+      }),
     );
     assert.equal(
       createHash("sha256").update(heroScreenshots[0]).digest("hex"),

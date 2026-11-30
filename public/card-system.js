@@ -1,6 +1,7 @@
 export const cardKinds = ["invitation", "thank-you", "holiday"];
 export const cardFields = [
   "text",
+  "image",
   "household.name",
   "event.title",
   "event.description",
@@ -9,6 +10,7 @@ export const cardFields = [
   "event.address",
   "event.deadline",
   "recipient.name",
+  "recipient.householdName",
   "recipient.first",
   "recipient.last",
   "recipient.address",
@@ -46,9 +48,17 @@ export function renderCard(card, context = {}, qr = "", idPrefix = "") {
     : "";
   const prefix = escapeCard(idPrefix);
   const fields = card.elements
-    .filter((e) => e.field !== "qr" || card.includeQR)
+    .filter(
+      (e) =>
+        (e.field !== "qr" || card.includeQR) &&
+        !(e.whenNoRSVP && context.includeRSVPCard),
+    )
     .map((e) => {
       const index = card.elements.indexOf(e);
+      if (e.field === "image")
+        return e.image
+          ? `<image data-card-element="${index}" href="${escapeCard(e.image)}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" preserveAspectRatio="xMidYMid meet"/>`
+          : "";
       if (e.field === "qr")
         return qr
           ? `<svg data-card-element="${index}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" viewBox="0 0 120 120">${e.qrTransparent ? "" : '<rect data-qr-background="" width="120" height="120" fill="#fff"/>'}<defs><filter id="${prefix}qr-invert-${index}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter><mask id="${prefix}qr-mask-${index}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style="mask-type:luminance"><image href="${escapeCard(qr)}" x="6" y="6" width="108" height="108" filter="url(#${prefix}qr-invert-${index})"/></mask></defs><rect data-qr-modules="" width="120" height="120" fill="${escapeCard(e.qrColor || "#000000")}" mask="url(#${prefix}qr-mask-${index})"/></svg>`
@@ -151,6 +161,7 @@ export function cardTextLines(text, width, fontSize) {
 
 export const cardFieldLabels = {
   text: "Custom text",
+  image: "Image",
   "household.name": "Household name",
   "event.title": "Event title",
   "event.description": "Event description",
@@ -159,22 +170,22 @@ export const cardFieldLabels = {
   "event.address": "Event address",
   "event.deadline": "RSVP deadline",
   "recipient.name": "Recipient name",
+  "recipient.householdName": "Invitee household name",
   "recipient.first": "Recipient first name",
   "recipient.last": "Recipient last name",
   "recipient.address": "Recipient address",
-  "recipient.inviteCode": "Address invite code",
+  "recipient.inviteCode": "Invitee Household ID",
   qr: "QR code",
 };
 
 export function cardBounds(element) {
-  const offset =
-    element.field === "qr"
-      ? 0
-      : element.align === "center"
-        ? element.width / 2
-        : element.align === "right"
-          ? element.width
-          : 0;
+  const offset = ["qr", "image"].includes(element.field)
+    ? 0
+    : element.align === "center"
+      ? element.width / 2
+      : element.align === "right"
+        ? element.width
+        : 0;
   return {
     left: element.x - offset,
     top: element.y,

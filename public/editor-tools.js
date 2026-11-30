@@ -38,11 +38,19 @@ export function featureTools(ctx) {
   } = ctx;
   let editingPrivate = false,
     saveAsPrivate = false,
+    shareTemplate = false,
+    invitationDraft = null,
+    editingRSVP = false,
     backgroundRead = Promise.resolve();
   let cardBaseline = "",
     artworkRevision = 0;
   const draftSignature = () =>
-    JSON.stringify([editingCard, saveAsPrivate, artworkRevision]);
+    JSON.stringify([
+      invitationDraft,
+      saveAsPrivate,
+      shareTemplate,
+      artworkRevision,
+    ]);
   function markCardClean() {
     cardBaseline = draftSignature();
   }
@@ -439,11 +447,15 @@ export function featureTools(ctx) {
     const [records, shared, privateTemplates] = admin
       ? [await api("/api/admin/templates?view=gallery"), [], []]
       : await Promise.all([
-          api("/api/host/cards"),
+          api("/api/host/cards?view=gallery"),
           api("/api/host/shared-templates?view=gallery"),
           api("/api/host/private-templates?view=gallery"),
         ]);
-    const templates = [...shared, ...privateTemplates];
+    const own = new Set(privateTemplates.map((template) => template.id));
+    const templates = [
+      ...shared.filter((template) => !own.has(template.id)),
+      ...privateTemplates,
+    ];
     const preview = (card) =>
       ui`<div class="card-library-preview" style="background-color:${escape(card.color)}">${card.background ? ui`<img src="${escape(card.background)}" alt="" loading="lazy" decoding="async">` : ""}${renderCard({ ...card, background: "", color: "transparent" }, {}, "/card-qr-example.svg", "library-" + card.id + "-")}</div>`;
     state.cardsPageMarkup = ui`${!admin && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p>${admin ? "" : button("new-card", H("Create card / template"), "", "")}<h3>${admin ? C("Shared templates") : C("Saved cards")}</h3><ul>${records.map((r) => ui`<li>${escape(r.name)} ${button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet")}${button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet")}${admin ? preview(r) : ""}</li>`).join("") || M("<li>Nothing saved yet.</li>")}</ul>${admin ? "" : ui`<h3>Start from a template</h3><div class="stack">${templates.map((t) => ui`<div>${button("use-card-template", escape(t.name), `data-id="${t.id}"`)}${preview(t)}</div>`).join("")}</div>`}`;
@@ -501,7 +513,15 @@ export function featureTools(ctx) {
     return "";
   }
   const cardActions = {
-    Card: ["Name", "Type", "Event", "Recipient", "Dimensions", "Save Template"],
+    Card: [
+      "Design",
+      "Name",
+      "Type",
+      "Event",
+      "Recipient",
+      "Dimensions",
+      "Save Template",
+    ],
     Background: ["Color", "Image"],
     Variables: ["Add", "Select", "Type", "QR"],
     Text: ["Text", "Font", "Color", "Style", "Size", "QR Background"],
@@ -515,6 +535,9 @@ export function featureTools(ctx) {
     cardWidth: ["Card", "Dimensions"],
     cardHeight: ["Card", "Dimensions"],
     savePrivateTemplate: ["Card", "Save Template"],
+    publishCardTemplate: ["Card", "Save Template"],
+    positionedImage: ["Background", "Image"],
+    whenNoRSVP: ["Variables", "Type"],
     cardBackground: ["Background", "Image"],
     removeCardBackground: ["Background", "Image"],
     cardColor: ["Background", "Color"],
@@ -574,7 +597,13 @@ export function featureTools(ctx) {
     const title = document.createElement("h1");
     title.className = "card-editor-title";
     title.textContent = String(
-      C(role() === "admin" ? "Edit shared template" : "Edit Your Card"),
+      C(
+        editingRSVP
+          ? "Edit RSVP card"
+          : role() === "admin"
+            ? "Edit shared template"
+            : "Edit Your Card",
+      ),
     );
     host.prepend(title);
     host.querySelector("#card-toolbar-fields").append(controls);
@@ -588,6 +617,9 @@ export function featureTools(ctx) {
     controls.querySelectorAll("button").forEach((b) => {
       const a = b.dataset.action;
       b.hidden = !(
+        (["card-design-switch", "card-design-remove"].includes(a) &&
+          category === "Card" &&
+          action === "Design") ||
         (a === "add-card-variable" &&
           category === "Variables" &&
           action === "Add") ||
@@ -620,6 +652,7 @@ export function featureTools(ctx) {
       ...card,
       background: card.background ?? card.image ?? "",
       elements: structuredClone(card.elements ?? newCard().elements),
+      ...(card.rsvpCard ? { rsvpCard: normalizeCard(card.rsvpCard) } : {}),
     };
   }
   async function cardEditor(
@@ -629,10 +662,12 @@ export function featureTools(ctx) {
   ) {
     editingPrivate = privateTemplate;
     saveAsPrivate = false;
+    shareTemplate = privateTemplate && card.shared === true;
+    editingRSVP = false;
     backgroundRead = Promise.resolve();
     artworkRevision = 0;
     selectedCardField = 0;
-    editingCard = normalizeCard(card);
+    editingCard = invitationDraft = normalizeCard(card);
     if (role() === "host") editingCard.event ??= selectedEvent()?.id || "";
     if (source) {
       delete editingCard.id;
@@ -648,6 +683,7 @@ export function featureTools(ctx) {
         last: "Name",
         address: "Address",
         inviteCode: "0123",
+        householdName: "Invitee household",
       },
     };
     notify("");
@@ -659,17 +695,28 @@ export function featureTools(ctx) {
     markCardClean();
     refreshCard();
   }
+  const previewContext = () => ({
+    ...cardContext,
+    recipient: {
+      name: "Invitee name",
+      householdName: "Invitee household",
+      first: "Invitee",
+      last: "Name",
+      address: "Household address",
+      inviteCode: "0123",
+      ...cardContext.recipient,
+    },
+  });
   const exampleQR = "/card-qr-example.svg";
   function cardQRPath(card) {
     if (role() !== "host") return exampleQR;
     if (!state.hostOnly) return "/api/host/qr";
-    return card.event
-      ? "/api/host/qr?event=" + encodeURIComponent(card.event)
-      : "";
+    const event = card.event || invitationDraft?.event;
+    return event ? "/api/host/qr?event=" + encodeURIComponent(event) : "";
   }
   function cardEditorPage() {
     const card = editingCard;
-    return ui`<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><section class="card-preview-area" aria-label="Card workspace"><div id="card-canvas" tabindex="0" aria-label="Card preview"></div></section><aside class="card-controls" aria-label="Card editor tools" ${window.innerWidth < 850 && !state.cardToolsOpen ? "inert" : ""}>${button("card-tools-toggle", H("Close tools"), "", "card-tools-toggle")}<h2>Variables</h2><p>Drag a variable onto the preview, or select it to add it. Select an item in the preview to format it. Items snap to the center and edges.</p><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div>${select(
+    return ui`<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><section class="card-preview-area" aria-label="Card workspace"><div id="card-canvas" tabindex="0" aria-label="Card preview"></div></section><aside class="card-controls" aria-label="Card editor tools" ${window.innerWidth < 850 && !state.cardToolsOpen ? "inert" : ""}>${button("card-tools-toggle", H("Close tools"), "", "card-tools-toggle")}<h2>Variables</h2><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div><p>Drag a variable onto the preview, or select it to add it. Select an item in the preview to format it. Items snap to the center and edges.</p><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div>${select(
       H("Selected item"),
       "cardSelected",
       card.elements.map((e, index) => [
@@ -686,7 +733,7 @@ export function featureTools(ctx) {
         ["holiday", C("Holiday")],
       ],
       card.kind,
-    )}${role() === "host" ? `${select(H("Populate from event"), "cardEvent", options(), card.event || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input name="removeCardBackground" type="checkbox">Remove background artwork</label>${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div><label class="check"><input name="includeQR" type="checkbox" ${card.includeQR ? "checked" : ""}>Include QR code</label>${role() === "host" ? ui`<label class="check"><input name="savePrivateTemplate" type="checkbox" ${saveAsPrivate ? "checked" : ""}>Save as a reusable private template</label>` : ""}<div id="card-fields">${card.elements
+    )}${role() === "host" && !editingRSVP ? `${select(H("Populate from event"), "cardEvent", options(), card.event || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input name="removeCardBackground" type="checkbox">Remove background artwork</label>${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div><label class="check"><input name="includeQR" type="checkbox" ${card.includeQR ? "checked" : ""}>Include QR code</label>${role() === "host" && !editingRSVP ? ui`<label class="check"><input name="savePrivateTemplate" type="checkbox" ${saveAsPrivate ? "checked" : ""}>Save as a reusable private template</label><label class="check"><input name="publishCardTemplate" type="checkbox" ${shareTemplate ? "checked" : ""}>Share template with other hosts</label>` : ""}<div id="card-fields">${card.elements
       .map(
         (e, index) =>
           ui`<fieldset data-card-index="${index}" ${index === selectedCardField ? "" : "hidden"}><legend>Field ${index + 1}</legend>${select(
@@ -694,7 +741,7 @@ export function featureTools(ctx) {
             "field",
             cardFields.map((f) => [f, C(cardFieldLabels[f])]),
             e.field,
-          )}${e.field === "qr" ? ui`<label class="check"><input name="qrTransparent" type="checkbox" ${e.qrTransparent ? "checked" : ""}>Transparent QR background</label>${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? ui`<p class="small">${C("Example QR for template layout.")}</p>` : state.hostOnly && !card.event ? ui`<p class="small">${C("Choose an event to include its QR code on exported cards.")}</p>` : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
+          )}${e.field === "image" ? field(H("Positioned image"), "positionedImage", "", "file", 'accept="image/png,image/jpeg,image/webp"') : ""}${!editingRSVP ? ui`<label class="check"><input name="whenNoRSVP" type="checkbox" ${e.whenNoRSVP ? "checked" : ""}>Show only without the separate RSVP card</label>` : ""}${e.field === "qr" ? ui`<label class="check"><input name="qrTransparent" type="checkbox" ${e.qrTransparent ? "checked" : ""}>Transparent QR background</label>${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? ui`<p class="small">${C("Example QR for template layout.")}</p>` : state.hostOnly && !card.event ? ui`<p class="small">${C("Choose an event to include its QR code on exported cards.")}</p>` : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
             H("Font"),
             "font",
             cardFonts.map((f) => [f, f]),
@@ -743,11 +790,18 @@ export function featureTools(ctx) {
       width: Math.min(field === "qr" ? 160 : 240, editingCard.width),
       height: field === "qr" ? 160 : 70,
       fontSize: 24,
-      align: field === "qr" ? "left" : "center",
+      align: ["qr", "image"].includes(field) ? "left" : "center",
+      whenNoRSVP:
+        !editingRSVP &&
+        ["recipient.householdName", "recipient.inviteCode"].includes(field),
     };
     snapCardElement(element, editingCard);
     editingCard.elements.push(element);
     selectedCardField = editingCard.elements.length - 1;
+    if (field === "image") {
+      state.cardToolCategory = "Background";
+      state.cardToolAction = "Image";
+    }
     drawCardEditor();
   }
   function collectCard() {
@@ -756,7 +810,10 @@ export function featureTools(ctx) {
     const fd = new FormData(form),
       previousEvent = editingCard.event || "",
       previousRecipient = editingCard.recipient || "";
-    saveAsPrivate = fd.has("savePrivateTemplate");
+    if (!editingRSVP) {
+      saveAsPrivate = fd.has("savePrivateTemplate");
+      shareTemplate = fd.has("publishCardTemplate");
+    }
     Object.assign(editingCard, {
       name: fd.get("cardName"),
       kind: fd.get("cardKind"),
@@ -764,8 +821,12 @@ export function featureTools(ctx) {
       height: Number(fd.get("cardHeight")),
       color: fd.get("cardColor"),
       includeQR: fd.has("includeQR"),
-      event: fd.get("cardEvent") || "",
-      recipient: fd.get("cardRecipient") || "",
+      ...(editingRSVP
+        ? {}
+        : {
+            event: fd.get("cardEvent") || "",
+            recipient: fd.get("cardRecipient") || "",
+          }),
     });
     if (fd.has("removeCardBackground")) editingCard.background = "";
     editingCard.elements = [
@@ -788,6 +849,8 @@ export function featureTools(ctx) {
         color: value("field") === "qr" ? existing.color : value("color"),
         align: value("align"),
         bold: row.querySelector("[name=bold]").checked,
+        whenNoRSVP: !!row.querySelector("[name=whenNoRSVP]")?.checked,
+        ...(value("field") === "image" ? { image: existing.image || "" } : {}),
         ...(value("field") === "qr"
           ? {
               qrColor: value("color"),
@@ -797,7 +860,7 @@ export function featureTools(ctx) {
           : {}),
       };
     });
-    if (role() === "host") {
+    if (role() === "host" && !editingRSVP) {
       const event = state.data.events.find((e) => e.id === editingCard.event),
         recipient = state.data.guests.find(
           (g) => g.id === editingCard.recipient,
@@ -828,9 +891,17 @@ export function featureTools(ctx) {
                     last: recipient.parent ? "" : recipient.last,
                     address: address?.lines || "",
                   }),
-              ...(editingCard.elements.some(
-                (e) => e.field === "recipient.inviteCode",
-              )
+              householdName:
+                (previousRecipient === editingCard.recipient &&
+                  cardContext.recipient?.householdName) ||
+                address?.label ||
+                [recipient.first, recipient.last, recipient.suffix]
+                  .filter(Boolean)
+                  .join(" "),
+              ...([
+                ...editingCard.elements,
+                ...(editingCard.rsvpCard?.elements || []),
+              ].some((e) => e.field === "recipient.inviteCode")
                 ? {
                     inviteCode:
                       (previousRecipient === editingCard.recipient &&
@@ -849,7 +920,7 @@ export function featureTools(ctx) {
     if (!target) return;
     target.innerHTML = renderCard(
       editingCard,
-      cardContext,
+      previewContext(),
       cardQRPath(editingCard) || exampleQR,
     );
     const svg = target.querySelector("svg"),
@@ -871,7 +942,7 @@ export function featureTools(ctx) {
 
     const clipped = editingCard.elements.some(
       (e) =>
-        e.field !== "qr" &&
+        !["qr", "image"].includes(e.field) &&
         cardTextLines(populateField(e, cardContext), e.width, e.fontSize)
           .length *
           e.fontSize *
@@ -1000,9 +1071,14 @@ export function featureTools(ctx) {
         await cardPreview(saved);
         return;
       }
-      const source =
-        state.templates.find((t) => t.id === event.template) ||
-        newCard(event.title);
+      const template = state.templates.find(
+        (entry) => entry.id === event.template,
+      );
+      const source = template
+        ? await api(
+            `/api/host/${template.privateTemplate ? "private" : "shared"}-templates/${encodeURIComponent(template.id)}`,
+          )
+        : newCard(event.title);
       await cardPreview(
         { ...source, event: event.id, sourceTemplate: event.template || "" },
         true,
@@ -1047,7 +1123,7 @@ export function featureTools(ctx) {
     mountCardPreview() {
       document.querySelector("#card-preview-canvas").innerHTML = renderCard(
         editingCard,
-        cardContext,
+        previewContext(),
         cardQRPath(editingCard) || exampleQR,
       );
     },
@@ -1063,6 +1139,26 @@ export function featureTools(ctx) {
           !!state.cardPreviewSource,
           editingPrivate,
         );
+        return true;
+      }
+      if (action === "card-design-switch" || action === "card-design-remove") {
+        if (
+          action === "card-design-remove" &&
+          !confirm("Remove this RSVP card design?")
+        )
+          return true;
+        collectCard();
+        await backgroundRead;
+        if (action === "card-design-remove") {
+          delete invitationDraft.rsvpCard;
+          editingRSVP = false;
+        } else {
+          invitationDraft.rsvpCard ??= newCard("RSVP card");
+          editingRSVP = !editingRSVP;
+        }
+        editingCard = editingRSVP ? invitationDraft.rsvpCard : invitationDraft;
+        selectedCardField = 0;
+        drawCardEditor();
         return true;
       }
       if (action === "card-save") {
@@ -1340,21 +1436,26 @@ export function featureTools(ctx) {
           await backgroundRead;
           if (fd.has("removeCardBackground")) editingCard.background = "";
           const privateTemplate =
-              fd.has("savePrivateTemplate") || editingPrivate,
-            base =
-              role() === "admin"
-                ? "/api/admin/templates"
-                : privateTemplate
-                  ? "/api/host/private-templates"
-                  : "/api/host/cards";
+            saveAsPrivate || shareTemplate || editingPrivate;
+          const base =
+            role() === "admin"
+              ? "/api/admin/templates"
+              : privateTemplate
+                ? "/api/host/private-templates"
+                : "/api/host/cards";
           const key =
-            privateTemplate && !editingPrivate ? null : editingCard.id;
+            privateTemplate && !editingPrivate ? null : invitationDraft.id;
           const storedCard = await api(base + (key ? "/" + key : ""), {
             method: key ? "PUT" : "POST",
-            version: key ? editingCard.version : undefined,
-            data: editingCard,
+            version: key ? invitationDraft.version : undefined,
+            data: {
+              ...invitationDraft,
+              rsvpCard: invitationDraft.rsvpCard || null,
+              ...(privateTemplate ? { shared: shareTemplate } : {}),
+            },
           });
-          editingCard = normalizeCard(storedCard);
+          editingCard = invitationDraft = normalizeCard(storedCard);
+          editingRSVP = false;
           saveAsPrivate = false;
           markCardClean();
           cardContext = editingCard.context || cardContext;
@@ -1405,19 +1506,42 @@ export function featureTools(ctx) {
         );
       }
       if (event.target.closest("#default-design-controls")) styleExample();
+      if (event.target.name === "positionedImage") {
+        const draft = editingCard;
+        const index = Number(
+          event.target.closest("[data-card-index]").dataset.cardIndex,
+        );
+        const fieldID = draft.elements[index].id;
+        artworkRevision++;
+        const upload = fileData(event.target);
+        backgroundRead = Promise.all([backgroundRead, upload]).then(
+          ([, value]) => {
+            const element = draft.elements.find(
+              (element) => element.id === fieldID && element.field === "image",
+            );
+            if (!element || !value) return;
+            element.image = value;
+            if (draft === editingCard) refreshCard();
+          },
+        );
+        backgroundRead.catch((error) => notify(error.message));
+      }
       if (event.target.name === "cardBackground") {
         const draft = editingCard;
         artworkRevision++;
-        backgroundRead = fileData(event.target).then((value) => {
-          if (draft === editingCard && value) {
-            draft.background = document.querySelector(
-              "[name=removeCardBackground]",
-            )?.checked
-              ? ""
-              : value;
-            refreshCard();
-          }
-        });
+        const upload = fileData(event.target);
+        backgroundRead = Promise.all([backgroundRead, upload]).then(
+          ([, value]) => {
+            if (draft === editingCard && value) {
+              draft.background = document.querySelector(
+                "[name=removeCardBackground]",
+              )?.checked
+                ? ""
+                : value;
+              refreshCard();
+            }
+          },
+        );
         // Keep the rejection for Save while reporting it without an unhandled promise.
         backgroundRead.catch((error) => notify(error.message));
       }
@@ -1581,14 +1705,13 @@ export function featureTools(ctx) {
               Math.round(dragging.startHeight + p.y - dragging.y),
             ),
           );
-          const offset =
-            e.field === "qr"
-              ? 0
-              : e.align === "center"
-                ? e.width / 2
-                : e.align === "right"
-                  ? e.width
-                  : 0;
+          const offset = ["qr", "image"].includes(e.field)
+            ? 0
+            : e.align === "center"
+              ? e.width / 2
+              : e.align === "right"
+                ? e.width
+                : 0;
           e.x = dragging.bounds.left + offset;
           const row = document.querySelector(
             `[data-card-index="${dragging.index}"]`,

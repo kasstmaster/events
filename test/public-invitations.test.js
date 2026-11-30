@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { newCard } from "../public/card-system.js";
 import { application } from "./helpers/application.js";
 import {
   addressBookCheckpoint,
@@ -257,6 +258,46 @@ test("host-only RSVP cards and a shared event link use the same four-digit House
   assert.equal(code, "0042");
   assert.match(other, /^\d{4}$/);
   assert.notEqual(code, other);
+  const layout = newCard("Invitation");
+  layout.elements.push(
+    {
+      ...layout.elements[0],
+      id: "household",
+      field: "recipient.householdName",
+      y: 320,
+      whenNoRSVP: true,
+    },
+    {
+      ...layout.elements[0],
+      id: "code",
+      field: "recipient.inviteCode",
+      y: 400,
+      whenNoRSVP: true,
+    },
+  );
+  layout.rsvpCard = { ...newCard("Custom card"), color: "#112233" };
+  const personalized = (includeRSVPCard, cardDraft = layout) =>
+    f.request(`/api/host/events/${event.id}/rsvp-cards`, {
+      method: "POST",
+      cookie: host.cookie,
+      version: event.version,
+      data: { guestIds: [first.id], includeRSVPCard, cardDraft },
+    });
+  const separate = await personalized(true);
+  assert.equal(separate.status, 200);
+  assert.match(separate.body.cards[0].svg, /#112233/);
+  assert.match(separate.body.cards[0].svg, /0042/);
+  assert.doesNotMatch(separate.body.cards[0].invitation, /0042/);
+  const standalone = await personalized(false);
+  assert.equal(standalone.status, 200);
+  assert.equal(standalone.body.cards[0].invitationOnly, true);
+  assert.equal(standalone.body.cards[0].height, layout.height);
+  assert.match(standalone.body.cards[0].svg, /0042/);
+  assert.match(standalone.body.cards[0].svg, /First/);
+  const fallback = await personalized(false, newCard("Legacy layout"));
+  assert.equal(fallback.status, 200);
+  assert.ok(fallback.body.cards[0].height > layout.height);
+  assert.match(fallback.body.cards[0].svg, /Household ID: 0042/);
   const cards = await f.request(`/api/host/events/${event.id}/rsvp-cards`, {
     method: "POST",
     cookie: host.cookie,

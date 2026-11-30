@@ -4521,6 +4521,8 @@ const toolActions = new Set([
   "layout-down",
   "delete-host",
   "card-preview-edit",
+  "card-design-switch",
+  "card-design-remove",
   "card-save",
   "card-tool-category",
   "card-tool-action",

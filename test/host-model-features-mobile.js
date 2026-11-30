@@ -191,6 +191,93 @@ try {
         .selectOption(event.id);
       assert.equal((await eventQR).status(), 200);
       assert.ok(requests.every((id) => id === event.id));
+      const cardTool = (category, action) =>
+        page
+          .locator(
+            `[data-action="card-tool-${category ? "category" : "action"}"][data-id="${action}"]`,
+          )
+          .click();
+      await cardTool(true, "Card");
+      await cardTool(false, "Design");
+      await page
+        .getByRole("button", { name: "Add RSVP card", exact: true })
+        .click();
+      await cardTool(true, "Variables");
+      await cardTool(false, "Add");
+      await page.getByRole("button", { name: "Image", exact: true }).click();
+      await page.getByLabel("Positioned image").setInputFiles({
+        name: "fixture.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlZsAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      });
+      await page
+        .locator("#card-canvas image[data-card-element]")
+        .waitFor({ state: "attached" });
+      await cardTool(true, "Card");
+      await cardTool(false, "Design");
+      await page
+        .getByRole("button", { name: "Edit main invitation", exact: true })
+        .click();
+      await cardTool(false, "Save Template");
+      await page
+        .getByLabel("Share template with other hosts", { exact: true })
+        .check();
+      await page
+        .locator('#appearance-toolbar [data-action="card-save"]')
+        .click();
+      await page
+        .locator('[data-action="edit-private-template"][data-id]')
+        .filter({ hasText: "Untitled card" })
+        .waitFor();
+      const pair = store
+        .list("private-template", host.household)
+        .find((card) => card.name === "Untitled card");
+      assert.equal(pair.shared, true);
+      assert.ok(
+        pair.rsvpCard.elements.some(
+          (element) =>
+            element.field === "image" &&
+            element.image.startsWith("data:image/png"),
+        ),
+      );
+
+      await page
+        .locator(`[data-action="use-card-template"][data-id="${pair.id}"]`)
+        .click();
+      await page.locator('[data-action="card-preview-edit"]').click();
+      await cardTool(true, "Card");
+      await cardTool(false, "Event");
+      await page
+        .getByLabel("Populate from event", { exact: true })
+        .selectOption(event.id);
+      await page
+        .locator('#appearance-toolbar [data-action="card-save"]')
+        .click();
+      await page.locator('[data-action="rsvp-card-open"]').click();
+      await page.getByLabel("Include a separate RSVP card").uncheck();
+      await page
+        .getByRole("button", { name: "Generate invitations", exact: true })
+        .click();
+      const invitation = page.locator(".rsvp-enclosure-preview").first();
+      await invitation.waitFor();
+      const actual = recipientHouseholdID(
+        store,
+        host.household,
+        guest.id,
+        true,
+      );
+      assert.match(
+        await invitation.textContent(),
+        new RegExp(actual.shortCode),
+      );
+      assert.match(await invitation.textContent(), new RegExp(guest.first));
+      assert.equal(
+        await page.locator('[data-action="rsvp-cards-print-only"]').count(),
+        0,
+      );
       await page.goto(origin);
     }
     const archive = page.locator(".archived-events");

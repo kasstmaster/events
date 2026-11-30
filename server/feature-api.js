@@ -1,4 +1,10 @@
-import { displayMedia, mediaPath, sendDisplayMedia } from "./display-media.js";
+import { hostOnlyMode } from "./host-model.js";
+import { recipientHouseholdID } from "./public-invitations.js";
+import {
+  displayCardMedia,
+  mediaPath,
+  sendDisplayMedia,
+} from "./display-media.js";
 import { revokeUserSessions } from "./device-sessions.js";
 import { accessFor } from "./guest-access.js";
 import { fail, text, id, hashPassword, checkPassword } from "./model.js";
@@ -446,7 +452,7 @@ export async function featureAPI({
   const artwork = path.startsWith(mediaPath + "card-library/")
     ? path
         .slice((mediaPath + "card-library/").length)
-        .match(/^(.+)\/card-artwork\/([A-Za-z0-9_-]{43})$/)
+        .match(/^(.+)\/(card-artwork|card-image-\d+)\/([A-Za-z0-9_-]{43})$/)
     : null;
   const library = cardLibrary.exec(artwork ? artwork[1] : path.slice(5));
   if (library && (artwork || path.startsWith("/api/"))) {
@@ -461,18 +467,30 @@ export async function featureAPI({
             : "private-template",
       household = admin || shared ? "platform" : session.household,
       key = library[2],
-      existing = key ? owned(kind, key, household) : null;
+      existing = key
+        ? shared
+          ? store.get("template", key, "platform") ||
+            owned("host-shared-template", key, "platform")
+          : owned(kind, key, household)
+        : null;
     if (method === "GET" && artwork) {
-      sendDisplayMedia(req, res, existing, "card-artwork", artwork[2]);
+      sendDisplayMedia(req, res, existing, artwork[2], artwork[3]);
       return true;
     }
     if (method === "GET") {
-      const records = key ? existing : store.list(kind, household);
+      const records = key
+        ? existing
+        : shared
+          ? [
+              ...store.list("template", "platform"),
+              ...store.list("host-shared-template", "platform"),
+            ]
+          : store.list(kind, household);
       json(
         res,
         !key && url.searchParams.get("view") === "gallery"
           ? records.map((card) => ({
-              ...displayMedia(
+              ...displayCardMedia(
                 card,
                 "card-library/" + library[1] + "/" + card.id,
               ),
@@ -539,13 +557,27 @@ export async function featureAPI({
                         last: recipient.parent ? "" : recipient.last,
                         address: address?.lines || "",
                       }),
-                  ...(record.elements.some(
-                    (e) => e.field === "recipient.inviteCode",
-                  )
+                  householdName:
+                    (existing?.recipient === recipient.id &&
+                      existing?.context?.recipient?.householdName) ||
+                    address?.label ||
+                    [recipient.first, recipient.last, recipient.suffix]
+                      .filter(Boolean)
+                      .join(" "),
+                  ...([
+                    ...record.elements,
+                    ...(record.rsvpCard?.elements || []),
+                  ].some((e) => e.field === "recipient.inviteCode")
                     ? {
-                        inviteCode:
-                          existing?.recipient === recipient.id &&
-                          existing?.context?.recipient?.inviteCode
+                        inviteCode: hostOnlyMode(env)
+                          ? recipientHouseholdID(
+                              store,
+                              household,
+                              recipient.id,
+                              true,
+                            ).shortCode || ""
+                          : existing?.recipient === recipient.id &&
+                              existing?.context?.recipient?.inviteCode
                             ? existing.context.recipient.inviteCode
                             : accessFor(store, recipient, household).code,
                       }
@@ -556,17 +588,45 @@ export async function featureAPI({
           sourceTemplate: text(input.sourceTemplate ?? "", 100),
         };
       }
-      json(
-        res,
-        store.put(
+      const stored = store.transaction(() => {
+        const templateID = key || id();
+        const published =
+          kind === "private-template" &&
+          (input.shared ?? existing?.shared) === true;
+        const saved = store.put(
           kind,
-          key || id(),
+          templateID,
           household,
-          record,
+          kind === "private-template"
+            ? { ...record, shared: published }
+            : record,
           key ? version(req) : undefined,
-        ),
-        key ? 200 : 201,
-      );
+        );
+        if (kind === "private-template") {
+          const mirror = store.get(
+            "host-shared-template",
+            templateID,
+            "platform",
+          );
+          if (published)
+            store.put(
+              "host-shared-template",
+              templateID,
+              "platform",
+              record,
+              mirror?.version,
+            );
+          else if (mirror)
+            store.remove(
+              "host-shared-template",
+              templateID,
+              "platform",
+              mirror.version,
+            );
+        }
+        return saved;
+      });
+      json(res, stored, key ? 200 : 201);
       return true;
     }
     if (method === "DELETE" && key) {
@@ -578,7 +638,19 @@ export async function featureAPI({
         )
       )
         fail(409, "This template is in use.");
-      store.remove(kind, key, household, version(req));
+      store.transaction(() => {
+        store.remove(kind, key, household, version(req));
+        if (kind === "private-template") {
+          const mirror = store.get("host-shared-template", key, "platform");
+          if (mirror)
+            store.remove(
+              "host-shared-template",
+              key,
+              "platform",
+              mirror.version,
+            );
+        }
+      });
       json(res, { ok: true });
       return true;
     }

@@ -4,17 +4,18 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
   let eventId = "",
     cardId = "",
     cardDraft = null,
+    includeRSVPCard = true,
     copies = 1,
     items = [],
     selected = new Set(),
     returnView = "home";
   const event = () => state.data.events?.find((e) => e.id === eventId);
-  function download(svg, index, extension) {
+  function download({ svg, width, height }, index, extension, label) {
     const save = (blob) => {
       const url = URL.createObjectURL(blob),
         a = document.createElement("a");
       a.href = url;
-      a.download = "Gather-RSVP-" + (index + 1) + "." + extension;
+      a.download = "Gather-" + label + "-" + (index + 1) + "." + extension;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
@@ -24,8 +25,8 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     return image.decode().then(() => {
       const canvas = document.createElement("canvas");
-      canvas.width = items[index]?.width || 600;
-      canvas.height = items[index]?.height || 420;
+      canvas.width = width;
+      canvas.height = height;
       canvas
         .getContext("2d")
         .drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -47,6 +48,7 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
         ),
       );
       items = [];
+      includeRSVPCard = true;
       selected = new Set(
         state.data.events.find((e) => e.id === event)?.invited || [],
       );
@@ -55,7 +57,7 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
       render();
     },
     page() {
-      return ui`${topbar({ title: C("QR RSVP cards"), back: "rsvp-cards-close" })}<section class="panel"><p>${state.hostOnly ? "Each household receives a separate invitation and QR enclosure. The QR opens the event directly; its Household ID is used only for RSVP. Large households receive clearly numbered continuation cards." : "Each selected household receives a separate RSVP enclosure. Its QR opens sign-in and never authenticates the person holding the card."}</p><form data-form="rsvp-cards">${state.data.guests
+      return ui`${topbar({ title: C("QR RSVP cards"), back: "rsvp-cards-close" })}<section class="panel"><p>${state.hostOnly ? "Choose whether to include a separate RSVP card. If you skip it, the invitation includes the invitee’s household name and ID." : "Each selected household receives a separate RSVP enclosure. Its QR opens sign-in and never authenticates the person holding the card."}</p><form data-form="rsvp-cards">${state.hostOnly ? ui`<label class="check"><input name="includeRSVPCard" type="checkbox" ${includeRSVPCard ? "checked" : ""}>${C("Include a separate RSVP card")}</label>` : ""}${state.data.guests
         .filter((g) => event()?.invited.includes(g.id))
         .map(
           (g) =>
@@ -63,10 +65,12 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
         )
         .join(
           "",
-        )}<p class="form-error" role="alert"></p><button>Generate RSVP cards</button></form>${field(H("Copies per recipient"), "enclosureCopies", copies, "number", 'min="1" max="50"')}${items.length ? button("rsvp-cards-print", H("Print invitations and RSVP cards")) + button("rsvp-cards-print-only", H("Print RSVP cards only")) : ""}<div class="grid">${items.map((item, index) => ui`<article class="panel"><h2>${escape(item.name)}</h2><div class="rsvp-enclosure-preview">${item.svg}</div>${button("rsvp-cards-svg", H("Download SVG"), `data-id="${index}"`)}${button("rsvp-cards-png", H("Download PNG"), `data-id="${index}"`)}</article>`).join("")}</div></section>`;
+        )}<p class="form-error" role="alert"></p><button>${state.hostOnly ? C("Generate invitations") : C("Generate RSVP cards")}</button></form>${field(H("Copies per recipient"), "enclosureCopies", copies, "number", 'min="1" max="50"')}${items.length ? button("rsvp-cards-print", H(includeRSVPCard ? "Print invitations and RSVP cards" : "Print invitations")) + (includeRSVPCard ? button("rsvp-cards-print-only", H("Print RSVP cards only")) : "") : ""}<div class="grid">${items.map((item, index) => ui`<article class="panel"><h2>${escape(item.name)}</h2>${item.invitation ? ui`<div class="rsvp-enclosure-preview">${item.invitation}</div>` : ""}<div class="rsvp-enclosure-preview">${item.svg}</div>${item.invitation ? button("rsvp-invitation-svg", H("Download invitation SVG"), `data-id="${index}"`) + button("rsvp-invitation-png", H("Download invitation PNG"), `data-id="${index}"`) : ""}${button("rsvp-cards-svg", H("Download SVG"), `data-id="${index}"`)}${button("rsvp-cards-png", H("Download PNG"), `data-id="${index}"`)}</article>`).join("")}</div></section>`;
     },
     async submit(form) {
-      selected = new Set(new FormData(form).getAll("recipient"));
+      const fields = new FormData(form);
+      selected = new Set(fields.getAll("recipient"));
+      includeRSVPCard = !state.hostOnly || fields.has("includeRSVPCard");
       items = (
         await api("/api/host/events/" + eventId + "/rsvp-cards", {
           method: "POST",
@@ -75,6 +79,7 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
             guestIds: [...selected],
             card: cardId,
             cardDraft,
+            includeRSVPCard,
           },
         })
       ).cards;
@@ -86,13 +91,29 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
         render();
         return true;
       }
-      if (action === "rsvp-cards-svg" || action === "rsvp-cards-png") {
+      if (
+        [
+          "rsvp-cards-svg",
+          "rsvp-cards-png",
+          "rsvp-invitation-svg",
+          "rsvp-invitation-png",
+        ].includes(action)
+      ) {
         const index = Number(target.dataset.id);
-        if (items[index])
+        const item = items[index];
+        const main = action.startsWith("rsvp-invitation");
+        if (item)
           await download(
-            items[index].svg,
+            main
+              ? {
+                  svg: item.invitation,
+                  width: item.invitationWidth,
+                  height: item.invitationHeight,
+                }
+              : item,
             index,
             action.endsWith("svg") ? "svg" : "png",
+            main || item.invitationOnly ? "Invitation" : "RSVP",
           );
         return true;
       }
@@ -127,7 +148,9 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
                         ? '</div></section><section class="pair">'
                         : "</div>")
                     : "") +
-                  '<div class="enclosure">' +
+                  (item.invitationOnly
+                    ? '<div class="invitation">'
+                    : '<div class="enclosure">') +
                   item.svg +
                   "</div></section>",
               )

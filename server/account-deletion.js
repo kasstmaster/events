@@ -103,6 +103,17 @@ export function finalizeDeletion(store, job) {
       job.household,
     );
     store.run("DELETE FROM approvals WHERE email=?", job.email);
+    for (const template of store.list("private-template", job.household)) {
+      if (!template.shared) continue;
+      const mirror = store.get("host-shared-template", template.id, "platform");
+      if (mirror)
+        store.remove(
+          "host-shared-template",
+          mirror.id,
+          "platform",
+          mirror.version,
+        );
+    }
     store.run("DELETE FROM record_chunks WHERE household=?", job.household);
     store.run("DELETE FROM records WHERE household=?", job.household);
     for (const account of store
