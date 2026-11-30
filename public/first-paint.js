@@ -31,8 +31,6 @@ const administratorMenuItems = [
 export function homeTopbar(platformAdmin) {
   return topbar({
     title: "",
-    plus: [{ action: "new-event", label: "Create Event" }],
-    labeledCreate: true,
     sort: platformAdmin
       ? [
           ...administratorMenuItems,
@@ -120,7 +118,7 @@ export function pageToolbarExtras(
 
 export function pageToolbar(
   event,
-  { role, preview, guestNeedsUsername, recipientGrant },
+  { role, preview, guestNeedsUsername, recipientGrant, home },
   complete = false,
 ) {
   const render = (items) => {
@@ -145,6 +143,7 @@ export function pageToolbar(
   if (role === "host")
     return render([
       { action: "home", label: "Home", icon: "home" },
+      ...(home ? [{ action: "new-event", label: "Create", icon: "plus" }] : []),
       ...(event && !event.invitingHousehold
         ? [{ action: "invite-guests", label: "Invite", icon: "invite" }]
         : []),
@@ -344,7 +343,23 @@ export function memberName(member, hostOnly) {
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
   const actionItems = {
-    rsvp: archived ? "" : button("rsvp", C("RSVP"), "", ""),
+    rsvp: archived
+      ? role === "visitor" && hostOnly && !event.pageMembers?.length
+        ? button("recipient-pages-access", H("View household pages"))
+        : ""
+      : button("rsvp", C("RSVP"), "", ""),
+    "event-member-pages":
+      role === "visitor"
+        ? (event.pageMembers || [])
+            .map((member) =>
+              button(
+                "event-member-pages",
+                escape(memberName(member, hostOnly)),
+                `data-id="${escape(member.id)}"`,
+              ),
+            )
+            .join("")
+        : "",
     "event-extra-page": (event.extraPages || [])
       .map((p) =>
         button(
@@ -356,7 +371,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       .join(""),
     "event-pages-manage":
       !archived && hostOnly && role === "host" && !event.invitingHousehold
-        ? button("event-pages-manage", H("Manage event pages"))
+        ? ui`<div class="row event-management-actions">${button("event-pages-manage", H("Manage event pages"))}${button("event-roles-manage", H("Manage roles"))}</div>`
         : "",
     registries: (event.registries || []).length
       ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((r) => ui`<a class="button registry-button" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)}</a>`).join("")}</div>`

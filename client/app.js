@@ -243,7 +243,7 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
-  state.view === "event-pages-manage" ||
+  ["event-pages-manage", "event-roles-manage"].includes(state.view) ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
@@ -395,8 +395,12 @@ async function load({ background = false, routeHome = false } = {}) {
         state.hostOnly = true;
         hostAuth.metadata({ role: "visitor" }, data.household);
       }
-      const show = () => {
-        if (background && JSON.stringify(data) === JSON.stringify(state.data))
+      const show = (changed = false) => {
+        if (
+          !changed &&
+          background &&
+          JSON.stringify(data) === JSON.stringify(state.data)
+        )
           return;
         Object.assign(state, {
           data,
@@ -409,14 +413,18 @@ async function load({ background = false, routeHome = false } = {}) {
         finishEarlyInteractions();
       };
       if (!alreadyVisible) show();
-      const initialPages = data.events[0].extraPages;
+      const before = [data.events[0].extraPages, data.events[0].pageMembers];
       const adoptPrivatePages = await extraPages.hydrate(data, state.visitor);
       if (!current()) return;
-      adoptPrivatePages?.();
-      if (alreadyVisible) show();
+      const previousView = state.view;
+      const memberPagesChanged = adoptPrivatePages?.();
+      if (alreadyVisible)
+        show(memberPagesChanged || state.view !== previousView);
       else if (
-        JSON.stringify(data.events[0].extraPages) !==
-          JSON.stringify(initialPages) &&
+        JSON.stringify([
+          data.events[0].extraPages,
+          data.events[0].pageMembers,
+        ]) !== JSON.stringify(before) &&
         state.view === "home" &&
         !isEditing()
       ) {
@@ -910,6 +918,7 @@ function rememberPage() {
     return;
   const page = {
     view: state.view,
+    recipientGrant: state.visitor?.grant,
     event: state.event,
     settingsOpen: !!state.settingsOpen,
     adminMode: !!state.adminMode,
@@ -1030,7 +1039,18 @@ async function previousPage() {
   pageTrail.pop();
   if (!(await restorePage(previous))) pageTrail.push(previous);
 }
+function recipientPageAvailable(page) {
+  return (
+    state.session?.role !== "visitor" ||
+    !["rsvp-page", "event-member-home", "event-extra-page"].includes(
+      page.view,
+    ) ||
+    (!page.recipientGrant && page.view === "event-extra-page") ||
+    (!!page.recipientGrant && page.recipientGrant === state.visitor?.grant)
+  );
+}
 async function restorePage(previous) {
+  if (!recipientPageAvailable(previous)) return false;
   if (
     previous.view === "family" &&
     !(await family.restoreNavigation(previous.family))
@@ -1067,7 +1087,7 @@ async function restorePage(previous) {
 window.addEventListener("popstate", async ({ state: entry }) => {
   if (entry?.gather !== browserSession) return;
   const target = browserPages.get(entry.page);
-  if (!target) return;
+  if (!target || !recipientPageAvailable(target.page)) return;
   browserPage = entry.page;
   pageTrail.splice(0, pageTrail.length, ...target.trail);
   Object.assign(state, {
@@ -1171,7 +1191,12 @@ function render(target = $("#app"), example = false) {
       )
       .join("")}</ul></section>`;
   else if (
-    ["event-extra-page", "event-pages-manage"].includes(state.view) &&
+    [
+      "event-extra-page",
+      "event-pages-manage",
+      "event-roles-manage",
+      "event-member-home",
+    ].includes(state.view) &&
     role
   ) {
     event = selectedEvent();
@@ -1208,7 +1233,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
   else if (role && state.view === "rsvp-page")
-    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
+    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -1306,7 +1331,12 @@ function render(target = $("#app"), example = false) {
     }) +
     mainContent(content, role && state.view !== "card-editor", pageLayout) +
     (role || state.preview
-      ? pageToolbar(event, { role, preview: state.preview, guestNeedsUsername })
+      ? pageToolbar(event, {
+          role,
+          preview: state.preview,
+          guestNeedsUsername,
+          home: standardHome,
+        })
       : "");
   for (const checkbox of target.querySelectorAll(
     "[data-contact-household][data-partial]",
@@ -1808,7 +1838,7 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`<div class="form-grid">${field(H("First name"), "first", guest.first, "text", 'required maxlength="80"')}<span data-guest-surname ${guest.parent ? "hidden" : ""}>${field(H("Last name"), "last", guest.last || "", "text", `${guest.parent || (state.hostOnly && guest.plusOne) ? "" : "required"} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), "suffix", guest.suffix, "text", 'maxlength="30"')}${field(H("Phone number (international)"), "phone", guest.phone || "", "tel", 'placeholder="+15551234567"')}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "Child of ") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
+  const markup = ui`<div class="form-grid">${field(H("First name"), "first", guest.first, "text", 'required maxlength="80"')}<span data-guest-surname ${guest.parent ? "hidden" : ""}>${field(H("Last name"), "last", guest.last || "", "text", `${guest.parent || (state.hostOnly && guest.plusOne) ? "" : "required"} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), "suffix", guest.suffix, "text", 'maxlength="30"')}${field(H("Phone number (international)"), "phone", guest.phone || "", "tel", 'placeholder="+15551234567"')}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
@@ -1990,24 +2020,12 @@ function contactsPage() {
         const selected = members.filter((guest) =>
           selectedContacts.has(guest.id),
         ).length;
-        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select"><input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}>${C("Select all in household")}</label>` : ""}</li>${rows
+        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>${rows
           .map(
             (g) =>
               row({
                 title: escape(fullName(g)),
-                meta: escape(
-                  [
-                    g.parent
-                      ? "Child of " +
-                        fullName(
-                          state.data.guests.find((a) => a.id === g.parent),
-                        )
-                      : "",
-                    g.phone,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                ),
+                meta: escape(g.phone || ""),
                 symbol: g.parent ? "child" : "contacts",
                 action: "edit-guest",
                 id: g.id,
@@ -2662,7 +2680,23 @@ async function submit(form) {
 function adoptRecipientAccess(result) {
   state.visitor.grant = result.grant;
   state.data.events = [result.event];
-  rsvp(result.event);
+  const archived = eventHasPassed(result.event);
+  if (
+    archived ||
+    (result.event.deadline &&
+      result.event.deadline < new Date().toISOString().slice(0, 10))
+  ) {
+    state.view = "home";
+    render();
+    if (!result.event.pageMembers?.length)
+      notify(
+        C(
+          archived
+            ? "No pages are available."
+            : "The RSVP deadline has passed. Responses are closed.",
+        ),
+      );
+  } else rsvp(result.event);
 }
 
 document.addEventListener("submit", async (event) => {
@@ -3774,7 +3808,7 @@ async function runAction(target) {
       guestList();
       return;
     }
-    if (action === "rsvp") {
+    if (action === "recipient-pages-access" || action === "rsvp") {
       if (state.session.role === "visitor") {
         state.view = "recipient-access";
         render();
@@ -4487,6 +4521,8 @@ const toolActions = new Set([
   "layout-down",
   "delete-host",
   "card-preview-edit",
+  "card-design-switch",
+  "card-design-remove",
   "card-save",
   "card-tool-category",
   "card-tool-action",

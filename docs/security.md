@@ -89,6 +89,14 @@ Page appearance is normalized per inheritance layer into five shared categories;
 
 Bulk invitations from Contacts are additive and host-only, with exact-origin protection, session-derived ownership and required event versions. The event-edit and bulk endpoints share invitation/child validation. The invitation union is transactional; no existing RSVP, claim, contact credential, event content or unrelated field is rewritten, and rejected/stale/mixed-tenant selections do not partially commit. This changes event access only and does not send messages. Browser selections remain transient until the user chooses an event.
 
+After a Household ID is verified, event member pages use the same expiring
+event-scoped RSVP capability. Each page read verifies that the chosen person
+is currently invited and in that household, and that current role or individual
+access rules allow the page. The scope is the household, so an invited member
+can see another invited member's pages within it. Assigning a role does not
+invite a contact or expose their pages before they are invited. Existing private
+member links remain independently revocable.
+
 ## Optional contacts import and RSVP confirmations
 
 See [Meyer AnyList](meyer-anylist.md). Enable the integration by a private operator-selected existing verified host email, optionally also its exact household ID. The browser cannot select the target. All other roles/households are denied server-side. The canonical-origin callback uses a separate constant-time checked secret and a bounded expiring job; no ordinary host session can import. Imports transact against a contact/address revision and preserve source mappings, distinct people, invitations, responses, private fields, local moves and STOP state. Dispatch uses Cloudflare-native manual redirect handling and rejects redirects without forwarding the credential. The reader only reads AnyList, never touches Gatherings/state repositories, emits no personal provider diagnostics and caches no credentials. Never expose imported data as a workflow artifact or browser-wide defaults example. The Worker accepts Gatherings-style `GITHUB_TOKEN` (preferred) or legacy `EVENTS_ACTIONS_TOKEN`, but dispatch remains restricted to the Events workflow on main. Optional workflow repository/branch settings fail closed for other destinations. Token-format failures and HTTP dispatch outcomes produce fixed actionable messages without provider bodies or exception text. Saved credentials are not automatically shared between Workers or repositories. Live activation requires Events-specific secure settings; source publication alone does not connect an account.
@@ -296,4 +304,11 @@ For host-only public RSVP, a four-digit Household ID is a recipient-household
 credential scoped to the inviting host and the event’s current invitations.
 The per-IP and event-wide attempt limits apply before short-code lookup. Retired
 codes are reserved against reassignment. Rotation and revocation invalidate the
-recipient’s existing RSVP grant and never grant access to private event pages.
+recipient’s existing RSVP grant and any member pages unlocked with it.
+
+A host-published invitation template shares only the two designs and their
+artwork in the signed-in host library. It never copies the author’s event,
+recipient, RSVP or account records. Recipients’ names and current Household IDs
+are resolved only in the authenticated host’s generation request. Unpublishing
+revokes library and artwork access while preserving the owner’s template and
+independent copies already saved by other hosts.

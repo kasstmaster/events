@@ -72,7 +72,7 @@ export function contactPhone(value = "") {
     fail(400, "Use an international phone number, such as +15551234567.");
   return phone;
 }
-export function cardInput(input) {
+export function cardInput(input, enclosure = false) {
   const card = {
     name: text(input.name, 100, true),
     kind: input.kind || "invitation",
@@ -140,6 +140,8 @@ export function cardInput(input) {
       color: e.color,
       bold: !!e.bold,
       align: e.align,
+      ...(e.whenNoRSVP === true ? { whenNoRSVP: true } : {}),
+      ...(e.field === "image" ? { image: image(e.image) } : {}),
       ...(e.field === "qr"
         ? {
             qrTransparent: e.qrTransparent === true,
@@ -148,6 +150,11 @@ export function cardInput(input) {
         : {}),
     };
   });
+  if (!enclosure && input.rsvpCard) {
+    if (typeof input.rsvpCard !== "object" || Array.isArray(input.rsvpCard))
+      fail(400, "Check the RSVP card design.");
+    card.rsvpCard = cardInput(input.rsvpCard, true);
+  }
   return card;
 }
 

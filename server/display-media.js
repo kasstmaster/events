@@ -33,6 +33,29 @@ export function displayMedia(record, base) {
   return result;
 }
 
+export function displayCardMedia(card, base) {
+  const { rsvpCard, ...main } = card;
+  const result = displayMedia(main, base);
+  if (Array.isArray(main.elements))
+    result.elements = main.elements.map((element, index) =>
+      element.field === "image" &&
+      element.image?.length > 2048 &&
+      image.test(element.image)
+        ? {
+            ...element,
+            image:
+              mediaPath +
+              base +
+              "/card-image-" +
+              index +
+              "/" +
+              digest(element.image),
+          }
+        : element,
+    );
+  return { ...result, hasRSVPCard: !!rsvpCard };
+}
+
 // A legacy UI-layer image can be overridden by the record's direct design.
 export function visibleDesignMedia(record, slot) {
   return (
@@ -46,8 +69,12 @@ export function sendDisplayMedia(req, res, record, slot, hash) {
   const value = Object.hasOwn(slots, slot)
     ? slots[slot].reduce((source, key) => source?.[key], record)
     : undefined;
-  const match = typeof value === "string" && value.match(image);
-  if (!match || digest(value) !== hash) fail(404, "Image not found.");
+  const artwork = /^card-image-(\d+)$/.exec(slot);
+  const source = artwork
+    ? record?.elements?.[Number(artwork[1])]?.image
+    : value;
+  const match = typeof source === "string" && source.match(image);
+  if (!match || digest(source) !== hash) fail(404, "Image not found.");
   // Every revalidation passes the same admission checks as the first read.
   const etag = '"' + hash + '"';
   res.setHeader("Cache-Control", "private, no-cache");
@@ -58,5 +85,5 @@ export function sendDisplayMedia(req, res, record, slot, hash) {
     return;
   }
   res.writeHead(200, { "Content-Type": match[1] });
-  res.end(Buffer.from(value.slice(match[0].length), "base64"));
+  res.end(Buffer.from(source.slice(match[0].length), "base64"));
 }

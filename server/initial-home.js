@@ -20,7 +20,7 @@ import { initialThemeStyle } from "./initial-theme.js";
 export const initialHomeTopbar = (session = {}) =>
   homeTopbar(session.platformAdmin);
 export const initialHomeBottomBar = () =>
-  pageToolbar(null, { role: "host" }, true);
+  pageToolbar(null, { role: "host", home: true }, true);
 
 export function initialHomeHtml(data = {}) {
   if (!data.household)
@@ -64,7 +64,9 @@ export function initialDocument(
     const body =
       pageHeader({ role, event, navigation }) +
       mainContent(markup, !!kind, layout) +
-      (kind ? pageToolbar(event, session, true) : "") +
+      (kind
+        ? pageToolbar(event, { ...session, home: kind === "host" }, true)
+        : "") +
       recipientEntry;
     // Script data is inert. Escape HTML delimiters before embedding raw text.
     const payload = JSON.stringify(snapshot).replaceAll("<", "\\u003c");

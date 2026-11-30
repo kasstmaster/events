@@ -334,6 +334,12 @@ try {
     assert.ok((await fallback).suggestedFilename().endsWith(".png"));
     await p.getByLabel("Print quantity", { exact: true }).fill("2");
     await click(p, "Print");
+    await p
+      .locator("iframe.print-frame")
+      .contentFrame()
+      .locator(".copy")
+      .first()
+      .waitFor({ state: "attached" });
     assert.equal(
       await p
         .locator("iframe.print-frame")

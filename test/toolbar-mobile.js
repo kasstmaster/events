@@ -670,18 +670,18 @@ try {
     );
   assert.ok(footerLabels.length >= 2);
   assert.equal(
-    await p.locator('#top-navigation [data-icon="plus"].nav-control').count(),
+    await p.locator('.toolbar [data-action="new-event"].nav-control').count(),
     1,
   );
   assert.equal(
     await p
-      .locator('#top-navigation [data-icon="plus"]')
+      .locator('.toolbar [data-action="new-event"]')
       .evaluate((el) => getComputedStyle(el).borderBottomWidth),
     "0px",
   );
   assert.equal(
     await p
-      .locator('#top-navigation [data-icon="plus"]')
+      .locator('.toolbar [data-action="new-event"]')
       .evaluate((el) => getComputedStyle(el).textDecorationLine),
     "none",
   );
@@ -697,7 +697,7 @@ try {
   await p.reload();
   await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
   const navigationLabels = await p
-    .locator('.toolbar > .nav-control, #top-navigation [data-icon="plus"]')
+    .locator(".toolbar > .nav-control")
     .evaluateAll((els) =>
       els.map((el) => {
         const style = getComputedStyle(el.querySelector("span"));
@@ -715,7 +715,7 @@ try {
     assert.deepEqual(
       label,
       navigationLabels[0],
-      "Top Create shares the normal toolbar label formatting",
+      "Create shares the normal toolbar label formatting",
     );
   assert.equal(navigationLabels[0][3], "700");
   assert.equal(navigationLabels[0][4], "italic");

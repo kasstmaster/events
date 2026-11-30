@@ -12,7 +12,13 @@ import { cardInput } from "./features.js";
 import { randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { fail } from "./model.js";
-import { renderCard, cardTextLines } from "../public/card-system.js";
+import {
+  renderCard,
+  cardTextLines,
+  cardBounds,
+  populateField,
+  newCard,
+} from "../public/card-system.js";
 import {
   universalEnabled,
   GATHER_ORIGIN,
@@ -41,6 +47,90 @@ export function referenceFor(store, household, event, group) {
   store.put("rsvp-reference-key", key, household, { reference });
   return reference;
 }
+function personalizedCard(card, context, qr, fields, prefix) {
+  const missing = fields.filter(
+    (field) =>
+      !card.elements.some((element) => {
+        if (
+          element.field !== field ||
+          (element.whenNoRSVP && context.includeRSVPCard) ||
+          (field === "qr" && !card.includeQR)
+        )
+          return false;
+        const bounds = cardBounds(element);
+        if (
+          bounds.left < 0 ||
+          bounds.top < 0 ||
+          bounds.left + bounds.width > card.width ||
+          bounds.top + bounds.height > card.height
+        )
+          return false;
+        if (field === "qr") return true;
+        const lines = cardTextLines(
+          populateField(element, context),
+          element.width,
+          element.fontSize,
+        );
+        return (
+          (1 + (lines.length - 1) * 1.3) * element.fontSize <= element.height
+        );
+      }),
+  );
+  const svg = renderCard(card, context, qr, prefix + "design-");
+  if (!missing.length) return { svg, width: card.width, height: card.height };
+  const { width } = card;
+  let height = 16;
+  const elements = missing.map((field) => {
+    if (field === "qr") {
+      const element = {
+        field,
+        x: (width - 150) / 2,
+        y: height,
+        width: 150,
+        height: 150,
+      };
+      height += 166;
+      return element;
+    }
+    const label = field === "recipient.inviteCode" ? "Household ID: " : "";
+    const text = label + populateField({ field }, context);
+    const rows = cardTextLines(text, width - 32, 18).length;
+    const element = {
+      field: "text",
+      text,
+      x: width / 2,
+      y: height,
+      width: width - 32,
+      height: rows * 24 + 4,
+      fontSize: 18,
+      font: "Georgia",
+      align: "center",
+      color: "#172b24",
+    };
+    height += element.height + 8;
+    return element;
+  });
+  const footer = renderCard(
+    {
+      name: "RSVP details",
+      width,
+      height,
+      color: "#fffdf9",
+      includeQR: true,
+      elements,
+    },
+    {},
+    qr,
+    prefix + "footer-",
+  ).replace("<svg ", `<svg y="${card.height}" `);
+  const total = card.height + height;
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${total}" viewBox="0 0 ${width} ${total}">${svg}${footer}</svg>`,
+    width,
+    height: total,
+  };
+}
+
 export async function rsvpCardsAPI(ctx) {
   const {
     path,
@@ -91,6 +181,7 @@ export async function rsvpCardsAPI(ctx) {
     input.guestIds.some((id) => !event.invited.includes(id))
   )
     fail(400, "Select invited recipients for this event.");
+  const includeRSVPCard = !hostOnlyMode(env) || input.includeRSVPCard !== false;
   const source = input.card
     ? store.get("card", input.card, session.household)
     : input.cardDraft
@@ -132,8 +223,18 @@ export async function rsvpCardsAPI(ctx) {
     group.guests.push(id);
     group.people.push(guest);
   }
+  const { rsvpCard, ...invitation } = source || {};
+  const mainBytes = Buffer.byteLength(JSON.stringify(invitation));
+  const rsvpBytes = Buffer.byteLength(JSON.stringify(rsvpCard || {}));
+  const printedCards = [...groups.values()].reduce(
+    (count, group) =>
+      count +
+      (publicMode && includeRSVPCard ? Math.ceil(group.people.length / 18) : 1),
+    0,
+  );
   if (
-    (Buffer.byteLength(JSON.stringify(source || {})) + 10000) * groups.size >
+    groups.size * (mainBytes + 10000) +
+      printedCards * (includeRSVPCard ? rsvpBytes + 10000 : 0) >
     8_000_000
   )
     fail(413, "Choose a smaller recipient batch for this invitation artwork.");
@@ -163,7 +264,20 @@ export async function rsvpCardsAPI(ctx) {
         fail(409, "Replace the revoked Household ID before preparing cards.");
       return {
         reference: ref,
+        recipientDetails: {
+          first: primary.first,
+          last: primary.last || "",
+          address: group.address
+            ? store.get("address", group.address, session.household)?.lines ||
+              ""
+            : "",
+        },
         name,
+        householdName:
+          label ||
+          [primary.first, primary.last, primary.suffix]
+            .filter(Boolean)
+            .join(" "),
         guestIds: group.guests,
         ...(publicMode
           ? {
@@ -182,7 +296,8 @@ export async function rsvpCardsAPI(ctx) {
   );
   const cards = [];
   const printable = entries.flatMap((recipient) => {
-    if (!publicMode) return [recipient];
+    if (!publicMode || !includeRSVPCard)
+      return [{ ...recipient, pageIndex: 0, pageCount: 1 }];
     const chunks = Array.from(
       { length: Math.ceil(recipient.invitedNames.length / 18) },
       (_, index) => recipient.invitedNames.slice(index * 18, index * 18 + 18),
@@ -194,7 +309,7 @@ export async function rsvpCardsAPI(ctx) {
       pageCount: chunks.length,
     }));
   });
-  for (const recipient of printable) {
+  for (const { recipientDetails, ...recipient } of printable) {
     const url =
       GATHER_ORIGIN +
       (publicMode ? "/event/" : "/invite/") +
@@ -276,30 +391,84 @@ export async function rsvpCardsAPI(ctx) {
         name: namesText,
       },
     };
+    const personalized = {
+      household: { name: house.name },
+      event,
+      recipient: {
+        ...recipientDetails,
+        name: recipient.name,
+        householdName: recipient.householdName,
+        inviteCode: recipient.householdID || "",
+      },
+      includeRSVPCard,
+    };
+    const design = source || newCard(event.title);
+    const prefix = `card-${cards.length}-`;
+    if (!includeRSVPCard) {
+      const main = personalizedCard(
+        design,
+        personalized,
+        qr,
+        ["recipient.householdName", "recipient.inviteCode"],
+        prefix,
+      );
+      cards.push({
+        ...recipient,
+        ...main,
+        url,
+        invitation: "",
+        invitationOnly: true,
+      });
+      continue;
+    }
+    const custom =
+      publicMode && source?.rsvpCard
+        ? personalizedCard(
+            source.rsvpCard,
+            {
+              ...personalized,
+              recipient: { ...personalized.recipient, name: namesText },
+              includeRSVPCard: false,
+            },
+            qr,
+            ["recipient.name", "recipient.inviteCode", "qr"],
+            prefix,
+          )
+        : {
+            width: card.width,
+            height: card.height,
+            svg: renderCard(card, context, qr, prefix),
+          };
     cards.push({
       ...recipient,
-      width: card.width,
-      height: card.height,
+      ...custom,
       url,
-      svg: renderCard(card, context, qr),
+      invitationWidth: source?.width,
+      invitationHeight: source?.height,
       invitation:
         source && (!publicMode || recipient.pageIndex === 0)
           ? renderCard(
-              {
-                ...source,
-                elements: source.elements.filter(
-                  (e) => !["recipient.inviteCode", "qr"].includes(e.field),
-                ),
-              },
-              {
-                ...source.context,
-                recipient: {
-                  ...source.context?.recipient,
-                  name: recipient.name,
-                  inviteCode: "",
-                },
-              },
-              "",
+              source.rsvpCard && publicMode
+                ? source
+                : {
+                    ...source,
+                    elements: source.elements.filter(
+                      (element) =>
+                        !["recipient.inviteCode", "qr"].includes(element.field),
+                    ),
+                  },
+              publicMode
+                ? personalized
+                : {
+                    ...source.context,
+                    recipient: {
+                      ...source.context?.recipient,
+                      name: recipient.name,
+                      inviteCode: "",
+                    },
+                  },
+              source.rsvpCard && publicMode ? qr : "",
+              prefix + "invitation-",
             )
           : "",
     });

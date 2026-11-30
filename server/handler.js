@@ -412,7 +412,13 @@ function eventInput(input, store, household, existing) {
   if (new Set(savedRegistries.map((r) => r.id)).size !== savedRegistries.length)
     fail(400, "Registry identifiers must be unique.");
   const template = text(input.template ?? "", 100);
-  if (template && !store.get("template", template, "platform"))
+  if (
+    template &&
+    template !== existing?.template &&
+    !store.get("template", template, "platform") &&
+    !store.get("host-shared-template", template, "platform") &&
+    !store.get("private-template", template, household)
+  )
     fail(400, "Choose an available template.");
   const nextDesign = design(input.design);
   let appearanceMode = input.appearanceMode ?? existing?.appearanceMode;
@@ -1118,12 +1124,26 @@ export function createHandler({
           10,
         );
       };
-      const templates = (compact) =>
-        store
-          .list("template", "platform")
-          .map((record) =>
-            compact ? { id: record.id, name: record.name } : record,
-          );
+      const templates = (compact, household) => {
+        const owned = household
+          ? store.list("private-template", household)
+          : [];
+        const keys = new Set(owned.map((record) => record.id));
+        const summary = ({ id, name }) => ({ id, name });
+        return [
+          ...store
+            .list("template", "platform")
+            .map((record) => (compact ? summary(record) : record)),
+          ...store
+            .list("host-shared-template", "platform")
+            .filter((record) => !keys.has(record.id))
+            .map(summary),
+          ...owned.map((record) => ({
+            ...summary(record),
+            privateTemplate: true,
+          })),
+        ];
+      };
       const hostWorkspace = (household, compact = false) => ({
         personal:
           session.role === "host"
@@ -1140,7 +1160,7 @@ export function createHandler({
         savedMenu: store.list("menu-saved", household),
         tableTemplates: store.list("table-template", household),
         addresses: store.list("address", household),
-        templates: templates(compact),
+        templates: templates(compact, household),
       });
       const hostSnapshot = ({ workspace = true, compact = false } = {}) => {
         requireRole("host");
@@ -1192,7 +1212,7 @@ export function createHandler({
       };
       const adminSnapshot = (compact = false) => ({
         approvals: store.all("SELECT email,created FROM approvals"),
-        ...(!compact ? { templates: templates(false) } : {}),
+        ...(!compact ? { templates: store.list("template", "platform") } : {}),
         deletions: store.all(
           "SELECT household,email,label,phase,error FROM household_deletions",
         ),

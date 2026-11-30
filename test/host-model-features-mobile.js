@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { newCard } from "../public/card-system.js";
 import { icon } from "../public/icons.js";
 import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
@@ -139,6 +140,145 @@ try {
         "Select contacts to invite or uninvite them from your events.",
       );
       await page.locator('.toolbar [data-action="home"]').click();
+      const requests = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.pathname === "/api/host/qr")
+          requests.push(url.searchParams.get("event"));
+      });
+      store.put(
+        "private-template",
+        "starter-template",
+        host.household,
+        newCard("Starter template"),
+      );
+      await page.locator('[data-home-card="cards"] button').click();
+      await page
+        .locator(
+          '[data-action="use-card-template"][data-id="starter-template"]',
+        )
+        .click();
+      await page
+        .locator("#card-preview-canvas image")
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await page.locator("#card-preview-canvas image").getAttribute("href"),
+        "/card-qr-example.svg",
+      );
+      const download = page.waitForEvent("download");
+      await page.locator('[data-action="download-card"]').click();
+      const exported = readFileSync(await (await download).path(), "utf8");
+      assert.doesNotMatch(exported, /card-qr-example|data-qr-modules/);
+      await page.locator('[data-action="card-preview-back"]').click();
+      await page
+        .getByRole("button", { name: "Create card / template", exact: true })
+        .click();
+      const canvasQR = page.locator("#card-canvas image");
+      await canvasQR.waitFor({ state: "attached" });
+      assert.equal(await canvasQR.getAttribute("href"), "/card-qr-example.svg");
+      assert.deepEqual(requests, []);
+      await page
+        .locator('[data-action="card-tool-category"][data-id="Card"]')
+        .click();
+      await page
+        .locator('[data-action="card-tool-action"][data-id="Event"]')
+        .click();
+      const eventQR = page.waitForResponse((response) =>
+        response.url().includes("/api/host/qr?event=" + event.id),
+      );
+      await page
+        .getByLabel("Populate from event", { exact: true })
+        .selectOption(event.id);
+      assert.equal((await eventQR).status(), 200);
+      assert.ok(requests.every((id) => id === event.id));
+      const cardTool = (category, action) =>
+        page
+          .locator(
+            `[data-action="card-tool-${category ? "category" : "action"}"][data-id="${action}"]`,
+          )
+          .click();
+      await cardTool(true, "Card");
+      await cardTool(false, "Design");
+      await page
+        .getByRole("button", { name: "Add RSVP card", exact: true })
+        .click();
+      await cardTool(true, "Variables");
+      await cardTool(false, "Add");
+      await page.getByRole("button", { name: "Image", exact: true }).click();
+      await page.getByLabel("Positioned image").setInputFiles({
+        name: "fixture.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlZsAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      });
+      await page
+        .locator("#card-canvas image[data-card-element]")
+        .waitFor({ state: "attached" });
+      await cardTool(true, "Card");
+      await cardTool(false, "Design");
+      await page
+        .getByRole("button", { name: "Edit main invitation", exact: true })
+        .click();
+      await cardTool(false, "Save Template");
+      await page
+        .getByLabel("Share template with other hosts", { exact: true })
+        .check();
+      await page
+        .locator('#appearance-toolbar [data-action="card-save"]')
+        .click();
+      await page
+        .locator('[data-action="edit-private-template"][data-id]')
+        .filter({ hasText: "Untitled card" })
+        .waitFor();
+      const pair = store
+        .list("private-template", host.household)
+        .find((card) => card.name === "Untitled card");
+      assert.equal(pair.shared, true);
+      assert.ok(
+        pair.rsvpCard.elements.some(
+          (element) =>
+            element.field === "image" &&
+            element.image.startsWith("data:image/png"),
+        ),
+      );
+
+      await page
+        .locator(`[data-action="use-card-template"][data-id="${pair.id}"]`)
+        .click();
+      await page.locator('[data-action="card-preview-edit"]').click();
+      await cardTool(true, "Card");
+      await cardTool(false, "Event");
+      await page
+        .getByLabel("Populate from event", { exact: true })
+        .selectOption(event.id);
+      await page
+        .locator('#appearance-toolbar [data-action="card-save"]')
+        .click();
+      await page.locator('[data-action="rsvp-card-open"]').click();
+      await page.getByLabel("Include a separate RSVP card").uncheck();
+      await page
+        .getByRole("button", { name: "Generate invitations", exact: true })
+        .click();
+      const invitation = page.locator(".rsvp-enclosure-preview").first();
+      await invitation.waitFor();
+      const actual = recipientHouseholdID(
+        store,
+        host.household,
+        guest.id,
+        true,
+      );
+      assert.match(
+        await invitation.textContent(),
+        new RegExp(actual.shortCode),
+      );
+      assert.match(await invitation.textContent(), new RegExp(guest.first));
+      assert.equal(
+        await page.locator('[data-action="rsvp-cards-print-only"]').count(),
+        0,
+      );
+      await page.goto(origin);
     }
     const archive = page.locator(".archived-events");
     await archive.locator("summary").waitFor();
@@ -341,13 +481,29 @@ try {
       .locator("[data-information-input]")
       .fill("Individual instructions " + width);
     await page.locator('[data-action="event-page-save"]').click();
+    const currentPage = page.locator(".browse-row").filter({
+      has: page.getByRole("button", {
+        name: "Private instructions " + width,
+        exact: true,
+      }),
+    });
+    await currentPage
+      .getByRole("button", { name: "Remove page", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page
-      .locator('form[data-form="event-page-grant"] [name="guest"]')
-      .selectOption(guest.id);
-    await page
-      .getByRole("button", { name: "Create private member link", exact: true })
+      .getByRole("button", { name: "Manage roles", exact: true })
       .click();
-    const link = await page.locator('[name="privatePageURL"]').inputValue();
+    await page.getByRole("button", { name: "Add role", exact: true }).click();
+    await page.getByLabel("Role name").fill("Attendant " + width);
+    await page.getByLabel("Find a contact").fill(guest.first);
+    await page
+      .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
+      .click();
+    await page.getByRole("button", { name: "Save role", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Attendant " + width, exact: true })
+      .waitFor();
     const visitor = await browser.newContext({
       viewport: { width, height: 1000 },
     });
@@ -370,34 +526,25 @@ try {
         .count(),
       0,
     );
-    if (width === 390) {
-      const { shortCode } = recipientHouseholdID(
-        store,
-        host.household,
-        guest.id,
-        true,
-      );
-      const rsvpPage = await visitor.newPage();
-      rsvpPage.setDefaultTimeout(12000);
-      rsvpPage.on("pageerror", (error) => errors.push(error.message));
-      await rsvpPage.goto(origin + "/event/" + reference);
-      await rsvpPage.getByRole("button", { name: "RSVP", exact: true }).click();
-      const entry = rsvpPage.locator('form[data-form="recipient-access"]');
-      const input = entry.getByLabel("Household ID");
-      assert.equal(await input.getAttribute("inputmode"), "numeric");
-      assert.equal(await background(rsvpPage), "#554422");
-      await input.fill(shortCode);
-      await entry
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await rsvpPage.locator('form[data-form="rsvp"]').waitFor();
-      await rsvpPage
-        .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
-        .waitFor();
-      assert.equal(await background(rsvpPage), "#554422");
-      await rsvpPage.close();
-    }
-    await q.goto(link);
+    const { shortCode } = recipientHouseholdID(
+      store,
+      host.household,
+      guest.id,
+      true,
+    );
+    await q.getByRole("button", { name: "RSVP", exact: true }).click();
+    const entry = q.locator('form[data-form="recipient-access"]');
+    const input = entry.getByLabel("Household ID");
+    assert.equal(await input.getAttribute("inputmode"), "numeric");
+    assert.equal(await background(q), "#554422");
+    await input.fill(shortCode);
+    await entry.getByRole("button", { name: "Continue", exact: true }).click();
+    await q
+      .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
+      .waitFor();
+    await q
+      .locator(`[data-action="event-member-pages"][data-id="${guest.id}"]`)
+      .click();
     await q
       .getByRole("button", {
         name: "Private instructions " + width,
@@ -407,21 +554,32 @@ try {
     await q
       .getByText("Individual instructions " + width, { exact: true })
       .waitFor();
-    assert.equal(new URL(q.url()).hash, "");
+    assert.equal(await background(q), "#554422");
     assert.equal(
       (await visitor.cookies()).some((c) => c.name.includes("session")),
       false,
     );
-    await page.locator('[data-action="event-page-revoke"]').last().click();
+    if (width === 390) {
+      await q.getByRole("button", { name: "Sign Out", exact: true }).click();
+      await q
+        .getByRole("heading", { name: event.title, exact: true })
+        .waitFor();
+      assert.equal(
+        await q.locator('[data-action="event-member-pages"]').count(),
+        0,
+      );
+      await q.goBack();
+      assert.equal(
+        await q
+          .getByText("Individual instructions " + width, { exact: true })
+          .count(),
+        0,
+      );
+    }
     await q.reload();
     await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
     assert.equal(
-      await q
-        .getByRole("button", {
-          name: "Private instructions " + width,
-          exact: true,
-        })
-        .count(),
+      await q.locator('[data-action="event-member-pages"]').count(),
       0,
     );
     assert.equal(
@@ -462,7 +620,7 @@ try {
     await visitor.close();
     await context.close();
     console.log(
-      `Native full-page editor, public/private grants and revocation passed: ${width}px`,
+      `Native full-page editor, role management and Household ID pages passed: ${width}px`,
     );
   }
   const adminContext = await browser.newContext({

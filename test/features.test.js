@@ -464,6 +464,72 @@ test("template galleries separate large artwork and enforce ownership on image r
     );
   }
 });
+test("hosts can publish a pair without including their event or recipient data", async (t) => {
+  const f = await fixture(t);
+  const owner = await f.host("Author");
+  const viewer = await f.host("Consumer");
+  const base = "/api/host/private-templates";
+  const art = "data:image/png;base64," + Buffer.alloc(9000).toString("base64");
+  const card = newCard("Invitation pair");
+  card.elements.push({
+    ...card.elements[0],
+    id: "art",
+    field: "image",
+    image: art,
+  });
+  card.rsvpCard = newCard("Enclosure");
+  const saved = await f.request(base, {
+    method: "POST",
+    cookie: owner.cookie,
+    data: {
+      ...card,
+      shared: true,
+      context: { household: { name: "Private" } },
+      event: "private-event",
+    },
+  });
+  assert.equal(saved.status, 201);
+  const path = "/api/host/shared-templates/" + saved.body.id;
+  const full = await f.request(path, { cookie: viewer.cookie });
+  assert.equal(full.status, 200);
+  assert.equal(full.body.rsvpCard.name, "Enclosure");
+  assert.equal(full.body.context, undefined);
+  assert.equal(full.body.event, undefined);
+  assert.equal(
+    (await f.request(base + "/" + saved.body.id, { cookie: viewer.cookie }))
+      .status,
+    404,
+  );
+  const gallery = await f.request("/api/host/shared-templates?view=gallery", {
+    cookie: viewer.cookie,
+  });
+  const thumbnail = gallery.body.find(
+    (template) => template.id === saved.body.id,
+  );
+  assert.match(
+    thumbnail.elements.at(-1).image,
+    /^\/api\/display-media\/card-library\//,
+  );
+  assert.equal(thumbnail.rsvpCard, undefined);
+  assert.equal(thumbnail.hasRSVPCard, true);
+  const removed = await f.request(base + "/" + saved.body.id, {
+    method: "PUT",
+    version: saved.body.version,
+    cookie: owner.cookie,
+    data: { shared: false },
+  });
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.rsvpCard.name, "Enclosure");
+  assert.equal((await f.request(path, { cookie: viewer.cookie })).status, 404);
+  assert.equal(
+    (
+      await fetch(f.baseURL + thumbnail.elements.at(-1).image, {
+        headers: { Origin: origin, Cookie: viewer.cookie },
+      })
+    ).status,
+    404,
+  );
+});
 test("shared card editor data is tenant scoped, dynamic fields are escaped, source updates never overwrite saved cards", async (t) => {
   const f = await fixture(t),
     h = await f.host("Alpha"),

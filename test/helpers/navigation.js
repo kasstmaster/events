@@ -311,6 +311,13 @@ export async function clickNavigation(page, label) {
       name.startsWith("Create ") ||
       name === "＋ Add adult or child" ||
       name === "Cards & templates";
+    if (
+      name === "Create Event" &&
+      (await page.locator('.toolbar [data-action="new-event"]').count())
+    ) {
+      await page.locator('.toolbar [data-action="new-event"]').click();
+      return;
+    }
     if (name === "＋ Add adult or child") name = "Add Guest";
     if (name === "Cards & templates") name = "Cards & Templates";
     if (

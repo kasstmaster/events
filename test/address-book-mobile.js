@@ -176,6 +176,24 @@ try {
       }),
     );
     const all = p.getByLabel("Select all in household", { exact: true });
+    const individual = p.getByLabel("Select Casey Example", { exact: true });
+    assert.ok(
+      Math.abs(
+        (await all.boundingBox()).x - (await individual.boundingBox()).x,
+      ) < 1,
+    );
+    assert.ok(
+      await all.evaluate(
+        (input) =>
+          input.previousSibling.textContent.trim() ===
+          "Select all in household",
+      ),
+    );
+    assert.equal(
+      await p.getByText("Child of Casey Example", { exact: true }).count(),
+      0,
+    );
+
     await all.check();
     assert.ok(
       await p.getByLabel("Select Casey Example", { exact: true }).isChecked(),

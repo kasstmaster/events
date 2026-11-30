@@ -156,8 +156,13 @@ fingerprint; apply requires the same fingerprint, password and typed confirmatio
 Source account/phone/private-link fields and old guest/RSVP records are excluded.
 The existing destination event remains the destination; no duplicate wedding is
 created. Import archives content, records the source/mapping fingerprint, is
-idempotent, and refuses overwriting later local edits. Hosts then issue new private
-links manually through the shared page manager.
+idempotent, and refuses overwriting later local edits. Hosts can review pages in
+**Manage event pages** and create or assign event roles in **Manage roles**.
+Guests verify their Household ID to see a button for each invited household
+member with pages. Opening a member or page rechecks the event, current
+invitation, household membership and role assignment using the expiring RSVP
+capability. This access is shared within the invited household. Previously
+issued individual links still follow their original grant and revocation checks.
 
 **Authoritative source blocker:** read-only inspection of checked-in
 `data/app-state.json` (previously recorded blob

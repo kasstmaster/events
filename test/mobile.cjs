@@ -140,7 +140,7 @@ const { existsSync, mkdirSync } = require("node:fs");
     await alpha.page.getByLabel("Last name", { exact: true }).fill("Example");
     await alpha.page
       .getByLabel("Adult or child")
-      .selectOption({ label: "Child of Casey Example" });
+      .selectOption({ label: "Casey Example" });
     await dialog(alpha.page)
       .getByRole("button", { name: "Save", exact: true })
       .click();

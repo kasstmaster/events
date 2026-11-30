@@ -19,7 +19,11 @@ export function eventPagesUI({
     active = null,
     editing = null,
     catalog = null,
-    grantURL = "",
+    roleCatalog = null,
+    editingRole = null,
+    member = null,
+    memberGrant = "",
+    memberPages = [],
     eventID = "";
   addEventListener("gather-invitation-fragment", () => {
     pending = takeInvitationFragment();
@@ -34,15 +38,146 @@ export function eventPagesUI({
     ...(state.data.guests?.filter((p) => event()?.invited.includes(p.id)) ||
       []),
   ];
+  const hostPath = (section) => `/api/host/events/${eventID}/${section}`;
+  const publicPaths = (page = "") =>
+    `/api/public/events/${state.visitor.reference}/pages${page ? "/" + encodeURIComponent(page) : ""}`;
+  const householdRequest = (person, page) =>
+    api(publicPaths(page), {
+      method: "POST",
+      data: {
+        householdGrant: state.visitor.grant,
+        member: person || undefined,
+      },
+    });
+  const lookup = () => state.data.guests || [];
+  function matches(query) {
+    return lookup()
+      .filter(
+        (p) =>
+          !editingRole.members.includes(p.id) &&
+          names(p).toLowerCase().includes(query),
+      )
+      .slice(0, 12);
+  }
+  document.addEventListener("input", (e) => {
+    const form = e.target.closest('form[data-form="event-role"]');
+    if (!form || !editingRole) return;
+    if (e.target.name === "roleName") editingRole.name = e.target.value;
+    if (e.target.name === "roleContact") {
+      const query = e.target.value.trim().toLowerCase();
+      form.querySelector("[data-role-matches]").innerHTML = query
+        ? matches(query)
+            .map(
+              (p) =>
+                ui`<li>${button("event-role-assign", escape(names(p)), `data-id="${escape(p.id)}"`, "quiet")}${p.address ? ui`<small> ${escape(state.data.addresses?.find((address) => address.id === p.address)?.label || "")}</small>` : ""}</li>`,
+            )
+            .join("") || ui`<li>${C("No matching contacts.")}</li>`
+        : "";
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches('[name="roleContact"]')) return;
+    e.preventDefault();
+    e.target.form.querySelector('[data-action="event-role-assign"]')?.focus();
+  });
+  const loadPages = async () => {
+    [catalog, roleCatalog] = await Promise.all([
+      api(hostPath("pages")),
+      api(hostPath("roles")),
+    ]);
+  };
+  function previousLinks() {
+    const grants = catalog.grants.filter(
+      (grant) => !grant.revoked && grant.expires > Date.now(),
+    );
+    if (!grants.length) return "";
+    return ui`<details><summary>${C("Previously shared links")}</summary><ul class="browse-rows">${grants
+      .map((grant) => {
+        const contact = invited().find((p) => p.id === grant.guest);
+        return row({
+          title: contact ? escape(names(contact)) : C("Uninvited member"),
+          symbol: "contacts",
+          controls: tool(
+            "event-page-revoke",
+            "Revoke access",
+            grant.id,
+            "close",
+          ),
+        });
+      })
+      .join("")}</ul></details>`;
+  }
+  const memberButtons = (people) =>
+    people
+      .map((person) =>
+        button(
+          "event-member-pages",
+          escape(names(person)),
+          `data-id="${escape(person.id)}"`,
+        ),
+      )
+      .join("");
   return {
+    memberButtons,
     async hydrate(data, visitor) {
       if (pending) {
         visitor.privateGrant =
           new URLSearchParams(pending.slice(1)).get("private") || "";
         pending = "";
       }
+      let adoptHousehold;
+      const householdGrant = visitor.grant;
+      if (householdGrant && data.hostOnly) {
+        try {
+          const request = (person) =>
+            api(`/api/public/events/${visitor.reference}/pages`, {
+              method: "POST",
+              data: { householdGrant, member: person?.id },
+            });
+          const { members } = await request();
+          const person = member;
+          const inMemberView =
+            person &&
+            ["event-member-home", "event-extra-page"].includes(state.view);
+          const pages =
+            inMemberView && members.some((entry) => entry.id === person.id)
+              ? (await request(person)).pages
+              : [];
+          adoptHousehold = () => {
+            if (visitor.grant !== householdGrant) return;
+            data.events[0] = { ...data.events[0], pageMembers: members };
+            if (inMemberView && member === person) {
+              const changed =
+                JSON.stringify(memberPages) !== JSON.stringify(pages);
+              memberPages = pages;
+              if (
+                !pages.length ||
+                (state.view === "event-extra-page" &&
+                  !pages.some((entry) => entry.id === active?.id))
+              ) {
+                active = null;
+                state.view = pages.length ? "event-member-home" : "home";
+              }
+              return changed;
+            }
+          };
+        } catch (error) {
+          if (error.status === 404)
+            adoptHousehold = () => {
+              if (visitor.grant !== householdGrant) return;
+              visitor.grant = "";
+              if (
+                member &&
+                ["event-member-home", "event-extra-page"].includes(state.view)
+              ) {
+                active = null;
+                state.view = "home";
+              }
+            };
+        }
+      }
       const grant = visitor.privateGrant;
-      if (!grant) return;
+      if (!grant) return adoptHousehold;
       try {
         const result = await api(
           `/api/public/events/${visitor.reference}/pages`,
@@ -52,26 +187,73 @@ export function eventPagesUI({
           },
         );
         return () => {
+          const changed = adoptHousehold?.();
           data.events[0] = { ...data.events[0], extraPages: result.pages };
           if (
             state.view === "event-extra-page" &&
             active &&
+            !member &&
             !result.pages.some((p) => p.id === active.id)
           ) {
             active = null;
             state.view = "home";
           }
+          return changed;
         };
       } catch {
         return () => {
+          const changed = adoptHousehold?.();
           visitor.privateGrant = "";
-          active = null;
-          if (state.view === "event-extra-page") state.view = "home";
+          if (state.view === "event-extra-page" && !member) {
+            active = null;
+            state.view = "home";
+          }
           notify("Private page access is unavailable or has been revoked.");
+          return changed;
         };
       }
     },
     page() {
+      if (
+        ["event-roles-manage", "event-pages-manage"].includes(state.view) &&
+        eventID !== state.event
+      )
+        return "";
+      if (state.view === "event-member-home") {
+        if (!member || memberGrant !== state.visitor?.grant) return "";
+        return ui`${topbar({ title: escape(names(member)), back: "page-back" })}<section class="panel"><ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul></section>`;
+      }
+      if (state.view === "event-roles-manage") {
+        const assigned = new Map(
+          [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
+        );
+        return ui`${topbar({ title: C("Event roles"), back: "page-back" })}<section class="panel">${
+          editingRole
+            ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
+                .filter((key) => assigned.has(key))
+                .map((key) =>
+                  row({
+                    title: escape(names(assigned.get(key))),
+                    symbol: "contacts",
+                    controls: tool(
+                      "event-role-unassign",
+                      "Remove assignment",
+                      key,
+                      "close",
+                    ),
+                  }),
+                )
+                .join(
+                  "",
+                )}</ul><p class="form-error" role="alert"></p><div class="row"><button>Save role</button>${button("event-role-cancel", H("Cancel"))}</div></form>`
+            : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("")}</ul>${button("event-role-new", H("Add role"))}`
+        }</section>`;
+      }
+      if (
+        state.view === "event-extra-page" &&
+        (!active || (member && memberGrant !== state.visitor?.grant))
+      )
+        return "";
       if (state.view === "event-extra-page")
         return ui`${topbar({ title: escape(active.title), back: "page-back" })}<section class="panel"><h1>${escape(active.title)}</h1>${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="${escape(active.title)}">` : ""}<div data-host-content>${renderInformation(active.content)}</div></section>`;
       return ui`${topbar({ title: C("Event pages"), back: "page-back", extra: editing ? tool("event-page-save", "Save", "", "save") + tool("event-page-cancel", "Cancel", "", "close") : "" })}<section class="panel">${
@@ -81,46 +263,106 @@ export function eventPagesUI({
               "audience",
               [
                 ["public", C("Everyone with the event link")],
-                ["roles", C("Assigned wedding-party roles")],
+                ["roles", C("Assigned event roles")],
                 ["members", C("Selected individual members")],
               ],
               editing.audience || "public",
-            )}${field(H("Allowed roles · one per line"), "roles", (editing.roles || []).join(", "), "text")}${invited()
+            )}<fieldset><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset><legend>Individual members</legend>${invited()
               .map(
                 (p) =>
                   ui`<label class="check"><input type="checkbox" name="members" value="${escape(p.id)}" ${(editing.members || []).includes(p.id) ? "checked" : ""}>${escape(names(p))}</label>`,
               )
               .join(
                 "",
-              )}${informationEditor(editing.content || [])}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
-          : ui`<ul class="browse-rows">${(catalog?.pages || []).map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit" })).join("")}</ul>${button("event-page-new", H("Add event page"))}<h2>Individual private access</h2><p>Each person receives a separate revocable link. A Household ID does not open these pages.</p><form data-form="event-page-grant">${select(
-              H("Invited member"),
-              "guest",
-              invited().map((p) => [p.id, names(p)]),
-              invited()[0]?.id || "",
-            )}${field(H("Assigned roles · comma separated"), "roles", "", "text")}<p class="form-error" role="alert"></p><button>Create private member link</button></form>${grantURL ? field(H("Share this private link manually"), "privatePageURL", grantURL, "text", "readonly") : ""}<ul class="browse-rows">${(
-              catalog?.grants || []
-            )
-              .filter((g) => !g.revoked)
-              .map((g) =>
-                row({
-                  title: escape(
-                    names(
-                      invited().find((p) => p.id === g.guest) || {
-                        first: "Uninvited member",
-                      },
-                    ),
-                  ),
-                  action: "event-page-revoke",
-                  id: g.id,
-                  symbol: "close",
-                }),
-              )
-              .join("")}</ul>`
+              )}</fieldset>${informationEditor(editing.content || [])}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+          : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("")}</ul>${button("event-page-new", H("Add event page"))}${previousLinks()}`
       }</section>`;
     },
     async action(action, target) {
+      if (action === "event-member-pages") {
+        const person = state.data.events[0].pageMembers?.find(
+          (p) => p.id === target.dataset.id,
+        );
+        if (!person || !state.visitor?.grant) throw Error("Page unavailable.");
+        const grant = state.visitor.grant;
+        const result = await householdRequest(person.id);
+        if (state.visitor.grant !== grant) return true;
+        memberGrant = grant;
+        member = person;
+        memberPages = result.pages;
+        state.view = "event-member-home";
+        render();
+        window.scrollTo(0, 0);
+        return true;
+      }
+      if (action === "event-member-page") {
+        if (!member || memberGrant !== state.visitor?.grant)
+          throw Error("Page unavailable.");
+        const grant = memberGrant;
+        const result = await householdRequest(member.id, target.dataset.id);
+        if (state.visitor.grant !== grant) return true;
+        active = result.page;
+        state.view = "event-extra-page";
+        render();
+        window.scrollTo(0, 0);
+        return true;
+      }
+      if (action === "event-roles-manage") {
+        eventID = state.event;
+        roleCatalog = await api(hostPath("roles"));
+        editingRole = null;
+        state.view = "event-roles-manage";
+        render();
+        return true;
+      }
+      if (action === "event-role-new" || action === "event-role-edit") {
+        editingRole =
+          action === "event-role-edit"
+            ? structuredClone(
+                roleCatalog.roles.find((role) => role.id === target.dataset.id),
+              )
+            : { name: "", members: [] };
+        render();
+        return true;
+      }
+      if (action === "event-role-assign" || action === "event-role-unassign") {
+        const key = target.dataset.id;
+        if (
+          action === "event-role-assign" &&
+          !editingRole.members.includes(key)
+        )
+          editingRole.members.push(key);
+        else if (action === "event-role-unassign")
+          editingRole.members = editingRole.members.filter((id) => id !== key);
+        render();
+        document.querySelector('[name="roleContact"]')?.focus();
+        return true;
+      }
+      if (action === "event-role-cancel") {
+        editingRole = null;
+        render();
+        return true;
+      }
+      if (action === "event-role-remove") {
+        if (
+          !confirm(
+            "Delete this role? Its assignments will stop granting access to event pages.",
+          )
+        )
+          return true;
+        roleCatalog = await api(hostPath("roles"), {
+          method: "POST",
+          data: {
+            id: target.dataset.id,
+            version: roleCatalog.version,
+            remove: true,
+          },
+        });
+        render();
+        return true;
+      }
       if (action === "event-extra-page") {
+        member = null;
         eventID = state.event;
         const e = event();
         if (state.session.role === "host") {
@@ -144,9 +386,8 @@ export function eventPagesUI({
       }
       if (action === "event-pages-manage") {
         eventID = state.event;
-        catalog = await api(`/api/host/events/${eventID}/pages`);
+        await loadPages();
         editing = null;
-        grantURL = "";
         state.view = "event-pages-manage";
         render();
         return true;
@@ -177,9 +418,11 @@ export function eventPagesUI({
           )
         )
           return true;
-        await api(`/api/host/events/${eventID}/pages/${editing.id}`, {
+        const page =
+          editing || catalog.pages.find((p) => p.id === target.dataset.id);
+        await api(hostPath("pages/" + page.id), {
           method: "DELETE",
-          version: editing.version,
+          version: page.version,
           data: { confirm: true },
         });
         editing = null;
@@ -188,13 +431,16 @@ export function eventPagesUI({
         return true;
       }
       if (action === "event-page-revoke") {
-        if (!confirm("Revoke this person's private page link?")) return true;
-        const grant = catalog.grants.find((g) => g.id === target.dataset.id);
-        await api(`/api/host/events/${eventID}/page-grants`, {
+        if (!confirm("Revoke this person's previously shared link?"))
+          return true;
+        const grant = catalog.grants.find(
+          (entry) => entry.id === target.dataset.id,
+        );
+        await api(hostPath("page-grants"), {
           method: "POST",
           data: { revoke: grant.id, version: grant.version, confirm: true },
         });
-        catalog = await api(`/api/host/events/${eventID}/pages`);
+        catalog = await api(hostPath("pages"));
         render();
         return true;
       }
@@ -213,10 +459,7 @@ export function eventPagesUI({
             data: {
               title: values.title,
               audience: values.audience,
-              roles: values.roles
-                .split(/[,\n]/)
-                .map((s) => s.trim())
-                .filter(Boolean),
+              roles: new FormData(form).getAll("roles"),
               members: new FormData(form).getAll("members"),
               content: readInformation(
                 form.querySelector("[data-information-input]"),
@@ -234,26 +477,20 @@ export function eventPagesUI({
         render();
         return true;
       }
-      if (kind === "event-page-grant") {
-        const old = catalog.roles.find((r) => r.guest === values.guest);
-        await api(`/api/host/events/${eventID}/page-roles`, {
+      if (kind === "event-role") {
+        const valid = new Set(
+          [...lookup(), ...(state.data.hostFamily || [])].map((p) => p.id),
+        );
+        roleCatalog = await api(hostPath("roles"), {
           method: "POST",
           data: {
-            guest: values.guest,
-            version: old?.version || 0,
-            roles: values.roles
-              .split(/[,\n]/)
-              .map((s) => s.trim())
-              .filter(Boolean),
+            id: editingRole.id,
+            name: values.roleName,
+            members: editingRole.members.filter((key) => valid.has(key)),
+            version: roleCatalog.version,
           },
         });
-        grantURL = (
-          await api(`/api/host/events/${eventID}/page-grants`, {
-            method: "POST",
-            data: { guest: values.guest },
-          })
-        ).url;
-        catalog = await api(`/api/host/events/${eventID}/pages`);
+        editingRole = null;
         render();
         return true;
       }
