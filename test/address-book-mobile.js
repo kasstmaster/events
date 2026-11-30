@@ -64,8 +64,16 @@ try {
   const owner = (
     await api("/api/login", { email: "host@example.test", password })
   ).cookie;
+  const address = store.put("address", "book-family-address", host.household, {
+    label: "Example Household",
+    lines: "10 Example Road",
+  });
   const adult = (
-    await api("/api/host/guests", { first: "Casey", last: "Example" }, owner)
+    await api(
+      "/api/host/guests",
+      { first: "Casey", last: "Example", address: address.id },
+      owner,
+    )
   ).body;
   const child = (
     await api(
@@ -147,6 +155,56 @@ try {
     p.on("pageerror", () => errors.push("script-error"));
     await p.getByRole("button", { name: "Address Book", exact: true }).click();
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
+    const group = p.locator(`[data-address-group="${address.id}"]`);
+    assert.ok(
+      await group.evaluate((header) => {
+        const panel = header.closest(".address-book-panel");
+        const style = getComputedStyle(header);
+        const padding = parseFloat(getComputedStyle(panel).borderLeftWidth);
+        const heading = header.getBoundingClientRect();
+        const container = panel.getBoundingClientRect();
+        return (
+          style.borderTopWidth === "1px" &&
+          [
+            style.borderLeftWidth,
+            style.borderRightWidth,
+            style.borderBottomWidth,
+          ].every((width) => width === "0px") &&
+          Math.abs(heading.left - container.left - padding) < 1 &&
+          Math.abs(container.right - heading.right - padding) < 1
+        );
+      }),
+    );
+    const all = p.getByLabel("Select all in household", { exact: true });
+    await all.check();
+    assert.ok(
+      await p.getByLabel("Select Casey Example", { exact: true }).isChecked(),
+    );
+    assert.ok(await p.getByLabel("Select Riley", { exact: true }).isChecked());
+    assert.equal(
+      await p.getByLabel("Select Taylor Keep", { exact: true }).isChecked(),
+      false,
+    );
+    await all.uncheck();
+    await p.getByLabel("Select Casey Example", { exact: true }).check();
+    assert.ok(await all.evaluate((checkbox) => checkbox.indeterminate));
+    await p.getByLabel("Select Casey Example", { exact: true }).uncheck();
+    const contact = p
+      .locator(".browse-row")
+      .filter({
+        has: p.getByRole("button", { name: "Casey Example", exact: true }),
+      });
+    await contact.getByLabel("Contact actions", { exact: true }).click();
+    await contact
+      .getByRole("menuitem", { name: "Uninvite", exact: true })
+      .click();
+    await p.locator(".contacts-event-picker").waitFor();
+    await p.locator(".contacts-event-picker").click();
+    await p
+      .locator("#editor")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+
     assert.equal(
       await p
         .getByRole("button", { name: "Select Contacts", exact: true })

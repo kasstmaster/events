@@ -40,16 +40,18 @@ export function populateField(field, context) {
     : String(value);
 }
 // The same SVG is used for editor preview, download, native sharing and printing.
-export function renderCard(card, context = {}, qr = "") {
+export function renderCard(card, context = {}, qr = "", idPrefix = "") {
   const background = card.background
     ? `<image href="${escapeCard(card.background)}" width="${card.width}" height="${card.height}" preserveAspectRatio="xMidYMid slice"/>`
     : "";
+  const prefix = escapeCard(idPrefix);
   const fields = card.elements
     .filter((e) => e.field !== "qr" || card.includeQR)
     .map((e) => {
+      const index = card.elements.indexOf(e);
       if (e.field === "qr")
         return qr
-          ? `<svg data-card-element="${card.elements.indexOf(e)}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" viewBox="0 0 120 120">${e.qrTransparent ? "" : '<rect data-qr-background="" width="120" height="120" fill="#fff"/>'}<defs><filter id="qr-invert-${card.elements.indexOf(e)}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter><mask id="qr-mask-${card.elements.indexOf(e)}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style="mask-type:luminance"><image href="${escapeCard(qr)}" x="6" y="6" width="108" height="108" filter="url(#qr-invert-${card.elements.indexOf(e)})"/></mask></defs><rect data-qr-modules="" width="120" height="120" fill="${escapeCard(e.qrColor || "#000000")}" mask="url(#qr-mask-${card.elements.indexOf(e)})"/></svg>`
+          ? `<svg data-card-element="${index}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" viewBox="0 0 120 120">${e.qrTransparent ? "" : '<rect data-qr-background="" width="120" height="120" fill="#fff"/>'}<defs><filter id="${prefix}qr-invert-${index}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter><mask id="${prefix}qr-mask-${index}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120" style="mask-type:luminance"><image href="${escapeCard(qr)}" x="6" y="6" width="108" height="108" filter="url(#${prefix}qr-invert-${index})"/></mask></defs><rect data-qr-modules="" width="120" height="120" fill="${escapeCard(e.qrColor || "#000000")}" mask="url(#${prefix}qr-mask-${index})"/></svg>`
           : "";
       const words = cardTextLines(
         populateField(e, context),
@@ -62,8 +64,8 @@ export function renderCard(card, context = {}, qr = "") {
           : e.align === "right"
             ? e.x - e.width
             : e.x;
-      const clip = "field-" + card.elements.indexOf(e);
-      return `<g data-card-element="${card.elements.indexOf(e)}"><defs><clipPath id="${clip}"><rect x="${left}" y="${e.y}" width="${e.width}" height="${e.height}"/></clipPath></defs><text xml:space="preserve" style="white-space:pre" clip-path="url(#${clip})" x="${e.x}" y="${e.y + e.fontSize}" fill="${e.color}" font-family="${escapeCard(e.font)}" font-size="${e.fontSize}" font-weight="${e.bold ? "700" : "400"}" text-anchor="${e.align === "center" ? "middle" : e.align === "right" ? "end" : "start"}">${words.map((line, index) => `<tspan x="${e.x}" dy="${index ? "1.3em" : 0}">${escapeCard(line)}</tspan>`).join("")}</text></g>`;
+      const clip = prefix + "field-" + index;
+      return `<g data-card-element="${index}"><defs><clipPath id="${clip}"><rect x="${left}" y="${e.y}" width="${e.width}" height="${e.height}"/></clipPath></defs><text xml:space="preserve" style="white-space:pre" clip-path="url(#${clip})" x="${e.x}" y="${e.y + e.fontSize}" fill="${e.color}" font-family="${escapeCard(e.font)}" font-size="${e.fontSize}" font-weight="${e.bold ? "700" : "400"}" text-anchor="${e.align === "center" ? "middle" : e.align === "right" ? "end" : "start"}">${words.map((line, index) => `<tspan x="${e.x}" dy="${index ? "1.3em" : 0}">${escapeCard(line)}</tspan>`).join("")}</text></g>`;
     })
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${card.width}" height="${card.height}" viewBox="0 0 ${card.width} ${card.height}" role="img" aria-label="${escapeCard(card.name)}"><rect width="100%" height="100%" fill="${card.color}"/>${background}${fields}</svg>`;

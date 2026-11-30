@@ -3290,3 +3290,44 @@ dialog.centered-popup {
     padding-block: 8px;
   }
 }
+
+/* An empty outer slot keeps Home centered when there are an even number of actions. */
+.toolbar:has(> [data-action="home"]):has(> :last-child:nth-child(even))::after {
+  content: "";
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.address-book-panel {
+  --address-book-inset: 25px;
+  padding-inline: var(--address-book-inset);
+}
+body .address-book-panel .browse-category {
+  margin-inline: calc(-1 * var(--address-book-inset));
+  padding-inline: var(--address-book-inset);
+  border: 0;
+  border-top: 1px solid var(--border-color);
+}
+.contact-household-select {
+  font-weight: normal;
+  margin-block-end: 0;
+}
+
+.card-library-preview {
+  position: relative;
+  width: min(100%, 240px);
+  margin: 8px 0 16px;
+}
+.card-library-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-library-preview svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}

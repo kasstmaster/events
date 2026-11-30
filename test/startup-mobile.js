@@ -590,7 +590,7 @@ test(
         );
         assert.deepEqual(
           home.before.footer.map(([id]) => id),
-          ["home", "share-details", "settings"],
+          ["home", "settings"],
         );
         assert.deepEqual(
           home.before.header.map(([id]) => id),
@@ -640,7 +640,7 @@ test(
         );
         assert.deepEqual(
           privateEvent.before.footer.map(([id]) => id),
-          ["home", "invite-guests", "print", "share-details", "settings"],
+          ["invite-guests", "print", "home", "share-details", "settings"],
         );
         assert.ok(
           privateEvent.before.actions.some(

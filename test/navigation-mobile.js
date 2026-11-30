@@ -274,39 +274,40 @@ async function option(p, name) {
 async function footer(p, names) {
   await p.locator(".toolbar button.nav-control").first().waitFor();
   assert.deepEqual(
-    await p
-      .locator(".toolbar button.nav-control")
-      .evaluateAll((es) =>
-        es
-          .filter(
-            (e) =>
-              ![
-                "settings",
-                "share-details",
-                "family-mine",
-                "contacts-select",
-                "contacts-invite",
-                "contacts-uninvite",
-                "contacts-anylist-sync",
-                "contacts-select-event",
-                "contacts-invite-cancel",
-              ].includes(e.dataset.action) &&
-              !e.dataset.action.endsWith("search") &&
-              e.dataset.icon !== "plus",
-          )
-          .map((e) => e.getAttribute("aria-label")),
-      ),
-    names.filter(
-      (name) =>
-        ![
-          "Family",
-          "Contacts",
-          "Edit House",
-          "Edit Event",
-          "Share",
-          "Settings",
-        ].includes(name),
+    await p.locator(".toolbar button.nav-control").evaluateAll((es) =>
+      es
+        .filter(
+          (e) =>
+            ![
+              "settings",
+              "share-details",
+              "family-mine",
+              "contacts-select",
+              "contacts-invite",
+              "contacts-uninvite",
+              "contacts-anylist-sync",
+              "contacts-select-event",
+              "contacts-invite-cancel",
+            ].includes(e.dataset.action) &&
+            !e.dataset.action.endsWith("search") &&
+            e.dataset.icon !== "plus",
+        )
+        .map((e) => e.getAttribute("aria-label"))
+        .sort(),
     ),
+    names
+      .filter(
+        (name) =>
+          ![
+            "Family",
+            "Contacts",
+            "Edit House",
+            "Edit Event",
+            "Share",
+            "Settings",
+          ].includes(name),
+      )
+      .sort(),
   );
 }
 try {
@@ -628,7 +629,6 @@ try {
     .locator(".event-hero h1")
     .getByText("Dinner One", { exact: true })
     .waitFor();
-  await click(p, "Home");
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.evaluate(() => {
     Object.defineProperty(navigator, "share", {
@@ -672,6 +672,7 @@ try {
     await p.evaluate(() => window.copiedUrl),
     origin + "/h/" + household.slug,
   );
+  await click(p, "Home");
   stage("shared Contacts rows, search, menus and formatting");
   let preferenceReads = 0;
   await p.route("**/api/family/preferences", async (route) => {
@@ -1953,11 +1954,10 @@ try {
       "Pages with no unique options omit the three-dot menu",
     );
     assert.equal(await p.locator("#top-navigation .mode-option").count(), 0);
-    await p.locator('.toolbar [data-action="share-details"]').waitFor();
     assert.equal(await p.locator('.toolbar [data-action="share"]').count(), 0);
     assert.equal(
-      await p.locator('.toolbar [data-action="share-details"]').innerText(),
-      "Share Invitation",
+      await p.locator('.toolbar [data-action="share-details"]').count(),
+      0,
     );
     await p.locator('.toolbar [data-action="settings"]').waitFor();
     await click(p, "Settings");

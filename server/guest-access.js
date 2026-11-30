@@ -1,26 +1,29 @@
 import { randomInt, createHash } from "node:crypto";
 import { fail, id } from "./model.js";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
-function allocate(store) {
+export function allocateFourDigitHouseholdID(store) {
   const used = new Set(
     store
       .all(
-        "SELECT json_extract(body,'$.code') AS code FROM records WHERE kind='guest-access-code'",
+        `SELECT id AS code FROM records
+              WHERE kind IN ('invitation-short-code-claim', 'personal-code-reservation')
+            UNION SELECT json_extract(body,'$.code') FROM records
+              WHERE kind IN ('invitation-short-code', 'guest-access-code')
+            UNION SELECT json_extract(body,'$.publicCode') FROM records
+              WHERE kind='personal-household'`,
       )
-      .map((r) => r.code)
-      .concat(
-        store.list("personal-code-reservation", "platform").map((r) => r.id),
-      ),
+      .map(({ code }) => code)
+      .filter((code) => /^\d{4}$/.test(code)),
   );
-  const free = Array.from({ length: 10000 }, (_, i) =>
-    String(i).padStart(4, "0"),
-  ).filter((code) => !used.has(code));
-  if (!free.length)
-    fail(
-      409,
-      "All four-digit address codes are reserved. Contact the administrator.",
-    );
-  return free[randomInt(free.length)];
+  const remaining = 10000 - used.size;
+  if (remaining > 0) {
+    let index = randomInt(remaining);
+    for (let number = 0; number < 10000; number++) {
+      const code = String(number).padStart(4, "0");
+      if (!used.has(code) && index-- === 0) return code;
+    }
+  }
+  fail(409, "All four-digit Household IDs are reserved.");
 }
 export function accessFor(store, guest, household, moved = false) {
   return store.transaction(() => {
@@ -41,7 +44,7 @@ export function accessFor(store, guest, household, moved = false) {
       credential = store.put("guest-access-code", id(), "platform", {
         household,
         address,
-        code: allocate(store),
+        code: allocateFourDigitHouseholdID(store),
       });
     // Legacy individual credentials are aliases only until this entry changes address.
     const identity = store.one(

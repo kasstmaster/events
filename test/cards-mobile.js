@@ -390,6 +390,24 @@ try {
   const privateTemplate = store.list("private-template", host.household)[0];
   assert.equal(privateTemplate.name, "Reusable private example");
   assert.ok(privateTemplate.background.startsWith("data:image/png;base64,"));
+  const preview = p
+    .locator('[data-action="use-card-template"]')
+    .filter({ hasText: privateTemplate.name })
+    .locator("+ .card-library-preview");
+  await preview.waitFor();
+  assert.equal(
+    await preview.locator("svg image").getAttribute("href"),
+    "/card-qr-example.svg",
+  );
+  assert.equal(
+    await preview.locator(":scope > svg").getAttribute("aria-label"),
+    privateTemplate.name,
+  );
+  assert.equal(
+    await preview.locator("img").getAttribute("src"),
+    privateTemplate.background,
+  );
+
   await p.locator('[data-action="edit-private-template"]').click();
   await (
     await control(p, "Card", "Name", "Card name")

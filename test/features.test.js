@@ -406,6 +406,64 @@ test("private notes, consent/phones and external upload links stay in their auth
   );
 });
 
+test("template galleries separate large artwork and enforce ownership on image requests", async (t) => {
+  const f = await fixture(t);
+  const a = await f.host("GalleryAlpha");
+  const b = await f.host("GalleryBeta");
+  const bytes = Buffer.alloc(300_000, 0x80);
+  const background = "data:image/png;base64," + bytes.toString("base64");
+  for (const [source, path, author, reader] of [
+    ["/api/admin/templates", "/api/host/shared-templates", f.admin, b.cookie],
+    [
+      "/api/host/private-templates",
+      "/api/host/private-templates",
+      a.cookie,
+      a.cookie,
+    ],
+  ]) {
+    const record = await f.request(source, {
+      method: "POST",
+      cookie: author,
+      data: { ...newCard("Artwork"), background },
+    });
+    assert.equal(record.status, 201);
+    const response = await f.request(path + "?view=gallery", {
+      cookie: reader,
+    });
+    assert.equal(response.status, 200);
+    const [preview] = response.body;
+    assert.match(preview.background, /^\/api\/display-media\/card-library\//);
+    assert.ok(JSON.stringify(response.body).length < 10_000);
+    const imageURL = f.baseURL + preview.background;
+    const artwork = await fetch(imageURL, {
+      headers: { Origin: origin, Cookie: reader },
+    });
+    assert.equal(artwork.status, 200);
+    assert.equal(artwork.headers.get("cache-control"), "private, no-cache");
+    assert.deepEqual(Buffer.from(await artwork.arrayBuffer()), bytes);
+    const revalidated = await fetch(imageURL, {
+      headers: {
+        Origin: origin,
+        Cookie: reader,
+        "If-None-Match": artwork.headers.get("etag"),
+      },
+    });
+    assert.equal(revalidated.status, 304);
+    const anonymous = await fetch(imageURL, { headers: { Origin: origin } });
+    assert.equal(anonymous.status, 401);
+    if (author === a.cookie) {
+      const foreign = await fetch(imageURL, {
+        headers: { Origin: origin, Cookie: b.cookie },
+      });
+      assert.equal(foreign.status, 404);
+    }
+    assert.equal(
+      (await f.request(preview.libraryPath, { cookie: reader })).body
+        .background,
+      background,
+    );
+  }
+});
 test("shared card editor data is tenant scoped, dynamic fields are escaped, source updates never overwrite saved cards", async (t) => {
   const f = await fixture(t),
     h = await f.host("Alpha"),

@@ -84,12 +84,11 @@ try {
       await page.evaluate(() => document.fonts.ready);
       pairs.push({ context, page });
     }
-    async function compare(label) {
+    async function compare(label, selector) {
       const screenshots = await Promise.all(
         pairs.map(async ({ page }) => {
           await page.evaluate(() => document.fonts.ready);
-          return page.screenshot({
-            fullPage: true,
+          return page.locator(selector).screenshot({
             animations: "disabled",
             caret: "hide",
           });
@@ -101,9 +100,7 @@ try {
         `${label} approved screenshot at ${width}px`,
       );
     }
-    // The Home section heading and archived-event placement are intentionally
-    // different in this release. Preserve the established hero treatment and
-    // compare the otherwise unchanged Event and Address Book pixel-for-pixel.
+    // Compare the preserved content independently of intentional toolbar and Address Book header changes.
     for (const { page } of pairs) {
       await page.locator(".hero .eyebrow").waitFor();
     }
@@ -127,15 +124,21 @@ try {
         .locator(`[data-action="open-event"][data-id="${event.id}"]`)
         .first()
         .click();
-    await compare("Event");
+    await compare("Event content", "#main");
     for (const { page } of pairs)
       await page.locator('[data-action="home"]').first().click();
     for (const { page } of pairs)
       await page.locator('[data-action="addresses"]').first().click();
-    await compare("Address Book");
+    await updatedHome.locator("#main .address-book-panel").waitFor();
+    assert.equal(
+      await updatedHome
+        .locator('.toolbar [data-action="share-details"]')
+        .count(),
+      0,
+    );
     for (const { context } of pairs) await context.close();
     console.log(
-      `Approved main pixel comparison passed: Home, Event, Address Book at ${width}px`,
+      `Approved Home and Event pixels and Address Book control check passed at ${width}px`,
     );
   }
 } finally {

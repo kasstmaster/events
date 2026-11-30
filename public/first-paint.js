@@ -88,10 +88,23 @@ export function pageHeader({ event, role, navigation = "" } = {}) {
   return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""}"><div class="top-primary"><a class="brand" href="/" data-action="home">gather<span>＊</span></a>${event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
 }
 
-export function pageToolbarExtras(role, recipientGrant, guestHasSignOut) {
+export function pageToolbarExtras(
+  role,
+  recipientGrant,
+  guestHasSignOut,
+  eventPage,
+) {
   if (role === "host")
     return [
-      { action: "share-details", label: "Share Invitation", icon: "share" },
+      ...(eventPage
+        ? [
+            {
+              action: "share-details",
+              label: "Share Invitation",
+              icon: "share",
+            },
+          ]
+        : []),
       { action: "settings", label: "Settings", icon: "settings" },
     ];
   if (role === "guest")
@@ -110,15 +123,16 @@ export function pageToolbar(
   { role, preview, guestNeedsUsername, recipientGrant },
   complete = false,
 ) {
-  const render = (items) =>
-    bottom(
-      complete && !preview
-        ? [
-            ...items,
-            ...pageToolbarExtras(role, recipientGrant, guestNeedsUsername),
-          ]
-        : items,
-    );
+  const render = (items) => {
+    if (complete && !preview) {
+      items.push(
+        ...pageToolbarExtras(role, recipientGrant, guestNeedsUsername, !!event),
+      );
+      if (items[0]?.action === "home")
+        items.splice(Math.floor((items.length - 1) / 2), 0, items.shift());
+    }
+    return bottom(items);
+  };
   if (preview)
     return render([
       { action: "exit-preview", label: "Exit read-only preview", icon: "back" },

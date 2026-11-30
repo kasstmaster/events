@@ -436,22 +436,21 @@ export function featureTools(ctx) {
       );
   }
   async function cards() {
-    const records = await api(
-      role() === "admin" ? "/api/admin/templates" : "/api/host/cards",
-    );
-    const templates =
-      role() === "admin"
-        ? records
-        : [...state.templates, ...(await api("/api/host/private-templates"))];
-    state.cardsPageMarkup = ui`${role() === "host" && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p>${role() === "admin" ? "" : button("new-card", H("Create card / template"), "", "")}<h3>${role() === "admin" ? C("Shared templates") : C("Saved cards")}</h3><ul>${records.map((r) => ui`<li>${escape(r.name)} ${button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet")}${button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet")}</li>`).join("") || M("<li>Nothing saved yet.</li>")}</ul>${role() === "host" ? ui`<h3>Start from a template</h3><div class="stack">${templates.map((t) => button("use-card-template", escape(t.name), `data-id="${t.id}"`)).join("")}</div>` : ""}`;
+    const admin = role() === "admin";
+    const [records, shared, privateTemplates] = admin
+      ? [await api("/api/admin/templates?view=gallery"), [], []]
+      : await Promise.all([
+          api("/api/host/cards"),
+          api("/api/host/shared-templates?view=gallery"),
+          api("/api/host/private-templates?view=gallery"),
+        ]);
+    const templates = [...shared, ...privateTemplates];
+    const preview = (card) =>
+      ui`<div class="card-library-preview" style="background-color:${escape(card.color)}">${card.background ? ui`<img src="${escape(card.background)}" alt="" loading="lazy" decoding="async">` : ""}${renderCard({ ...card, background: "", color: "transparent" }, {}, "/card-qr-example.svg", "library-" + card.id + "-")}</div>`;
+    state.cardsPageMarkup = ui`${!admin && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p>${admin ? "" : button("new-card", H("Create card / template"), "", "")}<h3>${admin ? C("Shared templates") : C("Saved cards")}</h3><ul>${records.map((r) => ui`<li>${escape(r.name)} ${button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet")}${button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet")}${admin ? preview(r) : ""}</li>`).join("") || M("<li>Nothing saved yet.</li>")}</ul>${admin ? "" : ui`<h3>Start from a template</h3><div class="stack">${templates.map((t) => ui`<div>${button("use-card-template", escape(t.name), `data-id="${t.id}"`)}${preview(t)}</div>`).join("")}</div>`}`;
     document.querySelector("#editor").close();
     state.view = "cards-page";
-    state.cardPrivateTemplates =
-      role() === "host"
-        ? templates.filter(
-            (t) => !state.templates.some((shared) => shared.id === t.id),
-          )
-        : [];
+    state.cardPrivateTemplates = privateTemplates;
     state.cardRecords = records;
     state.cardTemplates = templates;
     if (role() === "host" && state.cardPrivateTemplates.length)
@@ -1104,19 +1103,24 @@ export function featureTools(ctx) {
       }
       if (action === "edit-private-template") {
         await cardEditor(
-          state.cardPrivateTemplates.find((t) => t.id === key),
+          await api(
+            state.cardPrivateTemplates.find((t) => t.id === key).libraryPath,
+          ),
           false,
           true,
         );
         return true;
       }
       if (action === "edit-card") {
-        await cardPreview(state.cardRecords.find((r) => r.id === key));
+        const record = state.cardRecords.find((r) => r.id === key);
+        await cardPreview(
+          record.libraryPath ? await api(record.libraryPath) : record,
+        );
         return true;
       }
       if (action === "use-card-template") {
         await cardPreview(
-          state.cardTemplates.find((r) => r.id === key),
+          await api(state.cardTemplates.find((r) => r.id === key).libraryPath),
           true,
         );
         return true;
