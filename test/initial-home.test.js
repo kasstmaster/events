@@ -50,8 +50,11 @@ test("first document includes real Home controls and event buttons", () => {
     household: { name: "Acme", logo: "/gather-192.png" },
     events: [{ id: "event123", title: "Picnic", totals: { attending: 3 } }],
   });
-  assert.match(initialHomeTopbar(), /data-action="new-event"/);
-  assert.match(initialHomeBottomBar(), /data-action="home"/);
+  assert.doesNotMatch(initialHomeTopbar(), /data-action="new-event"/);
+  assert.match(
+    initialHomeBottomBar(),
+    /data-action="new-event".*data-action="home"/,
+  );
   assert.match(markup, /data-action="addresses"/);
   assert.match(markup, /data-action="family-workspace"/);
   assert.match(markup, /data-action="cards"/);

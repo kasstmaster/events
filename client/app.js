@@ -1331,7 +1331,12 @@ function render(target = $("#app"), example = false) {
     }) +
     mainContent(content, role && state.view !== "card-editor", pageLayout) +
     (role || state.preview
-      ? pageToolbar(event, { role, preview: state.preview, guestNeedsUsername })
+      ? pageToolbar(event, {
+          role,
+          preview: state.preview,
+          guestNeedsUsername,
+          home: standardHome,
+        })
       : "");
   for (const checkbox of target.querySelectorAll(
     "[data-contact-household][data-partial]",
@@ -1833,7 +1838,7 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`<div class="form-grid">${field(H("First name"), "first", guest.first, "text", 'required maxlength="80"')}<span data-guest-surname ${guest.parent ? "hidden" : ""}>${field(H("Last name"), "last", guest.last || "", "text", `${guest.parent || (state.hostOnly && guest.plusOne) ? "" : "required"} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), "suffix", guest.suffix, "text", 'maxlength="30"')}${field(H("Phone number (international)"), "phone", guest.phone || "", "tel", 'placeholder="+15551234567"')}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "Child of ") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
+  const markup = ui`<div class="form-grid">${field(H("First name"), "first", guest.first, "text", 'required maxlength="80"')}<span data-guest-surname ${guest.parent ? "hidden" : ""}>${field(H("Last name"), "last", guest.last || "", "text", `${guest.parent || (state.hostOnly && guest.plusOne) ? "" : "required"} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), "suffix", guest.suffix, "text", 'maxlength="30"')}${field(H("Phone number (international)"), "phone", guest.phone || "", "tel", 'placeholder="+15551234567"')}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
@@ -2015,24 +2020,12 @@ function contactsPage() {
         const selected = members.filter((guest) =>
           selectedContacts.has(guest.id),
         ).length;
-        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select"><input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}>${C("Select all in household")}</label>` : ""}</li>${rows
+        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>${rows
           .map(
             (g) =>
               row({
                 title: escape(fullName(g)),
-                meta: escape(
-                  [
-                    g.parent
-                      ? "Child of " +
-                        fullName(
-                          state.data.guests.find((a) => a.id === g.parent),
-                        )
-                      : "",
-                    g.phone,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                ),
+                meta: escape(g.phone || ""),
                 symbol: g.parent ? "child" : "contacts",
                 action: "edit-guest",
                 id: g.id,

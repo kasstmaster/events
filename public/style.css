@@ -3300,6 +3300,8 @@ dialog.centered-popup {
 
 .address-book-panel {
   --address-book-inset: 25px;
+  --contact-row-inset: 16px;
+  --contact-action-width: 44px;
   padding-inline: var(--address-book-inset);
 }
 body .address-book-panel .browse-category {
@@ -3308,9 +3310,23 @@ body .address-book-panel .browse-category {
   border: 0;
   border-top: 1px solid var(--border-color);
 }
-.contact-household-select {
+body .address-book-panel .browse-row {
+  padding-inline: var(--contact-row-inset);
+}
+.address-book-panel .browse-row-actions > :is(.nav-control, .browse-menu) {
+  width: var(--contact-action-width);
+}
+label.contact-household-select {
+  justify-content: flex-end;
+  padding-inline-end: calc(
+    2 * (var(--contact-action-width) + var(--action-gap)) +
+      var(--contact-row-inset)
+  );
   font-weight: normal;
-  margin-block-end: 0;
+  text-align: right;
+}
+.contact-household-select input {
+  flex: none;
 }
 
 .card-library-preview {

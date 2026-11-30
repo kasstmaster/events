@@ -31,8 +31,6 @@ const administratorMenuItems = [
 export function homeTopbar(platformAdmin) {
   return topbar({
     title: "",
-    plus: [{ action: "new-event", label: "Create Event" }],
-    labeledCreate: true,
     sort: platformAdmin
       ? [
           ...administratorMenuItems,
@@ -120,7 +118,7 @@ export function pageToolbarExtras(
 
 export function pageToolbar(
   event,
-  { role, preview, guestNeedsUsername, recipientGrant },
+  { role, preview, guestNeedsUsername, recipientGrant, home },
   complete = false,
 ) {
   const render = (items) => {
@@ -145,6 +143,7 @@ export function pageToolbar(
   if (role === "host")
     return render([
       { action: "home", label: "Home", icon: "home" },
+      ...(home ? [{ action: "new-event", label: "Create", icon: "plus" }] : []),
       ...(event && !event.invitingHousehold
         ? [{ action: "invite-guests", label: "Invite", icon: "invite" }]
         : []),

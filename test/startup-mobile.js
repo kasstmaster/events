@@ -590,11 +590,11 @@ test(
         );
         assert.deepEqual(
           home.before.footer.map(([id]) => id),
-          ["home", "settings"],
+          ["new-event", "home", "settings"],
         );
         assert.deepEqual(
           home.before.header.map(([id]) => id),
-          ["new-event"],
+          [],
         );
         assert.equal(home.before.theme[0], homeTheme.background);
         await home.page

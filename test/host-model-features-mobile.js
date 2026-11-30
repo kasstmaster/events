@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { newCard } from "../public/card-system.js";
 import { icon } from "../public/icons.js";
 import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
@@ -139,6 +140,58 @@ try {
         "Select contacts to invite or uninvite them from your events.",
       );
       await page.locator('.toolbar [data-action="home"]').click();
+      const requests = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.pathname === "/api/host/qr")
+          requests.push(url.searchParams.get("event"));
+      });
+      store.put(
+        "private-template",
+        "starter-template",
+        host.household,
+        newCard("Starter template"),
+      );
+      await page.locator('[data-home-card="cards"] button').click();
+      await page
+        .locator(
+          '[data-action="use-card-template"][data-id="starter-template"]',
+        )
+        .click();
+      await page
+        .locator("#card-preview-canvas image")
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await page.locator("#card-preview-canvas image").getAttribute("href"),
+        "/card-qr-example.svg",
+      );
+      const download = page.waitForEvent("download");
+      await page.locator('[data-action="download-card"]').click();
+      const exported = readFileSync(await (await download).path(), "utf8");
+      assert.doesNotMatch(exported, /card-qr-example|data-qr-modules/);
+      await page.locator('[data-action="card-preview-back"]').click();
+      await page
+        .getByRole("button", { name: "Create card / template", exact: true })
+        .click();
+      const canvasQR = page.locator("#card-canvas image");
+      await canvasQR.waitFor({ state: "attached" });
+      assert.equal(await canvasQR.getAttribute("href"), "/card-qr-example.svg");
+      assert.deepEqual(requests, []);
+      await page
+        .locator('[data-action="card-tool-category"][data-id="Card"]')
+        .click();
+      await page
+        .locator('[data-action="card-tool-action"][data-id="Event"]')
+        .click();
+      const eventQR = page.waitForResponse((response) =>
+        response.url().includes("/api/host/qr?event=" + event.id),
+      );
+      await page
+        .getByLabel("Populate from event", { exact: true })
+        .selectOption(event.id);
+      assert.equal((await eventQR).status(), 200);
+      assert.ok(requests.every((id) => id === event.id));
+      await page.goto(origin);
     }
     const archive = page.locator(".archived-events");
     await archive.locator("summary").waitFor();

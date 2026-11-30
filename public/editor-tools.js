@@ -51,7 +51,6 @@ export function featureTools(ctx) {
   let editingUI,
     editingCard,
     cardContext = {},
-    qrData = "",
     dragIndex = null;
   const role = () =>
     state.session.role === "host" &&
@@ -634,6 +633,7 @@ export function featureTools(ctx) {
     artworkRevision = 0;
     selectedCardField = 0;
     editingCard = normalizeCard(card);
+    if (role() === "host") editingCard.event ??= selectedEvent()?.id || "";
     if (source) {
       delete editingCard.id;
       delete editingCard.version;
@@ -650,7 +650,6 @@ export function featureTools(ctx) {
         inviteCode: "0123",
       },
     };
-    qrData = await qrURL();
     notify("");
     if (state.view !== "card-editor") state.cardReturnView = state.view;
     document.querySelector("#editor").close();
@@ -660,15 +659,13 @@ export function featureTools(ctx) {
     markCardClean();
     refreshCard();
   }
-  async function qrURL() {
-    const response = await fetch(
-      role() === "host" ? "/api/host/qr" : "/card-qr-example.svg",
-      {
-        credentials: "same-origin",
-      },
-    );
-    if (!response.ok) throw new Error("Could not load household QR.");
-    return "data:image/svg+xml;base64," + btoa(await response.text());
+  const exampleQR = "/card-qr-example.svg";
+  function cardQRPath(card) {
+    if (role() !== "host") return exampleQR;
+    if (!state.hostOnly) return "/api/host/qr";
+    return card.event
+      ? "/api/host/qr?event=" + encodeURIComponent(card.event)
+      : "";
   }
   function cardEditorPage() {
     const card = editingCard;
@@ -689,7 +686,7 @@ export function featureTools(ctx) {
         ["holiday", C("Holiday")],
       ],
       card.kind,
-    )}${role() === "host" ? `${select(H("Populate from event"), "cardEvent", options(), card.event || selectedEvent()?.id || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input name="removeCardBackground" type="checkbox">Remove background artwork</label>${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div><label class="check"><input name="includeQR" type="checkbox" ${card.includeQR ? "checked" : ""}>Include QR code</label>${role() === "host" ? ui`<label class="check"><input name="savePrivateTemplate" type="checkbox" ${saveAsPrivate ? "checked" : ""}>Save as a reusable private template</label>` : ""}<div id="card-fields">${card.elements
+    )}${role() === "host" ? `${select(H("Populate from event"), "cardEvent", options(), card.event || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input name="removeCardBackground" type="checkbox">Remove background artwork</label>${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div><label class="check"><input name="includeQR" type="checkbox" ${card.includeQR ? "checked" : ""}>Include QR code</label>${role() === "host" ? ui`<label class="check"><input name="savePrivateTemplate" type="checkbox" ${saveAsPrivate ? "checked" : ""}>Save as a reusable private template</label>` : ""}<div id="card-fields">${card.elements
       .map(
         (e, index) =>
           ui`<fieldset data-card-index="${index}" ${index === selectedCardField ? "" : "hidden"}><legend>Field ${index + 1}</legend>${select(
@@ -697,7 +694,7 @@ export function featureTools(ctx) {
             "field",
             cardFields.map((f) => [f, C(cardFieldLabels[f])]),
             e.field,
-          )}${e.field === "qr" ? ui`<label class="check"><input name="qrTransparent" type="checkbox" ${e.qrTransparent ? "checked" : ""}>Transparent QR background</label>${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? M('<p class="small">Example QR — replaced with the household link when used.</p>') : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
+          )}${e.field === "qr" ? ui`<label class="check"><input name="qrTransparent" type="checkbox" ${e.qrTransparent ? "checked" : ""}>Transparent QR background</label>${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? ui`<p class="small">${C("Example QR for template layout.")}</p>` : state.hostOnly && !card.event ? ui`<p class="small">${C("Choose an event to include its QR code on exported cards.")}</p>` : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
             H("Font"),
             "font",
             cardFonts.map((f) => [f, f]),
@@ -850,7 +847,11 @@ export function featureTools(ctx) {
   function refreshCard() {
     const target = document.querySelector("#card-canvas");
     if (!target) return;
-    target.innerHTML = renderCard(editingCard, cardContext, qrData);
+    target.innerHTML = renderCard(
+      editingCard,
+      cardContext,
+      cardQRPath(editingCard) || exampleQR,
+    );
     const svg = target.querySelector("svg"),
       selected = editingCard.elements[selectedCardField];
     if (selected) {
@@ -890,9 +891,23 @@ export function featureTools(ctx) {
         )
       : "";
   }
-  function cardSVG() {
+  async function cardSVG() {
     collectCard();
-    return renderCard(editingCard, cardContext, qrData);
+    const card = editingCard,
+      context = cardContext;
+    const path = cardQRPath(card);
+    let qr = "";
+    if (
+      path &&
+      card.includeQR &&
+      card.elements.some((element) => element.field === "qr")
+    ) {
+      const response = await fetch(path, { credentials: "same-origin" });
+      if (!response.ok)
+        throw new Error(String(C("Could not load the QR code for export.")));
+      qr = "data:image/svg+xml;base64," + btoa(await response.text());
+    }
+    return renderCard(card, context, qr);
   }
   function downloadBlob(blob, extension) {
     const url = URL.createObjectURL(blob),
@@ -903,12 +918,12 @@ export function featureTools(ctx) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function download() {
-    downloadBlob(new Blob([cardSVG()], { type: "image/svg+xml" }), "svg");
+  async function download() {
+    downloadBlob(new Blob([await cardSVG()], { type: "image/svg+xml" }), "svg");
     notify(C("Card downloaded."));
   }
-  async function pngCard(context) {
-    const svg = context ? renderCard(editingCard, context, qrData) : cardSVG(),
+  async function pngCard() {
+    const svg = await cardSVG(),
       image = new Image();
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     await image.decode();
@@ -926,8 +941,8 @@ export function featureTools(ctx) {
       ),
     );
   }
-  function print() {
-    const svg = cardSVG(),
+  async function print() {
+    const svg = await cardSVG(),
       quantity = Math.max(
         1,
         Math.min(
@@ -1033,7 +1048,7 @@ export function featureTools(ctx) {
       document.querySelector("#card-preview-canvas").innerHTML = renderCard(
         editingCard,
         cardContext,
-        qrData,
+        cardQRPath(editingCard) || exampleQR,
       );
     },
     mountCardEditor() {
@@ -1213,7 +1228,7 @@ export function featureTools(ctx) {
         return true;
       }
       if (action === "download-card") {
-        download();
+        await download();
         return true;
       }
       if (
@@ -1226,7 +1241,7 @@ export function featureTools(ctx) {
         return true;
       }
       if (action === "print-card") {
-        print();
+        await print();
         return true;
       }
       if (action === "share-card") {
