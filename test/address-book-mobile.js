@@ -189,11 +189,9 @@ try {
     await p.getByLabel("Select Casey Example", { exact: true }).check();
     assert.ok(await all.evaluate((checkbox) => checkbox.indeterminate));
     await p.getByLabel("Select Casey Example", { exact: true }).uncheck();
-    const contact = p
-      .locator(".browse-row")
-      .filter({
-        has: p.getByRole("button", { name: "Casey Example", exact: true }),
-      });
+    const contact = p.locator(".browse-row").filter({
+      has: p.getByRole("button", { name: "Casey Example", exact: true }),
+    });
     await contact.getByLabel("Contact actions", { exact: true }).click();
     await contact
       .getByRole("menuitem", { name: "Uninvite", exact: true })
