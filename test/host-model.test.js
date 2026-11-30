@@ -79,7 +79,8 @@ test("replacement mode retires guest authorities and preserves independent recip
   const guest = await f.guest(a),
     duplicate = await f.guest(b),
     event = await f.event(a, [guest]);
-  assert.notEqual(guest.inviteCode, duplicate.inviteCode);
+  assert.match(guest.inviteCode, /^\d{4}$/);
+  assert.match(duplicate.inviteCode, /^\d{4}$/);
   const legacy = f.store.newSession(
     { household: a.household.id, guest: guest.id, role: "guest" },
     "http://127.0.0.1:3000",

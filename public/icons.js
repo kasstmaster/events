@@ -26,6 +26,11 @@ const paths = {
   lock: "M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0v4m-4 5v2",
   bell: "M4 17h16l-2-3V9a6 6 0 1 0-12 0v5Zm6 3a2 2 0 0 0 4 0",
   logout: "M9 4H4v16h5m5-16 7 8-7 8m-5-8h12",
+  plate:
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z",
+  gift: "M3 9h18v4H3Zm2 4v8h14v-8M12 9v12m0-12H8a2.5 2.5 0 1 1 2.4-3.1L12 9Zm0 0h4a2.5 2.5 0 1 0-2.4-3.1L12 9Z",
+  camera: "M3 7h4l2-3h6l2 3h4v13H3Zm9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+  trash: "M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7",
   print: "M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6Z",
   rsvp: "M4 5h16v16H4ZM8 2v6m8-6v6M8 14l3 3 5-6",
   dashboard: "M4 20V10m8 10V4m8 16v-7",

@@ -1,4 +1,4 @@
-import { categoryDesign, roleDefaults } from "./ui-system.js";
+import { appearancePreset, categoryDesign, roleDefaults } from "./ui-system.js";
 
 // Produce exactly the same root variables as client/app.js's applyDesign()
 // before the browser parses its first frame. The client can still adjust them
@@ -101,4 +101,10 @@ export function designProperties(design = {}, defaults = {}) {
   set("--border-style", d.borderStyle);
   props["--background-image"] = image(d.backgroundImage);
   return props;
+}
+
+export function settingsPageDesign(household) {
+  return appearancePreset(
+    household?.appearanceMode === "light" ? "light" : "dark",
+  );
 }

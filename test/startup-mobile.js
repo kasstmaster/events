@@ -665,6 +665,24 @@ test(
           width,
           title,
           "visitor",
+          async (page) => {
+            await page
+              .getByRole("button", { name: "RSVP", exact: true })
+              .click();
+            const form = page.locator("[data-form=recipient-access]");
+            await form.waitFor();
+            const background = () =>
+              page
+                .locator("html")
+                .evaluate((el) =>
+                  getComputedStyle(el).getPropertyValue("--bg").trim(),
+                );
+            assert.equal(await background(), eventTheme.background);
+            await form
+              .getByRole("button", { name: "Cancel", exact: true })
+              .click();
+            assert.equal(await background(), eventTheme.background);
+          },
         );
         assert.deepEqual(
           direct.before.footer.map(([id]) => id),

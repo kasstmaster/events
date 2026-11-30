@@ -1,8 +1,10 @@
+import { hostOnlyMode } from "./host-model.js";
 import { randomBytes, createHash } from "node:crypto";
 import { fail, id } from "./model.js";
 import {
   publicInvitationsEnabled,
   recipientHouseholdID,
+  reserveShortHouseholdID,
   groupFor,
 } from "./public-invitations.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
@@ -34,10 +36,11 @@ export async function recipientManagementAPI(ctx) {
   const input = await body(req),
     household = session.household;
   if (path === "/api/host/recipient-access") {
-    const current = recipientHouseholdID(store, household, input.guest);
+    const short = hostOnlyMode(env);
+    const current = recipientHouseholdID(store, household, input.guest, short);
     if (!input.operation || input.operation === "inspect") {
       json(res, {
-        householdID: current.code,
+        householdID: short ? current.shortCode || "" : current.code,
         version: current.version,
         revoked: !!current.revoked,
       });
@@ -79,6 +82,9 @@ export async function recipientManagementAPI(ctx) {
         {
           ...row,
           code,
+          ...(short && input.operation === "rotate"
+            ? { shortCode: reserveShortHouseholdID(store, household, row.id) }
+            : {}),
           generation: row.generation + 1,
           revoked: input.operation === "revoke",
         },
@@ -99,7 +105,7 @@ export async function recipientManagementAPI(ctx) {
         ["household-id"],
       );
       return {
-        householdID: next.code,
+        householdID: short ? next.shortCode || "" : next.code,
         version: next.version,
         revoked: !!next.revoked,
       };

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { icon } from "../public/icons.js";
 import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
 import {
@@ -10,7 +11,10 @@ import {
   addressBookCheckpoint,
 } from "../server/recipient-isolation.js";
 import { ensureHostRoster } from "../server/host-roster.js";
-import { publicEventReference } from "../server/public-invitations.js";
+import {
+  publicEventReference,
+  recipientHouseholdID,
+} from "../server/public-invitations.js";
 const origin = "http://127.0.0.1:3246",
   password = "Synthetic-native-feature-password",
   store = new Store();
@@ -39,6 +43,8 @@ store.put(
   host.household,
   {
     ...household,
+    appearanceMode: "custom",
+    design: { ...household.design, background: "#224455" },
     logo:
       "data:image/png;base64," +
       readFileSync(
@@ -64,7 +70,8 @@ const event = store.put("event", "test-event", host.household, {
   menu: [],
   registries: [],
   information: [],
-  design: {},
+  appearanceMode: "custom",
+  design: { background: "#554422" },
 });
 store.put("event", "archived-event", host.household, {
   ...event,
@@ -91,6 +98,10 @@ const browser = await chromium.launch({
       : chromium.executablePath()),
   args: ["--no-sandbox"],
 });
+const background = (page) =>
+  page
+    .locator("html")
+    .evaluate((el) => getComputedStyle(el).getPropertyValue("--bg").trim());
 try {
   for (const width of [390, 768, 1366]) {
     const context = await browser.newContext({
@@ -109,6 +120,8 @@ try {
     await page.locator('[name="email"]').fill("host@example.test");
     await page.locator('[name="password"]').fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.locator('[data-home-card="contacts"]').waitFor();
+    assert.equal(await background(page), "#224455");
     assert.equal(
       await page
         .locator('[data-home-card="contacts"] [data-address-book-description]')
@@ -117,6 +130,8 @@ try {
     );
     if (width === 390) {
       await page.locator('[data-home-card="contacts"] button').click();
+      await page.locator(".address-book-panel").waitFor();
+      assert.equal(await background(page), "#151719");
       assert.equal(
         await page
           .locator(".address-book-panel [data-address-book-description]")
@@ -276,7 +291,27 @@ try {
       await page.setViewportSize({ width, height: 1000 });
     }
     await page.locator('[data-action="open-event"]').first().click();
+    await page
+      .getByRole("heading", { name: event.title, exact: true })
+      .waitFor();
+    assert.equal(await background(page), "#554422");
     await page.locator('.toolbar [data-action="settings"]').click();
+    assert.equal(await background(page), "#554422");
+    for (const [selector, symbol] of [
+      ['[data-action="event-settings-section"][data-id="food"]', "plate"],
+      ['[data-action="event-settings-section"][data-id="registries"]', "gift"],
+      ['[data-action="event-settings-section"][data-id="photos"]', "camera"],
+      ['[data-action="delete-event"]', "trash"],
+    ]) {
+      assert.equal(
+        await page
+          .locator(selector)
+          .locator("xpath=../preceding-sibling::span")
+          .locator("path")
+          .getAttribute("d"),
+        icon(symbol).match(/<path d="([^"]+)"/)[1],
+      );
+    }
     await page
       .locator('[data-action="event-settings-section"][data-id="photos"]')
       .click();
@@ -291,6 +326,8 @@ try {
     await page.locator('[data-action="event-pages-manage"]').click();
     await page.locator('[data-action="event-page-new"]').click();
     const form = page.locator('form[data-form="event-page"]');
+    await form.waitFor();
+    assert.equal(await background(page), "#554422");
     await form.locator('[name="title"]').fill("Public details " + width);
     await form
       .locator("[data-information-input]")
@@ -333,6 +370,33 @@ try {
         .count(),
       0,
     );
+    if (width === 390) {
+      const { shortCode } = recipientHouseholdID(
+        store,
+        host.household,
+        guest.id,
+        true,
+      );
+      const rsvpPage = await visitor.newPage();
+      rsvpPage.setDefaultTimeout(12000);
+      rsvpPage.on("pageerror", (error) => errors.push(error.message));
+      await rsvpPage.goto(origin + "/event/" + reference);
+      await rsvpPage.getByRole("button", { name: "RSVP", exact: true }).click();
+      const entry = rsvpPage.locator('form[data-form="recipient-access"]');
+      const input = entry.getByLabel("Household ID");
+      assert.equal(await input.getAttribute("inputmode"), "numeric");
+      assert.equal(await background(rsvpPage), "#554422");
+      await input.fill(shortCode);
+      await entry
+        .getByRole("button", { name: "Continue", exact: true })
+        .click();
+      await rsvpPage.locator('form[data-form="rsvp"]').waitFor();
+      await rsvpPage
+        .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
+        .waitFor();
+      assert.equal(await background(rsvpPage), "#554422");
+      await rsvpPage.close();
+    }
     await q.goto(link);
     await q
       .getByRole("button", {

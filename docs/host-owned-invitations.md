@@ -92,8 +92,9 @@ Before a separately authorized cutover:
    current runtime/binding/database identity through the normal release safeguards.
 2. Review the transition plan against current households and explicitly approve
    adult managers. Prepare using the same unchanged fingerprint.
-3. Review each strong recipient ID and reissue unsafe old printed four-digit
-   credentials. Existing short codes remain historical, not valid replacement IDs.
+3. Review the recipient IDs and share a newly generated RSVP card when guests
+   need a four-digit ID. Legacy sign-in codes belong to the old guest model and
+   are never imported as RSVP credentials.
 4. Validate actual Google/email and native-device behavior, then separately approve
    flag activation. No source task authorizes these production operations.
 
@@ -106,9 +107,12 @@ reenable cross-host propagation. No reverse schema migration is needed.
 - `/event/:reference` and existing preserved invitation references open the shared
   event renderer directly without guest sign-in, cookies or a Home page. Public
   projections contain only allowed event content, appearance and aggregate totals.
-- RSVP asks for a stable, printable **128-bit host-local Household ID**, shared by
-  the explicitly assigned recipient household. Scoped, rate-limited lookups return
-  only that household's invited adults/children and explicit +1 indicators.
+- Guests use the same event link and enter the four-digit Household ID printed
+  on their RSVP card. The ID is assigned per inviting host and recipient household
+  when the host adds the contact or first views or issues its ID. Leading zeroes are significant and retired IDs are reserved.
+  Event-wide and per-IP attempt limits apply to short IDs. Successful
+  lookups return only that household's invited adults/children and +1 indicators.
+  Previously printed long IDs continue to work until revoked or rotated.
 - A 30-minute in-memory bearer capability is host/event/recipient bound. The shared
   full-page transactional RSVP engine retains deadlines, versions, partial answers,
   menu capacity, uninvite checks and per-person answers. Submission returns to the

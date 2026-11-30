@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { application } from "./helpers/application.js";
 import {
+  addressBookCheckpoint,
+  isolateAddressBook,
+} from "../server/recipient-isolation.js";
+import {
   recipientHouseholdID,
   publicEventReference,
 } from "../server/public-invitations.js";
@@ -202,4 +206,115 @@ test("public QR enclosures include all invited household people and direct event
     ).status,
     200,
   );
+});
+
+test("host-only RSVP cards and a shared event link use the same four-digit Household ID", async (t) => {
+  const f = await application(t, {
+    HOST_ONLY_MODEL_ENABLED: "true",
+    HOST_ONLY_MODEL_ACTIVATION_APPROVED: "true",
+  });
+  const host = await f.host("ShortCodes");
+  const household = host.household.id;
+  isolateAddressBook(
+    f.store,
+    household,
+    addressBookCheckpoint(f.store, household).fingerprint,
+    "synthetic",
+  );
+  const first = await f.guest(host, { first: "First" });
+  const original = recipientHouseholdID(f.store, household, first.id);
+  if (original.shortCode !== "0042")
+    f.store.transaction(() => {
+      f.store.put("invitation-short-code", household + ":0042", household, {
+        code: "0042",
+        group: original.id,
+      });
+      f.store.put(
+        "invitation-household",
+        original.id,
+        household,
+        { ...original, shortCode: "0042" },
+        original.version,
+      );
+    });
+  const second = await f.guest(host, { first: "Second" });
+  const event = await f.event(host, [first, second]);
+  const issuance = await f.request(
+    `/api/host/events/${event.id}/public-invitation`,
+    {
+      method: "POST",
+      cookie: host.cookie,
+      data: { version: event.version },
+    },
+  );
+  assert.equal(issuance.status, 200);
+  const code = issuance.body.recipients.find(
+    (entry) => entry.guest === first.id,
+  ).householdID;
+  const other = issuance.body.recipients.find(
+    (entry) => entry.guest === second.id,
+  ).householdID;
+  assert.equal(code, "0042");
+  assert.match(other, /^\d{4}$/);
+  assert.notEqual(code, other);
+  const cards = await f.request(`/api/host/events/${event.id}/rsvp-cards`, {
+    method: "POST",
+    cookie: host.cookie,
+    version: event.version,
+    data: { guestIds: [first.id, second.id] },
+  });
+  assert.equal(cards.status, 200);
+  assert.equal(cards.body.cards.length, 2);
+  for (const [guest, id] of [
+    [first, code],
+    [second, other],
+  ]) {
+    const card = cards.body.cards.find((entry) =>
+      entry.guestIds.includes(guest.id),
+    );
+    assert.ok(card.url.endsWith(issuance.body.path));
+    assert.ok(card.svg.includes(`Household ID: ${id}`));
+  }
+  assert.match(
+    (await f.request(issuance.body.path)).body,
+    /inputmode="numeric"/,
+  );
+  const access = (householdID) =>
+    f.request(`/api/public/events/${issuance.body.reference}/access`, {
+      method: "POST",
+      data: { householdID },
+    });
+  const admitted = await access(code);
+  assert.equal(admitted.status, 200);
+  assert.deepEqual(
+    admitted.body.event.members.map((member) => member.id),
+    [first.id],
+  );
+  assert.equal((await access(original.code)).status, 200);
+  const management = (data) =>
+    f.request("/api/host/recipient-access", {
+      method: "POST",
+      cookie: host.cookie,
+      data: { guest: first.id, ...data },
+    });
+  const current = await management({});
+  assert.equal(current.body.householdID, code);
+  const rotated = await management({
+    operation: "rotate",
+    confirm: true,
+    version: current.body.version,
+  });
+  assert.equal(rotated.status, 200);
+  assert.match(rotated.body.householdID, /^\d{4}$/);
+  assert.notEqual(rotated.body.householdID, code);
+  assert.equal((await access(code)).status, 404);
+  assert.equal((await access(original.code)).status, 404);
+  assert.equal((await access(rotated.body.householdID)).status, 200);
+  const revoked = await management({
+    operation: "revoke",
+    confirm: true,
+    version: rotated.body.version,
+  });
+  assert.equal(revoked.status, 200);
+  assert.equal((await access(rotated.body.householdID)).status, 404);
 });
