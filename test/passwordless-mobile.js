@@ -346,7 +346,14 @@ await test(
     await page
       .getByRole("button", { name: "Generate RSVP cards", exact: true })
       .click();
-    await page.locator(".rsvp-enclosure-preview > svg").waitFor();
+    await page
+      .locator(".rsvp-enclosure-preview > svg")
+      .filter({ hasText: "Scan to RSVP" })
+      .waitFor();
+    assert.equal(
+      await page.locator(".rsvp-enclosure-preview > svg").count(),
+      2,
+    );
     assert.equal(
       await page
         .locator(".rsvp-enclosure-preview")
