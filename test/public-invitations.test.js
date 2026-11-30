@@ -222,22 +222,23 @@ test("host-only RSVP cards and a shared event link use the same four-digit House
     "synthetic",
   );
   const first = await f.guest(host, { first: "First" });
+  const original = recipientHouseholdID(f.store, household, first.id);
+  if (original.shortCode !== "0042")
+    f.store.transaction(() => {
+      f.store.put("invitation-short-code", household + ":0042", household, {
+        code: "0042",
+        group: original.id,
+      });
+      f.store.put(
+        "invitation-household",
+        original.id,
+        household,
+        { ...original, shortCode: "0042" },
+        original.version,
+      );
+    });
   const second = await f.guest(host, { first: "Second" });
   const event = await f.event(host, [first, second]);
-  const original = recipientHouseholdID(f.store, household, first.id);
-  f.store.transaction(() => {
-    f.store.put("invitation-short-code", household + ":0042", household, {
-      code: "0042",
-      group: original.id,
-    });
-    f.store.put(
-      "invitation-household",
-      original.id,
-      household,
-      { ...original, shortCode: "0042" },
-      original.version,
-    );
-  });
   const issuance = await f.request(
     `/api/host/events/${event.id}/public-invitation`,
     {

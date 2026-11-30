@@ -109,7 +109,7 @@ reenable cross-host propagation. No reverse schema migration is needed.
   projections contain only allowed event content, appearance and aggregate totals.
 - Guests use the same event link and enter the four-digit Household ID printed
   on their RSVP card. The ID is assigned per inviting host and recipient household
-  when issued. Leading zeroes are significant and retired IDs are reserved.
+  when the host adds the contact or first views or issues its ID. Leading zeroes are significant and retired IDs are reserved.
   Event-wide and per-IP attempt limits apply to short IDs. Successful
   lookups return only that household's invited adults/children and +1 indicators.
   Previously printed long IDs continue to work until revoked or rotated.

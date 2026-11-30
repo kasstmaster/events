@@ -69,7 +69,12 @@ export function guestContact(
   shortHouseholdID = false,
 ) {
   if (isolatedAddressBook(store, household)) {
-    const credential = recipientHouseholdID(store, household, guest.id);
+    const credential = recipientHouseholdID(
+      store,
+      household,
+      guest.id,
+      shortHouseholdID,
+    );
     return {
       ...guest,
       inviteCode: shortHouseholdID
