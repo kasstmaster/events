@@ -328,7 +328,7 @@ try {
     await h.page
       .locator(".toolbar [data-action]")
       .evaluateAll((els) => els.map((el) => el.dataset.action)),
-    ["home", "share-details", "settings"],
+    ["home", "settings"],
   );
   assert.equal(await h.page.locator("header [data-action=logout]").count(), 0);
   assert.equal(

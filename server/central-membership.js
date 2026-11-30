@@ -1,5 +1,5 @@
 import { isolatedAddressBook } from "./recipient-isolation.js";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, id } from "./model.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
 import {
@@ -8,6 +8,7 @@ import {
   privateIdentity,
   propagatePersonalProfile,
 } from "./personal-accounts.js";
+import { allocateFourDigitHouseholdID } from "./guest-access.js";
 import { contactPhone } from "./features.js";
 const P = "platform";
 export function centralPerson(store, identity) {
@@ -174,16 +175,7 @@ export function revokeMembershipSessions(
       );
 }
 export function permanentProfileCode(store) {
-  const used = new Set([
-    ...store.list("personal-household", P).map((p) => p.publicCode),
-    ...store.list("personal-code-reservation", P).map((p) => p.id),
-    ...store.list("guest-access-code", P).map((p) => p.code),
-  ]);
-  if (used.size >= 10000) fail(409, "Household ID capacity has been reached.");
-  let code;
-  do {
-    code = String(randomInt(0, 10000)).padStart(4, "0");
-  } while (used.has(code));
+  const code = allocateFourDigitHouseholdID(store);
   store.put("personal-code-reservation", code, P, { allocated: true });
   return code;
 }

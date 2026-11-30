@@ -1308,6 +1308,10 @@ function render(target = $("#app"), example = false) {
     (role || state.preview
       ? pageToolbar(event, { role, preview: state.preview, guestNeedsUsername })
       : "");
+  for (const checkbox of target.querySelectorAll(
+    "[data-contact-household][data-partial]",
+  ))
+    checkbox.indeterminate = true;
   if (keepGuest)
     target
       .querySelector(
@@ -1442,8 +1446,17 @@ function render(target = $("#app"), example = false) {
         role,
         state.visitor?.grant,
         guestNeedsUsername,
+        standardEvent,
       ))
         footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
+      const home = footer.querySelector(':scope > [data-action="home"]');
+      if (home) {
+        home.remove();
+        footer.insertBefore(
+          home,
+          footer.children[Math.floor(footer.children.length / 2)] ?? null,
+        );
+      }
     }
   }
   if (
@@ -1939,8 +1952,17 @@ function openContactEventPicker() {
     true,
   );
 }
+function addressBookContacts() {
+  const contacts = state.data.guests;
+  const byID = new Map(contacts.map((contact) => [contact.id, contact]));
+  return contacts.map((contact) => {
+    const parent = byID.get(contact.parent);
+    return parent ? { ...contact, address: parent.address } : contact;
+  });
+}
 function contactsPage() {
-  const guests = state.data.guests.filter((g) =>
+  const contacts = addressBookContacts();
+  const guests = contacts.filter((g) =>
     [
       fullName(g),
       g.phone,
@@ -1955,62 +1977,57 @@ function contactsPage() {
   );
   const selectedContacts = contactSelectionTargets();
   const grouped = householdGroups(guests, state.data.addresses);
-  const entries = grouped.map((group) => [group.key, group.people]);
-  const label = (key) =>
-    grouped.find((group) => group.key === key)?.label ||
-    String(C("No shared address"));
+  const households = new Map(
+    householdGroups(contacts, state.data.addresses).map((group) => [
+      group.key,
+      group.people,
+    ]),
+  );
   return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
-    entries
-      .map(
-        ([key, rows]) =>
-          ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(label(key))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(state.data.addresses.find((a) => a.id === key))}</div>${key ? ui`<small class="contact-mailing-address">${escape(state.data.addresses.find((a) => a.id === key)?.lines || "")}</small>${householdNotes(state.data.addresses.find((a) => a.id === key))}` : ""}</li>${rows
-            .map(
-              (g) =>
-                row({
-                  title: escape(fullName(g)),
-                  meta: escape(
-                    [
-                      g.parent
-                        ? "Child of " +
-                          fullName(
-                            state.data.guests.find((a) => a.id === g.parent),
-                          )
-                        : "",
-                      g.phone,
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-                  ),
-                  symbol: g.parent ? "child" : "contacts",
-                  action: "edit-guest",
-                  id: g.id,
-                  attributes:
-                    `data-contact-kind="${g.parent ? "child" : "adult"}" ` + "",
-                  controls:
-                    ui`<label class="check"><input type="checkbox" data-contact-invite="${g.id}" aria-label="${H("Select")} ${escape(fullName(g))}" ${selectedContacts.has(g.id) ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` +
-                    tool("edit-guest", "Edit contact", g.id, "edit") +
-                    menu("Contact actions", "more", [
-                      { action: "contact-invite", label: "Invite", id: g.id },
-                      ...(state.data.events.some((event) =>
-                        event.invited.includes(g.id),
-                      )
-                        ? [
-                            {
-                              action: "contact-uninvite",
-                              label: "Uninvite",
-                              id: g.id,
-                            },
-                          ]
-                        : []),
-                      { action: "delete-guest", label: "Remove", id: g.id },
-                    ]),
-                }) +
-                (state.editingGuest?.id === g.id
-                  ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
-                  : ""),
-            )
-            .join("")}`,
-      )
+    grouped
+      .map(({ key, people: rows, address, label }) => {
+        const members = households.get(key);
+        const selected = members.filter((guest) =>
+          selectedContacts.has(guest.id),
+        ).length;
+        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select"><input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}>${C("Select all in household")}</label>` : ""}</li>${rows
+          .map(
+            (g) =>
+              row({
+                title: escape(fullName(g)),
+                meta: escape(
+                  [
+                    g.parent
+                      ? "Child of " +
+                        fullName(
+                          state.data.guests.find((a) => a.id === g.parent),
+                        )
+                      : "",
+                    g.phone,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                ),
+                symbol: g.parent ? "child" : "contacts",
+                action: "edit-guest",
+                id: g.id,
+                attributes:
+                  `data-contact-kind="${g.parent ? "child" : "adult"}" ` + "",
+                controls:
+                  ui`<label class="check"><input type="checkbox" data-contact-invite="${g.id}" aria-label="${H("Select")} ${escape(fullName(g))}" ${selectedContacts.has(g.id) ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` +
+                  tool("edit-guest", "Edit contact", g.id, "edit") +
+                  menu("Contact actions", "more", [
+                    { action: "contact-invite", label: "Invite", id: g.id },
+                    { action: "contact-uninvite", label: "Uninvite", id: g.id },
+                    { action: "delete-guest", label: "Remove", id: g.id },
+                  ]),
+              }) +
+              (state.editingGuest?.id === g.id
+                ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
+                : ""),
+          )
+          .join("")}`;
+      })
       .join("") ||
     ui`<li class="browse-empty">${C("No matching contacts. Use the plus menu to add someone.")}</li>`
   }</ul></section></div></div>`;
@@ -2025,24 +2042,30 @@ function toggleContactInvite(
   );
   const guest = state.data.guests.find((g) => g.id === key);
   if (!guest) return;
-  if (checked) {
-    contactInviteSelection.add(key);
-  } else {
-    contactInviteSelection.delete(key);
-    if (contactInviteEventsOpen && contactUninvite) {
-      if (guest.parent) contactInviteSelection.delete(guest.parent);
-    } else if (contactInviteEventsOpen)
-      for (const child of state.data.guests.filter((g) => g.parent === key))
-        contactInviteSelection.delete(child.id);
+  updateContactSelection([guest], checked);
+  const selector = checkboxFocus
+    ? `[data-contact-invite="${CSS.escape(key)}"]`
+    : `[data-action="contacts-toggle-invite"][data-id="${CSS.escape(key)}"]`;
+  document.querySelector(selector)?.focus({ preventScroll: true });
+}
+function updateContactSelection(guests, checked) {
+  for (const guest of guests) {
+    const key = guest.id;
+    if (checked) {
+      contactInviteSelection.add(key);
+    } else {
+      contactInviteSelection.delete(key);
+      if (contactInviteEventsOpen && contactUninvite) {
+        if (guest.parent) contactInviteSelection.delete(guest.parent);
+      } else if (contactInviteEventsOpen)
+        for (const child of state.data.guests.filter((g) => g.parent === key))
+          contactInviteSelection.delete(child.id);
+    }
   }
   contactInviteError = "";
   contactInviteMode = contactInviteSelection.size > 0;
   if (!contactInviteSelection.size) contactInviteEventsOpen = false;
   render();
-  const selector = checkboxFocus
-    ? `[data-contact-invite="${CSS.escape(key)}"]`
-    : `[data-action="contacts-toggle-invite"][data-id="${CSS.escape(key)}"]`;
-  document.querySelector(selector)?.focus({ preventScroll: true });
 }
 function guestList() {
   state.view = "contacts";
@@ -3897,6 +3920,19 @@ document.addEventListener("change", (event) => {
       confirm.disabled =
         !contactEventSelection.size || !contactInviteSelection.size;
   }
+  if (
+    event.target.matches("[data-contact-household]") &&
+    !contactInviteSaving
+  ) {
+    const key = event.target.dataset.contactHousehold;
+    updateContactSelection(
+      addressBookContacts().filter((guest) => guest.address === key),
+      event.target.checked,
+    );
+    document
+      .querySelector(`[data-contact-household="${CSS.escape(key)}"]`)
+      ?.focus({ preventScroll: true });
+  }
   if (event.target.matches("[data-contact-invite]"))
     toggleContactInvite(
       event.target.dataset.contactInvite,
@@ -4238,7 +4274,7 @@ const family = familyTools({
       : settingsAppearanceEvent()
         ? [
             ["details", "Event Details", "list"],
-            ["food", "Food & Drinks", "plate"],
+            ["food", "Food & Drinks", "martini"],
             ["registries", "Registries", "gift"],
             ["photos", "Photo & Video Sharing", "camera"],
           ]

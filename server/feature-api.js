@@ -1,3 +1,4 @@
+import { displayMedia, mediaPath, sendDisplayMedia } from "./display-media.js";
 import { revokeUserSessions } from "./device-sessions.js";
 import { accessFor } from "./guest-access.js";
 import { fail, text, id, hashPassword, checkPassword } from "./model.js";
@@ -106,6 +107,7 @@ function changeEventInvitations(
 }
 export async function featureAPI({
   path,
+  url,
   method,
   req,
   res,
@@ -439,24 +441,48 @@ export async function featureAPI({
       return true;
     }
   }
-  const library = path.match(
-    /^\/api\/(admin\/templates|host\/(?:cards|private-templates))(?:\/([a-zA-Z0-9-]+))?$/,
-  );
-  if (library) {
+  const cardLibrary =
+    /^(admin\/templates|host\/(?:cards|private-templates|shared-templates))(?:\/([a-zA-Z0-9-]+))?$/;
+  const artwork = path.startsWith(mediaPath + "card-library/")
+    ? path
+        .slice((mediaPath + "card-library/").length)
+        .match(/^(.+)\/card-artwork\/([A-Za-z0-9_-]{43})$/)
+    : null;
+  const library = cardLibrary.exec(artwork ? artwork[1] : path.slice(5));
+  if (library && (artwork || path.startsWith("/api/"))) {
     const admin = library[1] === "admin/templates";
+    const shared = library[1] === "host/shared-templates";
     requireRole(admin ? "admin" : "host");
-    const kind = admin
-        ? "template"
-        : library[1] === "host/cards"
-          ? "card"
-          : "private-template",
-      household = admin ? "platform" : session.household,
+    const kind =
+        admin || shared
+          ? "template"
+          : library[1] === "host/cards"
+            ? "card"
+            : "private-template",
+      household = admin || shared ? "platform" : session.household,
       key = library[2],
       existing = key ? owned(kind, key, household) : null;
-    if (method === "GET") {
-      json(res, key ? existing : store.list(kind, household));
+    if (method === "GET" && artwork) {
+      sendDisplayMedia(req, res, existing, "card-artwork", artwork[2]);
       return true;
     }
+    if (method === "GET") {
+      const records = key ? existing : store.list(kind, household);
+      json(
+        res,
+        !key && url.searchParams.get("view") === "gallery"
+          ? records.map((card) => ({
+              ...displayMedia(
+                card,
+                "card-library/" + library[1] + "/" + card.id,
+              ),
+              libraryPath: "/api/" + library[1] + "/" + card.id,
+            }))
+          : records,
+      );
+      return true;
+    }
+    if (shared || artwork) fail(405, "Method not allowed.");
     if ((method === "POST" && !key) || (method === "PUT" && key)) {
       const input = await body(req);
       let record = cardInput({ ...existing, ...input });

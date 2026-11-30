@@ -252,39 +252,40 @@ async function option(p, name) {
 async function footer(p, names) {
   await p.locator(".toolbar button.nav-control").first().waitFor();
   assert.deepEqual(
-    await p
-      .locator(".toolbar button.nav-control")
-      .evaluateAll((es) =>
-        es
-          .filter(
-            (e) =>
-              ![
-                "settings",
-                "share-details",
-                "family-mine",
-                "contacts-select",
-                "contacts-invite",
-                "contacts-uninvite",
-                "contacts-anylist-sync",
-                "contacts-select-event",
-                "contacts-invite-cancel",
-              ].includes(e.dataset.action) &&
-              !e.dataset.action.endsWith("search") &&
-              e.dataset.icon !== "plus",
-          )
-          .map((e) => e.getAttribute("aria-label")),
-      ),
-    names.filter(
-      (name) =>
-        ![
-          "Family",
-          "Contacts",
-          "Edit House",
-          "Edit Event",
-          "Share",
-          "Settings",
-        ].includes(name),
+    await p.locator(".toolbar button.nav-control").evaluateAll((es) =>
+      es
+        .filter(
+          (e) =>
+            ![
+              "settings",
+              "share-details",
+              "family-mine",
+              "contacts-select",
+              "contacts-invite",
+              "contacts-uninvite",
+              "contacts-anylist-sync",
+              "contacts-select-event",
+              "contacts-invite-cancel",
+            ].includes(e.dataset.action) &&
+            !e.dataset.action.endsWith("search") &&
+            e.dataset.icon !== "plus",
+        )
+        .map((e) => e.getAttribute("aria-label"))
+        .sort(),
     ),
+    names
+      .filter(
+        (name) =>
+          ![
+            "Family",
+            "Contacts",
+            "Edit House",
+            "Edit Event",
+            "Share",
+            "Settings",
+          ].includes(name),
+      )
+      .sort(),
   );
 }
 async function editValue(p, category, action, label, value) {
@@ -342,6 +343,15 @@ try {
   for (const width of [320, 390, 1440]) {
     await p.setViewportSize({ width, height: 900 });
     await geometry(p);
+    assert.equal(
+      await p.locator('.toolbar [data-action="share-details"]').count(),
+      0,
+    );
+    const homeIcon = await p
+      .locator('.toolbar [data-action="home"] svg')
+      .boundingBox();
+    assert.ok(Math.abs(homeIcon.x + homeIcon.width / 2 - width / 2) < 1);
+
     const items = await p
       .locator(".toolbar > .nav-control, .toolbar > .browse-menu")
       .evaluateAll((els) =>
@@ -700,7 +710,7 @@ try {
         ];
       }),
     );
-  assert.ok(navigationLabels.length >= 4);
+  assert.equal(navigationLabels.length, 3);
   for (const label of navigationLabels)
     assert.deepEqual(
       label,

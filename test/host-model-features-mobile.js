@@ -298,7 +298,7 @@ try {
     await page.locator('.toolbar [data-action="settings"]').click();
     assert.equal(await background(page), "#554422");
     for (const [selector, symbol] of [
-      ['[data-action="event-settings-section"][data-id="food"]', "plate"],
+      ['[data-action="event-settings-section"][data-id="food"]', "martini"],
       ['[data-action="event-settings-section"][data-id="registries"]', "gift"],
       ['[data-action="event-settings-section"][data-id="photos"]', "camera"],
       ['[data-action="delete-event"]', "trash"],

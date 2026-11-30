@@ -8,8 +8,9 @@ import { publicEventPages } from "./event-pages.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 // Additive, opt-in invitation capabilities. These are not user accounts or sessions.
-import { randomBytes, randomInt, createHash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { fail } from "./model.js";
+import { allocateFourDigitHouseholdID } from "./guest-access.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import { effectiveUI } from "./features.js";
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -33,28 +34,13 @@ const shortCodeKey = (household, code) => `${household}:${code}`;
 // Called inside the recipient record transaction. Keep retired entries
 // reserved so a printed card can never open a different party's RSVP.
 export function reserveShortHouseholdID(store, household, group) {
-  const used = new Set(
-    store.list("invitation-short-code", household).map((record) => record.code),
-  );
-  if (used.size >= 10000)
-    fail(409, "This host has used all four-digit Household IDs.");
-  // Choose uniformly from the remaining codes, including those with leading zeroes.
-  let available = randomInt(10000 - used.size);
-  for (let value = 0; value < 10000; value++) {
-    const code = String(value).padStart(4, "0");
-    if (used.has(code) || available-- > 0) continue;
-    store.put(
-      "invitation-short-code",
-      shortCodeKey(household, code),
-      household,
-      {
-        code,
-        group,
-      },
-    );
-    return code;
-  }
-  fail(409, "This host has used all four-digit Household IDs.");
+  const code = allocateFourDigitHouseholdID(store);
+  store.put("invitation-short-code-claim", code, "platform", {});
+  store.put("invitation-short-code", shortCodeKey(household, code), household, {
+    code,
+    group,
+  });
+  return code;
 }
 // Stable per inviting host/address, never derived from a global identity or phone.
 export function recipientHouseholdID(store, household, guest, short = false) {

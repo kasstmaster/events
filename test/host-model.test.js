@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { application, password } from "./helpers/application.js";
-import { publicEventReference } from "../server/public-invitations.js";
+import {
+  publicEventReference,
+  reserveShortHouseholdID,
+} from "../server/public-invitations.js";
+import { Store } from "../server/node-store.js";
 import { verifyGoogleHostToken } from "../server/google-host.js";
 const mode = {
   HOST_ONLY_MODEL_ENABLED: "true",
@@ -31,6 +35,30 @@ async function prepare(f) {
   assert.equal(result.status, 200);
   return result;
 }
+test("new four-digit codes exclude legacy reservations from other hosts and stay retired", (t) => {
+  const store = new Store();
+  t.after(() => store.db.close());
+  store.run(`WITH RECURSIVE numbers(n) AS (
+    SELECT 0 UNION ALL SELECT n+1 FROM numbers WHERE n<9999
+  ) INSERT INTO records(kind,id,household,body)
+  SELECT 'invitation-short-code', 'old-host:' || printf('%04d', n), 'old-host',
+    json_object('code',printf('%04d', n))
+  FROM numbers WHERE n<>42`);
+  assert.equal(
+    store.transaction(() =>
+      reserveShortHouseholdID(store, "first-host", "group"),
+    ),
+    "0042",
+  );
+  store.run("DELETE FROM records WHERE household='first-host'");
+  assert.throws(
+    () =>
+      store.transaction(() =>
+        reserveShortHouseholdID(store, "second-host", "group"),
+      ),
+    { status: 409 },
+  );
+});
 test("only a password-confirmed administrator can prepare before enabling host-only mode", async (t) => {
   const f = await application(t);
   const host = await f.host("Alpha");
@@ -81,6 +109,7 @@ test("replacement mode retires guest authorities and preserves independent recip
     event = await f.event(a, [guest]);
   assert.match(guest.inviteCode, /^\d{4}$/);
   assert.match(duplicate.inviteCode, /^\d{4}$/);
+  assert.notEqual(guest.inviteCode, duplicate.inviteCode);
   const legacy = f.store.newSession(
     { household: a.household.id, guest: guest.id, role: "guest" },
     "http://127.0.0.1:3000",

@@ -232,7 +232,6 @@ const { existsSync, mkdirSync } = require("node:fs");
       "#8f3829",
     );
     await saveAppearance(alpha.page);
-    await click(alpha.page, "Home");
     await click(alpha.page, "Household link and QR");
     const link = await alpha.page.locator(".share-link").textContent();
     assert.ok(link.startsWith(origin + "/h/"));
@@ -339,7 +338,6 @@ const { existsSync, mkdirSync } = require("node:fs");
     await secondDevice.page
       .getByText("Lemonade × 2", { exact: true })
       .waitFor();
-    await click(alpha.page, "View Event");
     await click(alpha.page, "RSVPs");
     await dialog(alpha.page)
       .locator(".rsvp-totals > div")

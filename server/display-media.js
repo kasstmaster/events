@@ -4,6 +4,7 @@ import { fail } from "./model.js";
 export const mediaPath = "/api/display-media/";
 const slots = {
   logo: ["logo"],
+  "card-artwork": ["background"],
   icon: ["icon"],
   background: ["design", "backgroundImage"],
   container: ["design", "containerImage"],

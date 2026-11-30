@@ -1085,7 +1085,7 @@ export function createHandler({
         if (session.role !== role)
           fail(403, "This action is not available to your account.");
       };
-      if (displayAsset) {
+      if (displayAsset && displayAsset[0] !== "card-library") {
         requireRole("host");
         const [scope, household, source, ...rest] = displayAsset;
         const [recordId, slot, hash] =
@@ -2033,6 +2033,7 @@ export function createHandler({
       if (
         await featureAPI({
           path,
+          url,
           method,
           req,
           res,
