@@ -912,7 +912,7 @@ dialog:has(.card-workspace) {
 [data-event-actions]
   > :is(
     [data-action="rsvp"],
-    [data-action="event-pages-manage"],
+    .event-management-actions,
     [data-event-edit="uploadURL"],
     [data-event-edit="viewURL"]
   ) {

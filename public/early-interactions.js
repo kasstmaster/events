@@ -133,7 +133,10 @@ export function startEarlyInteractions(bindMenus, requestAccess) {
         feedback("");
         return;
       }
-      if (kind === "visitor" && action === "rsvp") {
+      if (
+        kind === "visitor" &&
+        ["rsvp", "recipient-pages-access"].includes(action)
+      ) {
         clearIntent();
         openRecipient(target);
         return;
@@ -167,6 +170,7 @@ export function startEarlyInteractions(bindMenus, requestAccess) {
             "invite-guests",
             "rsvp",
             "event-pages-manage",
+            "event-roles-manage",
           ].includes(action)
         )
           read("/api/host/workspace");

@@ -341,13 +341,29 @@ try {
       .locator("[data-information-input]")
       .fill("Individual instructions " + width);
     await page.locator('[data-action="event-page-save"]').click();
+    const currentPage = page.locator(".browse-row").filter({
+      has: page.getByRole("button", {
+        name: "Private instructions " + width,
+        exact: true,
+      }),
+    });
+    await currentPage
+      .getByRole("button", { name: "Remove page", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page
-      .locator('form[data-form="event-page-grant"] [name="guest"]')
-      .selectOption(guest.id);
-    await page
-      .getByRole("button", { name: "Create private member link", exact: true })
+      .getByRole("button", { name: "Manage roles", exact: true })
       .click();
-    const link = await page.locator('[name="privatePageURL"]').inputValue();
+    await page.getByRole("button", { name: "Add role", exact: true }).click();
+    await page.getByLabel("Role name").fill("Attendant " + width);
+    await page.getByLabel("Find a contact").fill(guest.first);
+    await page
+      .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
+      .click();
+    await page.getByRole("button", { name: "Save role", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Attendant " + width, exact: true })
+      .waitFor();
     const visitor = await browser.newContext({
       viewport: { width, height: 1000 },
     });
@@ -370,34 +386,25 @@ try {
         .count(),
       0,
     );
-    if (width === 390) {
-      const { shortCode } = recipientHouseholdID(
-        store,
-        host.household,
-        guest.id,
-        true,
-      );
-      const rsvpPage = await visitor.newPage();
-      rsvpPage.setDefaultTimeout(12000);
-      rsvpPage.on("pageerror", (error) => errors.push(error.message));
-      await rsvpPage.goto(origin + "/event/" + reference);
-      await rsvpPage.getByRole("button", { name: "RSVP", exact: true }).click();
-      const entry = rsvpPage.locator('form[data-form="recipient-access"]');
-      const input = entry.getByLabel("Household ID");
-      assert.equal(await input.getAttribute("inputmode"), "numeric");
-      assert.equal(await background(rsvpPage), "#554422");
-      await input.fill(shortCode);
-      await entry
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await rsvpPage.locator('form[data-form="rsvp"]').waitFor();
-      await rsvpPage
-        .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
-        .waitFor();
-      assert.equal(await background(rsvpPage), "#554422");
-      await rsvpPage.close();
-    }
-    await q.goto(link);
+    const { shortCode } = recipientHouseholdID(
+      store,
+      host.household,
+      guest.id,
+      true,
+    );
+    await q.getByRole("button", { name: "RSVP", exact: true }).click();
+    const entry = q.locator('form[data-form="recipient-access"]');
+    const input = entry.getByLabel("Household ID");
+    assert.equal(await input.getAttribute("inputmode"), "numeric");
+    assert.equal(await background(q), "#554422");
+    await input.fill(shortCode);
+    await entry.getByRole("button", { name: "Continue", exact: true }).click();
+    await q
+      .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
+      .waitFor();
+    await q
+      .locator(`[data-action="event-member-pages"][data-id="${guest.id}"]`)
+      .click();
     await q
       .getByRole("button", {
         name: "Private instructions " + width,
@@ -407,21 +414,32 @@ try {
     await q
       .getByText("Individual instructions " + width, { exact: true })
       .waitFor();
-    assert.equal(new URL(q.url()).hash, "");
+    assert.equal(await background(q), "#554422");
     assert.equal(
       (await visitor.cookies()).some((c) => c.name.includes("session")),
       false,
     );
-    await page.locator('[data-action="event-page-revoke"]').last().click();
+    if (width === 390) {
+      await q.getByRole("button", { name: "Sign Out", exact: true }).click();
+      await q
+        .getByRole("heading", { name: event.title, exact: true })
+        .waitFor();
+      assert.equal(
+        await q.locator('[data-action="event-member-pages"]').count(),
+        0,
+      );
+      await q.goBack();
+      assert.equal(
+        await q
+          .getByText("Individual instructions " + width, { exact: true })
+          .count(),
+        0,
+      );
+    }
     await q.reload();
     await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
     assert.equal(
-      await q
-        .getByRole("button", {
-          name: "Private instructions " + width,
-          exact: true,
-        })
-        .count(),
+      await q.locator('[data-action="event-member-pages"]').count(),
       0,
     );
     assert.equal(
@@ -462,7 +480,7 @@ try {
     await visitor.close();
     await context.close();
     console.log(
-      `Native full-page editor, public/private grants and revocation passed: ${width}px`,
+      `Native full-page editor, role management and Household ID pages passed: ${width}px`,
     );
   }
   const adminContext = await browser.newContext({

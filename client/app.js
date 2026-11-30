@@ -243,7 +243,7 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
-  state.view === "event-pages-manage" ||
+  ["event-pages-manage", "event-roles-manage"].includes(state.view) ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
@@ -395,8 +395,12 @@ async function load({ background = false, routeHome = false } = {}) {
         state.hostOnly = true;
         hostAuth.metadata({ role: "visitor" }, data.household);
       }
-      const show = () => {
-        if (background && JSON.stringify(data) === JSON.stringify(state.data))
+      const show = (changed = false) => {
+        if (
+          !changed &&
+          background &&
+          JSON.stringify(data) === JSON.stringify(state.data)
+        )
           return;
         Object.assign(state, {
           data,
@@ -409,14 +413,18 @@ async function load({ background = false, routeHome = false } = {}) {
         finishEarlyInteractions();
       };
       if (!alreadyVisible) show();
-      const initialPages = data.events[0].extraPages;
+      const before = [data.events[0].extraPages, data.events[0].pageMembers];
       const adoptPrivatePages = await extraPages.hydrate(data, state.visitor);
       if (!current()) return;
-      adoptPrivatePages?.();
-      if (alreadyVisible) show();
+      const previousView = state.view;
+      const memberPagesChanged = adoptPrivatePages?.();
+      if (alreadyVisible)
+        show(memberPagesChanged || state.view !== previousView);
       else if (
-        JSON.stringify(data.events[0].extraPages) !==
-          JSON.stringify(initialPages) &&
+        JSON.stringify([
+          data.events[0].extraPages,
+          data.events[0].pageMembers,
+        ]) !== JSON.stringify(before) &&
         state.view === "home" &&
         !isEditing()
       ) {
@@ -910,6 +918,7 @@ function rememberPage() {
     return;
   const page = {
     view: state.view,
+    recipientGrant: state.visitor?.grant,
     event: state.event,
     settingsOpen: !!state.settingsOpen,
     adminMode: !!state.adminMode,
@@ -1030,7 +1039,18 @@ async function previousPage() {
   pageTrail.pop();
   if (!(await restorePage(previous))) pageTrail.push(previous);
 }
+function recipientPageAvailable(page) {
+  return (
+    state.session?.role !== "visitor" ||
+    !["rsvp-page", "event-member-home", "event-extra-page"].includes(
+      page.view,
+    ) ||
+    (!page.recipientGrant && page.view === "event-extra-page") ||
+    (!!page.recipientGrant && page.recipientGrant === state.visitor?.grant)
+  );
+}
 async function restorePage(previous) {
+  if (!recipientPageAvailable(previous)) return false;
   if (
     previous.view === "family" &&
     !(await family.restoreNavigation(previous.family))
@@ -1067,7 +1087,7 @@ async function restorePage(previous) {
 window.addEventListener("popstate", async ({ state: entry }) => {
   if (entry?.gather !== browserSession) return;
   const target = browserPages.get(entry.page);
-  if (!target) return;
+  if (!target || !recipientPageAvailable(target.page)) return;
   browserPage = entry.page;
   pageTrail.splice(0, pageTrail.length, ...target.trail);
   Object.assign(state, {
@@ -1171,7 +1191,12 @@ function render(target = $("#app"), example = false) {
       )
       .join("")}</ul></section>`;
   else if (
-    ["event-extra-page", "event-pages-manage"].includes(state.view) &&
+    [
+      "event-extra-page",
+      "event-pages-manage",
+      "event-roles-manage",
+      "event-member-home",
+    ].includes(state.view) &&
     role
   ) {
     event = selectedEvent();
@@ -1208,7 +1233,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
   else if (role && state.view === "rsvp-page")
-    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
+    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -2662,7 +2687,23 @@ async function submit(form) {
 function adoptRecipientAccess(result) {
   state.visitor.grant = result.grant;
   state.data.events = [result.event];
-  rsvp(result.event);
+  const archived = eventHasPassed(result.event);
+  if (
+    archived ||
+    (result.event.deadline &&
+      result.event.deadline < new Date().toISOString().slice(0, 10))
+  ) {
+    state.view = "home";
+    render();
+    if (!result.event.pageMembers?.length)
+      notify(
+        C(
+          archived
+            ? "No pages are available."
+            : "The RSVP deadline has passed. Responses are closed.",
+        ),
+      );
+  } else rsvp(result.event);
 }
 
 document.addEventListener("submit", async (event) => {
@@ -3774,7 +3815,7 @@ async function runAction(target) {
       guestList();
       return;
     }
-    if (action === "rsvp") {
+    if (action === "recipient-pages-access" || action === "rsvp") {
       if (state.session.role === "visitor") {
         state.view = "recipient-access";
         render();

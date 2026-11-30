@@ -4,7 +4,7 @@ import {
   sendDisplayMedia,
   visibleDesignMedia,
 } from "./display-media.js";
-import { publicEventPages } from "./event-pages.js";
+import { publicEventPages, householdPageMembers } from "./event-pages.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 // Additive, opt-in invitation capabilities. These are not user accounts or sessions.
@@ -150,7 +150,7 @@ function recipient(store, link, event, record) {
   if (!adult) unavailable();
   return { household: link.household, guest: adult.id };
 }
-function authorized(store, link, event, raw) {
+export function authorizedRecipient(store, link, event, raw) {
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
     unavailable();
   const grant = store.get("invitation-rsvp-grant", digest(raw), link.household);
@@ -171,7 +171,7 @@ function publicMedia(store, event, household, reference) {
     platform: displayMedia(store.get("ui", "defaults", "platform"), "platform"),
   };
 }
-function partyView(store, event, household, subject, reference) {
+function partyView(store, event, household, subject, reference, short) {
   const party = addressEvent(store, event, subject);
   const display = publicMedia(store, event, household, reference);
   return {
@@ -182,6 +182,16 @@ function partyView(store, event, household, subject, reference) {
       display.platform,
     ),
     members: party.members,
+    ...(short
+      ? {
+          pageMembers: householdPageMembers(
+            store,
+            event,
+            household.id,
+            party.members,
+          ),
+        }
+      : {}),
     response: party.response,
     partyAttendance: party.partyAttendance,
     partyVersions: party.partyVersions,
@@ -423,7 +433,14 @@ export async function publicInvitationsAPI(ctx) {
     });
     json(res, {
       grant,
-      event: partyView(store, event, household, subject, visitor[1]),
+      event: partyView(
+        store,
+        event,
+        household,
+        subject,
+        visitor[1],
+        hostOnlyMode(env),
+      ),
     });
     return true;
   }
@@ -448,7 +465,7 @@ export async function publicInvitationsAPI(ctx) {
   }
   if (visitor[2] === "rsvp" && method === "PUT") {
     const input = await body(req),
-      subject = authorized(store, link, event, input.grant);
+      subject = authorizedRecipient(store, link, event, input.grant);
     saveAddressResponse(store, event, subject, input, {});
     json(res, {
       event: partyView(
@@ -457,6 +474,7 @@ export async function publicInvitationsAPI(ctx) {
         household,
         subject,
         visitor[1],
+        hostOnlyMode(env),
       ),
     });
     return true;

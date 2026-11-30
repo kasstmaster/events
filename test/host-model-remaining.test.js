@@ -31,6 +31,109 @@ async function fixture(t, options = {}) {
   }
   return { ...f, a, b, sent };
 }
+test("event roles grant pages only to invited people in the verified household", async (t) => {
+  const f = await fixture(t);
+  const adult = await f.guest(f.a);
+  const child = await f.guest(f.a, { first: "Riley", parent: adult.id });
+  const other = await f.guest(f.a, { first: "Jordan" });
+  const uninvited = await f.guest(f.a, { first: "Avery" });
+  const foreign = await f.guest(f.b, { first: "Sam" });
+  const event = await f.event(f.a, [adult, child, other]);
+  const base = `/api/host/events/${event.id}`;
+  const reference = publicEventReference(f.store, f.a.household.id, event.id);
+  const link = `/api/public/events/${reference}`;
+  const change = (data) =>
+    f.request(base + "/roles", { method: "POST", cookie: f.a.cookie, data });
+  assert.equal(
+    (await f.request(base + "/roles", { cookie: f.b.cookie })).status,
+    404,
+  );
+  assert.equal(
+    (await change({ version: 0, name: "Attendant", members: [foreign.id] }))
+      .status,
+    400,
+  );
+  const result = await change({
+    version: 0,
+    name: "Attendant",
+    members: [child.id, uninvited.id],
+  });
+  assert.equal(result.status, 200);
+  const [role] = result.body.roles;
+  const page = (
+    await f.request(base + "/pages", {
+      method: "POST",
+      cookie: f.a.cookie,
+      data: {
+        title: "Attendant timeline",
+        audience: "roles",
+        roles: [role.id],
+        content: [{ text: "Rehearsal details" }],
+      },
+    })
+  ).body.page;
+  const unlock = (person) =>
+    f.request(link + "/access", {
+      method: "POST",
+      data: { householdID: person.inviteCode },
+    });
+  const view = (raw, member, pageID) =>
+    f.request(link + "/pages" + (pageID ? "/" + pageID : ""), {
+      method: "POST",
+      data: { householdGrant: raw, member },
+    });
+  const opened = await unlock(adult);
+  assert.equal(opened.status, 200);
+  assert.deepEqual(
+    opened.body.event.pageMembers.map((member) => member.id),
+    [child.id],
+  );
+  const token = opened.body.grant;
+  assert.equal((await unlock(uninvited)).status, 404);
+  assert.deepEqual(
+    (await view(token, child.id)).body.pages.map((entry) => entry.id),
+    [page.id],
+  );
+  assert.equal((await view(token, child.id, page.id)).status, 200);
+  assert.equal((await view(token, other.id, page.id)).status, 404);
+  assert.equal(
+    (await view((await unlock(other)).body.grant, child.id, page.id)).status,
+    404,
+  );
+  assert.equal((await f.request(link)).body.events[0].pageMembers, undefined);
+  const renamed = await change({
+    id: role.id,
+    version: result.body.version,
+    name: "Wedding party",
+    members: [child.id],
+  });
+  assert.equal(renamed.body.roles[0].name, "Wedding party");
+  assert.equal((await view(token, child.id, page.id)).status, 200);
+  assert.equal(
+    (await change({ id: role.id, version: result.body.version, remove: true }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await change({ id: role.id, version: renamed.body.version, remove: true }))
+      .status,
+    200,
+  );
+  assert.deepEqual((await view(token)).body.members, []);
+  assert.equal((await view(token, child.id, page.id)).status, 404);
+  const roleAgain = await change({
+    version: renamed.body.version + 1,
+    name: "Wedding party",
+    members: [child.id],
+  });
+  assert.notEqual(roleAgain.body.roles[0].id, role.id);
+  assert.equal((await view(token, child.id, page.id)).status, 404);
+  await f.request(link + "/access", {
+    method: "DELETE",
+    data: { grant: token },
+  });
+  assert.equal((await view(token)).status, 404);
+});
 test("private wedding/member pages require independent grants, follow current roles and revoke immediately", async (t) => {
   const f = await fixture(t),
     adult = await f.guest(f.a),

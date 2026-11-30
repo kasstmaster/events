@@ -2,11 +2,13 @@ import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { randomBytes, createHash } from "node:crypto";
 import { fail, id, text, image } from "./model.js";
+import { addressEvent } from "./address-rsvp.js";
 import { informationInput } from "../public/event-information.js";
 import {
   publicInvitationsEnabled,
   resolvePublicEvent,
   publicEventReference,
+  authorizedRecipient,
 } from "./public-invitations.js";
 const hash = (value) => createHash("sha256").update(value).digest("hex"),
   unavailable = () => fail(404, "Page unavailable.");
@@ -35,6 +37,46 @@ export function eventPerson(store, event, household, key) {
       ?.members.find((m) => m.rsvpID === key && !m.archived) || null
   );
 }
+function roleCatalog(
+  store,
+  event,
+  household,
+  pages = eventPages(store, event, household),
+) {
+  const saved = store.get("event-roles", event.id, household);
+  const roles = new Map((saved?.roles || []).map((role) => [role.id, role]));
+  const legacy = (key) => {
+    if (!roles.has(key)) roles.set(key, { id: key, name: key, members: [] });
+    return roles.get(key);
+  };
+  for (const page of pages) for (const key of page.roles || []) legacy(key);
+  const managed = new Set((saved?.roles || []).map((role) => role.id));
+  for (const row of store.list("event-person-roles", household))
+    if (row.event === event.id)
+      for (const key of row.roles)
+        if (!managed.has(key)) legacy(key).members.push(row.guest);
+  return { saved, roles: [...roles.values()] };
+}
+function memberPages(pages, roles, guest) {
+  const assigned = new Set(
+    roles
+      .filter((role) => !role.archived && role.members.includes(guest))
+      .map((role) => role.id),
+  );
+  return pages.filter(
+    (p) =>
+      (p.audience === "members" && p.members.includes(guest)) ||
+      (p.audience === "roles" && p.roles.some((role) => assigned.has(role))),
+  );
+}
+export function householdPageMembers(store, event, household, members) {
+  const pages = eventPages(store, event, household);
+  if (!pages.some((p) => p.audience !== "public")) return [];
+  const { roles } = roleCatalog(store, event, household, pages);
+  return members.filter(
+    (member) => memberPages(pages, roles, member.id).length,
+  );
+}
 function visiblePages(store, event, household, raw) {
   const all = eventPages(store, event, household);
   if (!raw) return all.filter((p) => p.audience === "public");
@@ -50,15 +92,9 @@ function visiblePages(store, event, household, raw) {
     !guest
   )
     unavailable();
-  const roles =
-    store.get("event-person-roles", event.id + ":" + grant.guest, household)
-      ?.roles || [];
-  return all.filter(
-    (p) =>
-      p.audience === "public" ||
-      (p.audience === "members" && p.members.includes(grant.guest)) ||
-      (p.audience === "roles" && p.roles.some((role) => roles.includes(role))),
-  );
+  const { roles } = roleCatalog(store, event, household, all);
+  const allowed = new Set(memberPages(all, roles, grant.guest));
+  return all.filter((page) => page.audience === "public" || allowed.has(page));
 }
 function strings(values, max = 40) {
   if (!Array.isArray(values) || values.length > max)
@@ -108,7 +144,7 @@ export async function eventPagesAPI(ctx) {
     origin,
   } = ctx;
   const host = path.match(
-      /^\/api\/host\/events\/([A-Za-z0-9-]+)\/(pages|page-grants|page-roles)(?:\/([A-Za-z0-9-]+))?$/,
+      /^\/api\/host\/events\/([A-Za-z0-9-]+)\/(pages|roles|page-grants|page-roles)(?:\/([A-Za-z0-9-]+))?$/,
     ),
     visitor = path.match(
       /^\/api\/public\/events\/([A-Za-z0-9_-]{43})\/pages(?:\/([A-Za-z0-9-]+))?$/,
@@ -121,8 +157,30 @@ export async function eventPagesAPI(ctx) {
     const { event, link } = resolvePublicEvent(store, visitor[1], selected);
     if (hostOnlyMode(env) && !isolatedAddressBook(store, link.household))
       unavailable();
-    const input = await body(req),
+    const input = await body(req);
+    let pages;
+    if (Object.hasOwn(input, "householdGrant")) {
+      if (!hostOnlyMode(env)) unavailable();
+      const subject = authorizedRecipient(
+        store,
+        link,
+        event,
+        input.householdGrant,
+      );
+      const { members } = addressEvent(store, event, subject);
+      if (!input.member && !visitor[2]) {
+        json(res, {
+          members: householdPageMembers(store, event, link.household, members),
+        });
+        return true;
+      }
+      if (!members.some((member) => member.id === input.member)) unavailable();
+      const all = eventPages(store, event, link.household);
+      const { roles } = roleCatalog(store, event, link.household, all);
+      pages = memberPages(all, roles, input.member);
+    } else {
       pages = visiblePages(store, event, link.household, input.grant);
+    }
     if (!visitor[2]) json(res, { pages: pages.map(pageMetadata) });
     else {
       const page = pages.find((p) => p.id === visitor[2]);
@@ -141,6 +199,70 @@ export async function eventPagesAPI(ctx) {
   const household = session.household,
     event = store.get("event", host[1], household);
   if (!event) unavailable();
+  if (host[2] === "roles") {
+    if (host[3]) unavailable();
+    const view = ({ saved, roles }) => ({
+      version: saved?.version || 0,
+      roles: roles.filter((role) => !role.archived),
+    });
+    if (method === "GET") {
+      json(res, view(roleCatalog(store, event, household)));
+      return true;
+    }
+    if (method !== "POST") fail(405, "Method not allowed.");
+    const input = await body(req);
+    const result = store.transaction(() => {
+      const { saved, roles } = roleCatalog(store, event, household);
+      if ((saved?.version || 0) !== input.version)
+        fail(409, "Event roles changed. Refresh first.");
+      const previous =
+        input.id &&
+        roles.find((role) => role.id === input.id && !role.archived);
+      if (input.id && !previous) unavailable();
+      let next;
+      if (input.remove === true) {
+        if (!previous) unavailable();
+        next = { ...previous, members: [], archived: true };
+      } else {
+        const name = text(input.name, 100, true);
+        if (
+          roles.some(
+            (role) =>
+              role.id !== previous?.id &&
+              !role.archived &&
+              role.name.toLowerCase() === name.toLowerCase(),
+          )
+        )
+          fail(409, "An event role already has that name.");
+        const members = strings(input.members, 10000);
+        if (
+          members.some(
+            (key) =>
+              !store.get("guest", key, household) &&
+              !eventPerson(store, event, household, key),
+          )
+        )
+          fail(400, "Choose contacts from your Address Book.");
+        next = { id: previous?.id || id(), name, members };
+      }
+      store.put(
+        "event-roles",
+        event.id,
+        household,
+        {
+          // Keep any other legacy roles attached to their original assignments.
+          roles: [
+            ...(saved?.roles || []).filter((role) => role.id !== next.id),
+            next,
+          ],
+        },
+        saved?.version,
+      );
+      return view(roleCatalog(store, event, household));
+    });
+    json(res, result);
+    return true;
+  }
   if (host[2] === "pages") {
     if (method === "GET") {
       json(res, {
