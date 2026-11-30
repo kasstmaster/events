@@ -18,7 +18,7 @@ import {
   recipientAccessContent,
   recipientAccessTopbar,
 } from "/first-paint.js";
-import { designProperties } from "/page-theme.js";
+import { designProperties, settingsPageDesign } from "/page-theme.js";
 import { startupRoute, takeStartupRequest } from "/auth-bootstrap.js";
 import { weddingImportUI } from "/wedding-import-ui.js";
 import { eventPagesUI } from "/event-pages-ui.js";
@@ -1083,6 +1083,15 @@ window.addEventListener("popstate", async ({ state: entry }) => {
   }
 });
 
+function applySettingsPalette(target) {
+  const household = state.data?.household || state.publicHousehold;
+  const settingsUI = resolveUI(state.platformUI, {
+    design: settingsPageDesign(household),
+  });
+  applyDesign(settingsUI.design, target);
+  state.activeUI = settingsUI;
+}
+
 function render(target = $("#app"), example = false) {
   if (!example) rememberPage();
   const designTarget = example ? target : document.documentElement;
@@ -1197,7 +1206,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "admin-pending" || state.view === "passwordless-security")
     content = passwordless.securityPage();
   else if (role === "visitor" && state.view === "recipient-access")
-    content = recipientAccessTopbar() + recipientAccessContent();
+    content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
   else if (role && state.view === "rsvp-page")
     content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
@@ -1528,22 +1537,41 @@ function render(target = $("#app"), example = false) {
           card,
         );
     }
-  if (
+  const eventContext =
+    event ||
+    (state.settingsOpen
+      ? settingsAppearanceEvent()
+      : [
+            "recipient-access",
+            "rsvp-page",
+            "rsvp-cards",
+            "cards-page",
+            "card-preview",
+            "card-editor",
+          ].includes(state.view)
+        ? state.actionEvent || activeEvent
+        : state.eventInviteDraft?.record);
+  if (state.hostOnly && eventContext?.ui) {
+    applyDesign(eventContext.ui.design, designTarget);
+    state.activeUI = eventContext.ui;
+  } else if (
     state.settingsOpen ||
     state.view === "settings" ||
     state.view === "personal-family" ||
     state.view === "personal-account" ||
-    (state.hostOnly && state.view === "host-account")
-  ) {
-    const household = state.data?.household || state.publicHousehold;
-    const settingsMode =
-      household?.appearanceMode === "light" ? "light" : "dark";
-    const settingsUI = resolveUI(state.platformUI, {
-      design: appearancePreset(settingsMode),
-    });
-    applyDesign(settingsUI.design, designTarget);
-    state.activeUI = settingsUI;
-  }
+    (state.hostOnly &&
+      !standardHome &&
+      !standardFamily &&
+      !standardEvent &&
+      !(state.view === "home" && role === "admin") &&
+      !(
+        state.view === "home" &&
+        !role &&
+        location.pathname === "/" &&
+        !hostAuth.authEntry()
+      ))
+  )
+    applySettingsPalette(designTarget);
   applyPersonalLayouts(target, active);
   const layoutEvent = settingsAppearanceEvent();
   if (layoutEvent)
@@ -4210,9 +4238,9 @@ const family = familyTools({
       : settingsAppearanceEvent()
         ? [
             ["details", "Event Details", "list"],
-            ["food", "Food & Drinks", "menu"],
+            ["food", "Food & Drinks", "plate"],
             ["registries", "Registries", "gift"],
-            ["photos", "Photo & Video Sharing", "image"],
+            ["photos", "Photo & Video Sharing", "camera"],
           ]
             .map(([id, title, symbol]) =>
               row({
@@ -4226,7 +4254,7 @@ const family = familyTools({
           row({
             title: C("Delete Event"),
             action: "delete-event",
-            symbol: "close",
+            symbol: "trash",
           })
         : state.session.role === "host"
           ? row({

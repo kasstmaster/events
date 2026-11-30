@@ -8,7 +8,7 @@ import { publicEventPages } from "./event-pages.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 // Additive, opt-in invitation capabilities. These are not user accounts or sessions.
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, randomInt, createHash } from "node:crypto";
 import { fail } from "./model.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import { effectiveUI } from "./features.js";
@@ -29,12 +29,51 @@ export function groupFor(store, household, guest) {
     adult,
   };
 }
+const shortCodeKey = (household, code) => `${household}:${code}`;
+// Called inside the recipient record transaction. Keep retired entries
+// reserved so a printed card can never open a different party's RSVP.
+export function reserveShortHouseholdID(store, household, group) {
+  const used = new Set(
+    store.list("invitation-short-code", household).map((record) => record.code),
+  );
+  if (used.size >= 10000)
+    fail(409, "This host has used all four-digit Household IDs.");
+  // Choose uniformly from the remaining codes, including those with leading zeroes.
+  let available = randomInt(10000 - used.size);
+  for (let value = 0; value < 10000; value++) {
+    const code = String(value).padStart(4, "0");
+    if (used.has(code) || available-- > 0) continue;
+    store.put(
+      "invitation-short-code",
+      shortCodeKey(household, code),
+      household,
+      {
+        code,
+        group,
+      },
+    );
+    return code;
+  }
+  fail(409, "This host has used all four-digit Household IDs.");
+}
 // Stable per inviting host/address, never derived from a global identity or phone.
-export function recipientHouseholdID(store, household, guest) {
+export function recipientHouseholdID(store, household, guest, short = false) {
   const { key } = groupFor(store, household, guest);
   return store.transaction(() => {
     const existing = store.get("invitation-household", key, household);
-    if (existing) return existing;
+    if (existing) {
+      if (!short || existing.shortCode || existing.revoked) return existing;
+      return store.put(
+        "invitation-household",
+        key,
+        household,
+        {
+          ...existing,
+          shortCode: reserveShortHouseholdID(store, household, key),
+        },
+        existing.version,
+      );
+    }
     const code = randomBytes(16)
       .toString("hex")
       .toUpperCase()
@@ -43,6 +82,9 @@ export function recipientHouseholdID(store, household, guest) {
     const record = store.put("invitation-household", key, household, {
       code,
       generation: 1,
+      ...(short
+        ? { shortCode: reserveShortHouseholdID(store, household, key) }
+        : {}),
     });
     store.put(
       "invitation-household-index",
@@ -308,11 +350,19 @@ export async function publicInvitationsAPI(ctx) {
       const recipients = store
         .list("guest", session.household)
         .filter((g) => !g.parent && event.invited.includes(g.id))
-        .map((g) => ({
-          guest: g.id,
-          householdID: recipientHouseholdID(store, session.household, g.id)
-            .code,
-        }));
+        .map((g) => {
+          const short = hostOnlyMode(env);
+          const record = recipientHouseholdID(
+            store,
+            session.household,
+            g.id,
+            short,
+          );
+          return {
+            guest: g.id,
+            householdID: short ? record.shortCode || "" : record.code,
+          };
+        });
       return { reference, path: `/event/${reference}`, recipients };
     });
     json(res, result);
@@ -353,15 +403,20 @@ export async function publicInvitationsAPI(ctx) {
             .replaceAll("-", "")
             .replaceAll(" ", "")
         : "";
-    if (!/^[A-F0-9]{32}$/.test(code)) unavailable();
-    const index = store.get(
-      "invitation-household-index",
-      digest(code),
-      link.household,
-    );
+    const short = hostOnlyMode(env) && /^[0-9]{4}$/.test(code);
+    if (!short && !/^[A-F0-9]{32}$/.test(code)) unavailable();
+    if (short) store.limit(`recipient-short-lookup:${visitor[1]}`, 40, 60000);
+    const index = short
+      ? store.get(
+          "invitation-short-code",
+          shortCodeKey(link.household, code),
+          link.household,
+        )
+      : store.get("invitation-household-index", digest(code), link.household);
     const record =
       index && store.get("invitation-household", index.group, link.household);
-    if (!record || record.revoked) unavailable();
+    if (!record || record.revoked || (short && record.shortCode !== code))
+      unavailable();
     const subject = recipient(store, link, event, record),
       grant = token();
     for (const expired of store

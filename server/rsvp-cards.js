@@ -1,3 +1,4 @@
+import { hostOnlyMode } from "./host-model.js";
 import {
   groupFor,
   publicInvitationsEnabled,
@@ -154,10 +155,11 @@ export async function rsvpCardsAPI(ctx) {
         ? publicEventReference(store, session.household, event.id)
         : referenceFor(store, session.household, event, group);
       const primary = group.people.find((p) => !p.parent) || group.people[0];
-      if (
-        publicMode &&
-        recipientHouseholdID(store, session.household, primary.id).revoked
-      )
+      const shortID = hostOnlyMode(env);
+      const credential = publicMode
+        ? recipientHouseholdID(store, session.household, primary.id, shortID)
+        : null;
+      if (credential?.revoked)
         fail(409, "Replace the revoked Household ID before preparing cards.");
       return {
         reference: ref,
@@ -166,11 +168,7 @@ export async function rsvpCardsAPI(ctx) {
         ...(publicMode
           ? {
               publicInvitation: true,
-              householdID: recipientHouseholdID(
-                store,
-                session.household,
-                primary.id,
-              ).code,
+              householdID: shortID ? credential.shortCode : credential.code,
               invitedNames: group.people.map(
                 (p) =>
                   [p.first, ...(p.parent ? [] : [p.last]), p.suffix]

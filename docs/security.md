@@ -291,3 +291,9 @@ The gateway preserves private browser revalidation only for display images and
 signs their conditional header. Offline storage continues to exclude media.
 Existing image records stay authoritative. This workflow needs no asset backfill,
 additional storage binding or paid image processing.
+
+For host-only public RSVP, a four-digit Household ID is a recipient-household
+credential scoped to the inviting host and the event’s current invitations.
+The per-IP and event-wide attempt limits apply before short-code lookup. Retired
+codes are reserved against reassignment. Rotation and revocation invalidate the
+recipient’s existing RSVP grant and never grant access to private event pages.

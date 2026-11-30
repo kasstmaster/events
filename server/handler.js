@@ -1133,7 +1133,9 @@ export function createHandler({
             : null,
         guests: store
           .list("guest", household)
-          .map((g) => guestContact(store, g, household)),
+          .map((g) =>
+            guestContact(store, g, household, undefined, replacement),
+          ),
         hostFamily: hostFamilyMembers(store, household),
         savedMenu: store.list("menu-saved", household),
         tableTemplates: store.list("table-template", household),
@@ -2501,9 +2503,21 @@ export function createHandler({
                   identityFor(store, saved, household);
                 if (input.matchTicket)
                   requestGuestLink(store, household, saved, input.matchTicket);
-                const contact = guestContact(store, saved, household, existing);
+                const contact = guestContact(
+                  store,
+                  saved,
+                  household,
+                  existing,
+                  replacement,
+                );
                 autoAssociateContact(store, saved, household);
-                return guestContact(store, saved, household, existing);
+                return guestContact(
+                  store,
+                  saved,
+                  household,
+                  existing,
+                  replacement,
+                );
               }
               return saved;
             });

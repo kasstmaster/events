@@ -61,13 +61,23 @@ export function identityFor(store, guest, household) {
     });
   return store.get("guest-identity", link.identity, "platform");
 }
-export function guestContact(store, guest, household, previous) {
-  if (isolatedAddressBook(store, household))
+export function guestContact(
+  store,
+  guest,
+  household,
+  previous,
+  shortHouseholdID = false,
+) {
+  if (isolatedAddressBook(store, household)) {
+    const credential = recipientHouseholdID(store, household, guest.id);
     return {
       ...guest,
-      inviteCode: recipientHouseholdID(store, household, guest.id).code,
+      inviteCode: shortHouseholdID
+        ? credential.shortCode || ""
+        : credential.code,
       linked: false,
     };
+  }
   identityFor(store, guest, household);
   const credential = accessFor(
     store,

@@ -59,7 +59,7 @@ export function initialDocument(
       markup = adminHomeContent(config?.layouts.introText);
     } else markup = initialHomeHtml();
     const recipientEntry = /^[A-Za-z0-9_-]{43}$/.test(reference || "")
-      ? `<template id="gather-recipient-entry" data-reference="${reference}">${pageHeader({ navigation: recipientAccessTopbar() })}${mainContent(recipientAccessContent())}</template>`
+      ? `<template id="gather-recipient-entry" data-reference="${reference}">${pageHeader({ navigation: recipientAccessTopbar() })}${mainContent(recipientAccessContent(data.hostOnly))}</template>`
       : "";
     const body =
       pageHeader({ role, event, navigation }) +
