@@ -519,9 +519,7 @@ export function eventPage(
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
   const content = parts.map(({ markup }) => markup).join("");
-  return event.containerLayout === "single"
-    ? `<section class="panel event-content-shell" data-event-shell data-layout="event">${content}</section>`
-    : content;
+  return `<section class="panel event-content-shell" data-event-shell data-layout="event">${content}</section>`;
 }
 
 export const recipientAccessTopbar = () =>

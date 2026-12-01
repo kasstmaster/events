@@ -137,10 +137,12 @@ export function design(value = {}) {
       result[key] = val;
     } else {
       const [min, max] =
-        key === "borderWidth" || key.endsWith("BorderWidth")
+        key.endsWith("ShadowSize") || key.endsWith("OutlineSize")
+          ? [0, 6]
+          : key === "borderWidth" || key.endsWith("BorderWidth")
           ? [0, 6]
           : key === "containerImageOpacity" ||
-              ["toolbarOpacity", "buttonOpacity"].includes(key)
+              ["toolbarOpacity", "buttonOpacity", "outerContainerOpacity"].includes(key)
             ? [0, 100]
             : key === "opacity"
               ? [0, 100]

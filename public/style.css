@@ -2949,20 +2949,44 @@ body
 .layout-container-preview span {
   padding: 12px;
 }
-body #app [data-event-shell] > [data-event-section] {
-  background: transparent;
+body #app [data-event-shell] {
+  background: var(--outer-container-panel, transparent);
   border: 0;
   box-shadow: none;
-  margin: 0;
-  border-radius: 0;
-  padding: 20px 0;
+  display: grid;
+  gap: var(--action-gap);
 }
-body #app [data-event-shell] > [data-event-section]::before {
+body #app [data-event-shell]::before {
   background-image: none;
 }
+body #app [data-event-shell] > [data-event-section],
 body #app [data-event-shell] > .event-hero {
-  padding: 20px 0 24px;
+  background: var(--panel);
   margin: 0;
+  border-radius: 16px;
+  padding: 20px;
+}
+body #app [data-event-shell] > .event-hero,
+body #app [data-event-shell] .event-details,
+body #app [data-event-shell] .event-meta,
+body #app [data-event-shell] .event-deadline {
+  text-align: center;
+}
+body #app {
+  text-shadow: var(--text-shadow, none);
+  -webkit-text-stroke: var(--text-outline-size, 0px)
+    var(--text-outline-color, transparent);
+  paint-order: stroke fill;
+}
+body #app :is(h1, h2, h3, h4) {
+  text-shadow: var(--title-shadow, none);
+  -webkit-text-stroke: var(--title-outline-size, 0px)
+    var(--title-outline-color, transparent);
+}
+body #app :is(.event-details, .event-meta, .event-deadline, .event-information-invitation, .event-hero > p:not(.eyebrow)) {
+  text-shadow: var(--description-shadow, none);
+  -webkit-text-stroke: var(--description-outline-size, 0px)
+    var(--description-outline-color, transparent);
 }
 @media (max-width: 600px) {
   .event-layout-options {

@@ -7,6 +7,23 @@ import {
   resolveUI,
 } from "../public/ui-system.js";
 import { design } from "../server/model.js";
+test("independent outer container and text effects validate and inherit", () => {
+  const settings = design({
+    outerContainerColor: "#123456",
+    outerContainerOpacity: 42,
+    titleShadowSize: 3,
+    titleShadowColor: "#abcdef",
+    textOutlineSize: 2,
+    textOutlineColor: "#123456",
+  });
+  const resolved = resolveUI({ design: settings }).design;
+  assert.equal(resolved.outerContainerOpacity, 42);
+  assert.equal(resolved.titleShadowSize, 3);
+  assert.equal(resolved.textOutlineSize, 2);
+  assert.throws(() => design({ outerContainerOpacity: 101 }));
+  assert.throws(() => design({ titleShadowSize: -1 }));
+  assert.throws(() => design({ textOutlineSize: 7 }));
+});
 test("legacy appearance maps deterministically before inheritance and category keys cover every legacy role", () => {
   const migrated = categoryDesign({
     textColor: "#112233",

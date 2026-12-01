@@ -32,6 +32,19 @@ export function designProperties(design = {}, defaults = {}) {
       ? d.background
       : `color-mix(in srgb, ${d.container} ${d.opacity}%, transparent)`,
   );
+  set(
+    "--outer-container-panel",
+    `color-mix(in srgb, ${d.outerContainerColor} ${d.outerContainerOpacity}%, transparent)`,
+  );
+  for (const prefix of ["title", "description", "text"]) {
+    const shadow = d[prefix + "ShadowSize"];
+    set(
+      `--${prefix}-shadow`,
+      shadow ? `0 1px ${shadow}px ${d[prefix + "ShadowColor"]}` : "none",
+    );
+    set(`--${prefix}-outline-size`, d[prefix + "OutlineSize"] + "px");
+    set(`--${prefix}-outline-color`, d[prefix + "OutlineColor"]);
+  }
   for (const prefix of ["toolbar", "button"]) {
     set(`--${prefix}-surface`, d[prefix + "Surface"]);
     set(

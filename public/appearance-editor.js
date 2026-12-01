@@ -46,6 +46,22 @@ export function appearanceEditor({
         ) + button("copy", "Copy Formatting")
       );
     if (prefix) {
+      if (["Shadow", "Outline"].includes(action))
+        return (
+          field(
+            H(category + " " + action.toLowerCase() + " color"),
+            prefix + action + "Color",
+            d[prefix + action + "Color"],
+            "color",
+          ) +
+          field(
+            H(category + " " + action.toLowerCase() + " size"),
+            prefix + action + "Size",
+            d[prefix + action + "Size"],
+            "number",
+            'min="0" max="6"',
+          )
+        );
       if (action === "Font")
         return select(
           H(category + " font"),
@@ -142,6 +158,22 @@ export function appearanceEditor({
         );
     }
     if (category === "Containers") {
+      if (action === "Outer Background")
+        return (
+          field(
+            H("Outer container background"),
+            "outerContainerColor",
+            d.outerContainerColor,
+            "color",
+          ) +
+          field(
+            H("Outer container opacity (%)"),
+            "outerContainerOpacity",
+            d.outerContainerOpacity,
+            "number",
+            'min="0" max="100"',
+          )
+        );
       if (action === "Image")
         return (
           field(
@@ -207,10 +239,10 @@ export function appearanceEditor({
       category === "Background"
         ? ["Color", "Image"]
         : category === "Containers"
-          ? ["Background", "Image", "Border"]
+          ? ["Background", "Outer Background", "Image", "Border"]
           : ["Toolbars", "Buttons"].includes(category)
             ? ["Background", "Border", "Font", "Color", "Style", "Size"]
-            : ["Font", "Color", "Style", "Size"];
+            : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
     const container = mount();
     const options = ui`<details class="appearance-options"><summary>${C("Formatting options")}</summary>${editing.sources.length ? button("action", "Copy Formatting", "copy") : ""}${button("reset", "Reset to Defaults")}${!category ? button("save", "Save") + button("cancel", "Cancel") : ""}</details>`;
     container.innerHTML =

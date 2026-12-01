@@ -1339,9 +1339,7 @@ function render(target = $("#app"), example = false) {
   }
   const pageLayout = standardHome
     ? "hostHome"
-    : standardEvent && event.containerLayout !== "single"
-      ? "event"
-      : "";
+    : "";
   target.removeAttribute("data-page-chrome");
   const guestNeedsUsername =
     role === "guest" &&
@@ -4264,16 +4262,6 @@ function eventLayoutEditor(event) {
     .map(
       ([value, label]) =>
         ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-layout-field="informationLayout" data-id="${value}"><strong>${C(label)}</strong><div class="layout-information-preview">${eventInformation(event, true, value)}</div></button>`,
-    )
-    .join(
-      "",
-    )}</div></fieldset><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Containers</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event container layout")}">${[
-    ["separate", "Separate containers"],
-    ["single", "One container"],
-  ]
-    .map(
-      ([value, label]) =>
-        ui`<button type="button" role="radio" aria-checked="${draft.containerLayout === value}" data-action="event-layout-select" data-layout-field="containerLayout" data-id="${value}"><strong>${C(label)}</strong><div class="layout-container-preview ${value}" aria-hidden="true"><span>${C("Event information")}</span><span>${C("RSVP")}</span><span>${C("Menus and plans")}</span></div></button>`,
     )
     .join(
       "",
