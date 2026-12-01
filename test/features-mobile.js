@@ -246,7 +246,13 @@ try {
     }
     if (view === "eventSettings") {
       await example.locator(".event-layout-editor").waitFor();
-      assert.equal(await example.getByRole("radio").count(), 4);
+      assert.equal(
+        await example
+          .locator(".event-layout-editor")
+          .getByRole("radio")
+          .count(),
+        2,
+      );
     }
     if (view === "login") {
       await example
