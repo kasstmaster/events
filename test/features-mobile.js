@@ -357,7 +357,7 @@ try {
       .evaluate((el) => [...el.children].slice(0, 2).map((el) => el.tagName)),
     ["H1", "P"],
   );
-  stage("shared household formatting and confirmed reset");
+  stage("shared household formatting without the formatting menu");
   assert.equal(
     await h.page.locator("[data-action=host-ui],[data-action=guests]").count(),
     0,
@@ -378,9 +378,7 @@ try {
     "Containers border color",
     "#123456",
   );
-  await h.page.getByText("Formatting options", { exact: true }).click();
-  h.page.once("dialog", (d) => d.dismiss());
-  await click(h.page, "Reset to Defaults");
+  assert.equal(await h.page.locator(".appearance-options").count(), 0);
   assert.equal(
     await h.page
       .getByLabel("Containers border color", { exact: true })
@@ -402,9 +400,6 @@ try {
       "rgb(69, 103, 137)",
     );
   await click(h.page, "Edit House");
-  await h.page.getByText("Formatting options", { exact: true }).click();
-  h.page.once("dialog", (d) => d.accept());
-  await click(h.page, "Reset to Defaults");
   await click(h.page, "Cancel");
   assert.equal(await h.page.getByLabel("Notes", { exact: true }).count(), 0);
   await click(h.page, "Contacts");

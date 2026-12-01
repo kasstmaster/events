@@ -1,3 +1,4 @@
+import { eventContainerTitle } from "./first-paint.js";
 import { ui, C, H } from "./ui-runtime.js";
 import { topbar, tool, row } from "./browse-ui.js";
 import { renderInformation, readInformation } from "./event-information.js";
@@ -123,11 +124,20 @@ export function eventPagesUI({
         ),
       )
       .join("");
+  function showInformation(view) {
+    state.view = view;
+    render();
+    const heading = document.querySelector(
+      '[data-event-section="additional-information"] h2',
+    );
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  }
   function rolesSection() {
     const assigned = new Map(
       [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
     );
-    return ui`<section class="panel"><h2>${C("Event roles")}</h2>${
+    return ui`<section class="panel">${eventContainerTitle("Event roles")}${
       editingRole
         ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
             .filter((key) => assigned.has(key))
@@ -249,20 +259,23 @@ export function eventPagesUI({
         };
       }
     },
+    information() {
+      if (eventID !== state.event) return "";
+      if (state.view === "event-member-home") {
+        if (!member || memberGrant !== state.visitor?.grant) return "";
+        return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(names(member), 'tabindex="-1"', true)}<ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul>${button("page-back", H("Back"))}</section>`;
+      }
+      if (
+        state.view !== "event-extra-page" ||
+        !active ||
+        (member && memberGrant !== state.visitor?.grant)
+      )
+        return "";
+      return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(active.title, 'tabindex="-1"', true)}${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(active.content)}</div>${button("page-back", H("Back"))}</section>`;
+    },
     page() {
       if (state.view === "event-pages-manage" && eventID !== state.event)
         return "";
-      if (state.view === "event-member-home") {
-        if (!member || memberGrant !== state.visitor?.grant) return "";
-        return ui`${topbar({ title: escape(names(member)), back: "page-back" })}<section class="panel"><ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul></section>`;
-      }
-      if (
-        state.view === "event-extra-page" &&
-        (!active || (member && memberGrant !== state.visitor?.grant))
-      )
-        return "";
-      if (state.view === "event-extra-page")
-        return ui`${topbar({ title: escape(active.title), back: "page-back" })}<section class="panel"><h1>${escape(active.title)}</h1>${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="${escape(active.title)}">` : ""}<div data-host-content>${renderInformation(active.content)}</div></section>`;
       return ui`${topbar({
         title: C("Event Pages & Roles"),
         back: "page-back",
@@ -279,7 +292,8 @@ export function eventPagesUI({
                 {
                   action: "event-role-new",
                   label: "Create Event Role",
-                  description: "Create a role and assign it to guests.",
+                  description:
+                    "Create a role and assign it to guests. Great for wedding parties.",
                 },
               ],
         extra: editing
@@ -289,7 +303,7 @@ export function eventPagesUI({
       })}${
         editingRole
           ? ""
-          : ui`<section class="panel"><h2>${C("Event pages")}</h2>${
+          : ui`<section class="panel">${eventContainerTitle("Event pages")}${
               editing
                 ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
                     H("Who can open this page?"),
@@ -328,12 +342,11 @@ export function eventPagesUI({
         const grant = state.visitor.grant;
         const result = await householdRequest(person.id);
         if (state.visitor.grant !== grant) return true;
+        eventID = state.event;
         memberGrant = grant;
         member = person;
         memberPages = result.pages;
-        state.view = "event-member-home";
-        render();
-        window.scrollTo(0, 0);
+        showInformation("event-member-home");
         return true;
       }
       if (action === "event-member-page") {
@@ -343,9 +356,7 @@ export function eventPagesUI({
         const result = await householdRequest(member.id, target.dataset.id);
         if (state.visitor.grant !== grant) return true;
         active = result.page;
-        state.view = "event-extra-page";
-        render();
-        window.scrollTo(0, 0);
+        showInformation("event-extra-page");
         return true;
       }
       if (action === "event-role-new" || action === "event-role-edit") {
@@ -420,8 +431,7 @@ export function eventPagesUI({
           ).page;
         }
         if (!active) throw Error("Page unavailable.");
-        state.view = "event-extra-page";
-        render();
+        showInformation("event-extra-page");
         return true;
       }
       if (action === "event-pages-manage") {

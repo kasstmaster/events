@@ -627,18 +627,7 @@ try {
       .evaluate((el) => getComputedStyle(el).borderTopWidth),
     "0px",
   );
-  await p.getByText("Formatting options", { exact: true }).click();
-  const options = p.locator(".appearance-options");
-  assert.equal(
-    await options
-      .getByRole("button", { name: "Copy Formatting", exact: true })
-      .count(),
-    0,
-  );
-  await options
-    .getByRole("button", { name: "Reset to Defaults", exact: true })
-    .waitFor();
-  await p.getByText("Formatting options", { exact: true }).click();
+  assert.equal(await p.locator(".appearance-options").count(), 0);
   await editValue(p, "Toolbars", "Color", "Toolbars color", "#483399");
   await editValue(p, "Toolbars", "Font", "Toolbars font", "Verdana");
   await editValue(p, "Toolbars", "Style", "Toolbars style", "boldItalic");

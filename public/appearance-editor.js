@@ -222,7 +222,6 @@ export function appearanceEditor({
             ? ["Background", "Border", "Font", "Color", "Style", "Size"]
             : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
     const container = mount();
-    const options = ui`<details class="appearance-options"><summary>${C("Formatting options")}</summary>${button("reset", "Reset to Defaults")}${!category ? button("save", "Save") + button("cancel", "Cancel") : ""}</details>`;
     container.innerHTML =
       editorToolbar({
         categoryLabel: "Appearance categories",
@@ -240,8 +239,7 @@ export function appearanceEditor({
         actions: category
           ? actions.map((a) => button("action", a, a)).join("") +
             button("save", "Save") +
-            button("cancel", "Cancel") +
-            options
+            button("cancel", "Cancel")
           : "",
         controls: action ? controls() : "",
       }) + '<span class="appearance-error" role="alert"></span>';
@@ -323,18 +321,6 @@ export function appearanceEditor({
         } finally {
           busy = false;
           if (editing) chrome();
-        }
-      } else if (kind === "reset") {
-        if (
-          confirm(String(C("Reset all appearance categories to defaults?")))
-        ) {
-          revision++;
-          pendingImage = Promise.resolve();
-          editing.draft = values(
-            resolveUI({ design: editing.defaults }).design,
-          );
-          preview();
-          chrome();
         }
       } else if (kind === "remove-image") {
         revision++;

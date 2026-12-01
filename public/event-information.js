@@ -106,6 +106,10 @@ export function renderInformation(value) {
 }
 export function readInformation(editor) {
   const runs = [];
+  const emptyLine = (element) =>
+    ["DIV", "P"].includes(element?.tagName) &&
+    element.childNodes.length === 1 &&
+    element.firstChild.tagName === "BR";
   function walk(node, marks = {}) {
     if (node.nodeType === 3) {
       if (node.nodeValue) runs.push({ text: node.nodeValue, ...marks });
@@ -144,16 +148,22 @@ export function readInformation(editor) {
       next.popup = node.getAttribute("data-information-popup");
       delete next.href;
     }
+    const block = ["DIV", "P"].includes(tag);
     if (
-      ["DIV", "P"].includes(tag) &&
-      runs.length &&
-      !runs.at(-1).text.endsWith("\n")
+      block &&
+      (emptyLine(node)
+        ? node.previousSibling
+        : emptyLine(node.previousSibling) ||
+          (runs.length && !runs.at(-1).text.endsWith("\n")))
     )
       runs.push({ text: "\n" });
-    for (const child of node.childNodes) walk(child, next);
+    if (!emptyLine(node))
+      for (const child of node.childNodes) walk(child, next);
     if (
-      ["DIV", "P"].includes(tag) &&
+      block &&
+      !emptyLine(node) &&
       node.nextSibling &&
+      !["DIV", "P"].includes(node.nextSibling.tagName) &&
       !runs.at(-1)?.text.endsWith("\n")
     )
       runs.push({ text: "\n" });
@@ -294,8 +304,17 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
         return;
       }
     }
+    const selectionBeforeFocus = doc.getSelection();
+    const liveRange = selectionBeforeFocus?.rangeCount
+      ? selectionBeforeFocus.getRangeAt(0)
+      : null;
+    const range =
+      liveRange &&
+      editor.contains(liveRange.commonAncestorContainer) &&
+      !liveRange.collapsed
+        ? liveRange.cloneRange()
+        : ranges.get(editor);
     editor.focus();
-    const range = ranges.get(editor);
     if (range && editor.contains(range.commonAncestorContainer)) {
       const selection = doc.getSelection();
       selection.removeAllRanges();

@@ -87,8 +87,13 @@ export function eventTopbar(session) {
   });
 }
 
-export function pageHeader({ event, role, navigation = "" } = {}) {
-  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""}"><div class="top-primary"><a class="brand" href="/" data-action="home">gather<span>＊</span></a>${event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
+export function pageHeader({
+  event,
+  role,
+  navigation = "",
+  showBrand = !event,
+} = {}) {
+  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""}"><div class="top-primary">${showBrand ? ui`<a class="brand" href="/" data-action="home">gather<span>＊</span></a>` : ""}${event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
 }
 
 export function pageToolbarExtras(
@@ -436,15 +441,25 @@ export function eventActions(event, { role, hostOnly, layouts }) {
   return `<div class="row no-print" data-event-actions data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
 }
 
+export function eventContainerTitle(title, attributes = "", authored = false) {
+  return ui`<h2 class="event-container-title" ${attributes}>${authored ? escape(title) : C(title)}</h2>`;
+}
+
 export function eventPage(
   event,
-  { role, hostOnly, layouts = event.ui?.layouts || {}, recipientForm = "" },
+  {
+    role,
+    hostOnly,
+    layouts = event.ui?.layouts || {},
+    recipientForm = "",
+    eventInformationOverride = "",
+  },
 ) {
   const archived = eventHasPassed(event);
   const own = event.response || { version: 0, attendance: {}, claims: {} };
   const menus =
     !archived && event.menu.length
-      ? ui`<section class="panel" data-event-section="menus"><p class="eyebrow">Something to share</p><h2>At the table</h2>${event.menu.map((item) => ui`<div class="menu-item" data-event-edit="table" data-menu-item="${escape(item.id)}"><div><strong>${escape(item.name)}</strong><div class="muted small">${item.kind === "drink" ? C("Drinks") : C("Potluck")}</div></div><span class="pill">${Math.max(0, item.quantity - (item.claimed || 0))} needed</span></div>`).join("")}</section>`
+      ? ui`<section class="panel" data-event-section="menus"><p class="eyebrow">Something to share</p>${eventContainerTitle("At the table")}${event.menu.map((item) => ui`<div class="menu-item" data-event-edit="table" data-menu-item="${escape(item.id)}"><div><strong>${escape(item.name)}</strong><div class="muted small">${item.kind === "drink" ? C("Drinks") : C("Potluck")}</div></div><span class="pill">${Math.max(0, item.quantity - (item.claimed || 0))} needed</span></div>`).join("")}</section>`
       : "";
   const modernVisitor = role === "visitor" && hostOnly;
   const answered = modernVisitor ? recipientHasRSVP(event) : own.version;
@@ -452,7 +467,7 @@ export function eventPage(
     recipientForm ||
     (archived || (modernVisitor && (!event.recipientVerified || !answered))
       ? ""
-      : ui`<section class="panel" data-event-section="personal">${modernVisitor ? ui`<h2>Your Plans</h2>` : M('<p class="eyebrow">Your plans</p><h2>Your RSVP & items</h2>')}${modernVisitor ? eventHouseholdID(event.householdID) : ""}${
+      : ui`<section class="panel" data-event-section="personal">${eventContainerTitle("Your Plans")}${modernVisitor ? eventHouseholdID(event.householdID) : ""}${
           answered && !own.uninvited
             ? ui`<ul>${event.members.map((m) => ui`<li>${escape(memberName(m, hostOnly))}: ${(event.partyAttendance || own.attendance)[m.id] === "yes" ? C("Attending") : (event.partyAttendance || own.attendance)[m.id] === "no" ? C("Not attending") : C("No response")}</li>`).join("")}</ul><h3>You’re bringing</h3>${
                 Object.entries(own.claims).length
@@ -464,11 +479,13 @@ export function eventPage(
                       .join("")}</ul>`
                   : M('<p class="muted">No items selected.</p>')
               }`
-            : M('<p class="muted">We’d love to know if you can join us.</p>')
+            : ui`<p class="muted">${C(role === "host" && !event.invitingHousehold ? "Guests will see their RSVP information here." : "We’d love to know if you can join us.")}</p>`
         }</section>`);
-  const additional = (event.information || []).some((run) => run.text.trim())
-    ? ui`<section class="panel" data-event-section="additional-information"><h2>Information</h2><div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
-    : "";
+  const additional =
+    eventInformationOverride ||
+    ((event.information || []).some((run) => run.text.trim())
+      ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
+      : "");
   const plans = {
     id: "personal",
     markup: personal.replace(

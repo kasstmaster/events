@@ -106,8 +106,9 @@ export function bindBrowseMenus() {
       if (!details.matches?.(".browse-menu") || !details.open) return;
       for (const other of document.querySelectorAll(".browse-menu[open]"))
         if (other !== details) other.open = false;
-      const panel = details.querySelector("[role=menu]"),
-        summary = details.querySelector("summary"),
+      const panel = details.querySelector("[role=menu]");
+      if (panel.querySelector('[data-action="event-role-new"]')) return;
+      const summary = details.querySelector("summary"),
         rect = summary.getBoundingClientRect();
       const topbar = details
           .closest(".browse-shell")

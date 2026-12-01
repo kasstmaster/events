@@ -560,6 +560,36 @@ try {
       );
       await page.setViewportSize({ width, height: 1000 });
     }
+    assert.equal(await page.locator(".top-shell .brand").count(), 0);
+    await page
+      .getByText("Guests will see their RSVP information here.", {
+        exact: true,
+      })
+      .waitFor();
+    if (width === 390) {
+      const dimensions = () =>
+        page.locator("#main").evaluate((main) => {
+          const outer = getComputedStyle(main, "::before");
+          const info = main.querySelector(
+            '[data-event-section="additional-information"]',
+          );
+          return [
+            main.clientWidth,
+            outer.left,
+            outer.right,
+            outer.height,
+            info.getBoundingClientRect().width,
+          ];
+        });
+      await page.reload();
+      await page.locator("#page-settings").waitFor();
+      const direct = await dimensions();
+      await page.locator('.toolbar [data-action="home"]').click();
+      await page.locator('[data-action="open-event"]').first().click();
+      await page.locator("#page-settings").waitFor();
+      assert.deepEqual(await dimensions(), direct);
+    }
+
     const eventSettings = page.locator("#page-settings");
     assert.equal(
       await eventSettings.evaluate(
@@ -588,7 +618,7 @@ try {
     );
     if (width === 390) {
       await eventSettings
-        .getByRole("button", { name: "Custom Colors Mode", exact: true })
+        .getByRole("button", { name: "Custom Mode", exact: true })
         .click();
       const categories = page.getByLabel("Appearance categories", {
         exact: true,
@@ -631,6 +661,38 @@ try {
         "rgb(153, 27, 27)",
       );
 
+      const informationTitle = page.getByRole("heading", {
+        name: "Information",
+        exact: true,
+      });
+      assert.equal(
+        await informationTitle.evaluate(
+          (heading) => getComputedStyle(heading).textTransform,
+        ),
+        "uppercase",
+      );
+      const sectionFont = await informationTitle.evaluate(
+        (heading) => getComputedStyle(heading).fontFamily,
+      );
+      await categories
+        .getByRole("button", { name: "Titles", exact: true })
+        .click();
+      await actions.getByRole("button", { name: "Font", exact: true }).click();
+      await page
+        .getByLabel("Titles font", { exact: true })
+        .selectOption("Arial");
+      assert.equal(
+        await informationTitle.evaluate(
+          (heading) => getComputedStyle(heading).fontFamily,
+        ),
+        sectionFont,
+      );
+      assert.equal(
+        await page
+          .locator(".event-hero h1")
+          .evaluate((heading) => getComputedStyle(heading).fontFamily),
+        "Arial",
+      );
       await categories
         .getByRole("button", { name: "Containers", exact: true })
         .click();
@@ -775,6 +837,27 @@ try {
         await page.locator(".toolbar [role=menuitem] small:visible").count(),
         2,
       );
+      const popup = page.locator(".toolbar [role=menu]");
+      assert.equal(
+        await popup
+          .getByText(
+            "Create a role and assign it to guests. Great for wedding parties.",
+            { exact: true },
+          )
+          .count(),
+        1,
+      );
+      assert.ok(
+        await popup.evaluate((menu) => {
+          const bounds = menu.getBoundingClientRect();
+          return (
+            getComputedStyle(menu).overflowY === "visible" &&
+            bounds.top >= 0 &&
+            bounds.bottom <= innerHeight &&
+            menu.scrollHeight <= menu.clientHeight + 1
+          );
+        }),
+      );
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     }
     await chooseCreate("Create Event Page");
@@ -790,9 +873,15 @@ try {
     await form.locator('[name="audience"]').selectOption("public");
     assert.equal(await background(page), "#554422");
     await form.locator('[name="title"]').fill("Public details " + width);
-    await form
-      .locator("[data-information-input]")
-      .fill("Public instructions " + width);
+    const note = form.locator("[data-information-input]");
+    await note.fill("  First  line");
+    await note.press("End");
+    await note.press("Enter");
+    await note.press("Enter");
+    await page.keyboard.insertText("Second   line");
+    await note.press("ControlOrMeta+a");
+    await form.getByRole("button", { name: "Bold", exact: true }).click();
+    assert.ok(await note.locator("b, strong").count());
     await form.getByRole("button", { name: "Save page", exact: true }).click();
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Private instructions " + width);
@@ -874,6 +963,23 @@ try {
       .waitFor();
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
+    await q
+      .getByRole("button", { name: "Public details " + width, exact: true })
+      .click();
+    const inline = q.locator('[data-event-section="additional-information"]');
+    await inline
+      .getByRole("heading", { name: "Public details " + width, exact: true })
+      .waitFor();
+    assert.equal(await q.locator(".event-hero h1").textContent(), event.title);
+    assert.equal(
+      await inline.locator(".event-additional-content").textContent(),
+      "  First  line\n\nSecond   line",
+    );
+    assert.ok(await inline.locator(".event-additional-content strong").count());
+    await inline.getByRole("button", { name: "Back", exact: true }).click();
+    await inline
+      .getByRole("heading", { name: "Information", exact: true })
+      .waitFor();
     if (width === 390) {
       await q.getByRole("heading", { name: "Will you join us?" }).waitFor();
       assert.equal(
