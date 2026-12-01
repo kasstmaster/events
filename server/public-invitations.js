@@ -154,12 +154,11 @@ export function publicEventView(
       .filter((key) => Object.hasOwn(event, key))
       .map((key) => [key, event[key]]),
   );
-  const totals = store.totals(event, household.id);
   return {
     ...result,
     ...(locked ? { address: publicLocality(event.address), location: "" } : {}),
     extraPages: locked ? [] : publicEventPages(store, event, household.id),
-    totals: { invited: totals.invited, attending: totals.attending },
+    totals: store.guestTotals(event, household.id),
     menu: store.menuView(event, household.id),
     members: [],
     response: { version: 0, attendance: {}, claims: {} },

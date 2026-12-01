@@ -909,12 +909,8 @@ dialog:has(.card-workspace) {
   justify-content: center;
   margin-bottom: 24px;
 }
-[data-event-actions]
-  > :is(
-    [data-action="rsvp"],
-    [data-event-edit="uploadURL"],
-    [data-event-edit="viewURL"]
-  ) {
+[data-event-actions] > :is(button, .button),
+[data-event-actions] :is(.registry-buttons, .registry-button) {
   width: 100%;
 }
 .centered {
@@ -2255,7 +2251,7 @@ body.editing-active
   flex-basis: 100%;
 }
 .rsvp-stack > .button,
-.rsvp-stack > [data-action="rsvp"],
+.rsvp-stack > button,
 .rsvp-stack .registry-button {
   width: 100%;
 }
@@ -2614,6 +2610,9 @@ body #app .address-title-row [data-action="address-notes"] {
   font-weight: var(--toolbar-label-weight);
   font-size: clamp(8px, 5cqw, var(--toolbar-label-size));
 }
+.top-shell .event-summary .totals span {
+  white-space: nowrap;
+}
 .top-shell .event-summary .totals :is(strong, span) {
   color: inherit;
   font-family: inherit;
@@ -2934,8 +2933,33 @@ body
   font-size: 14px;
 }
 #main[data-layout="event"] {
+  --event-page-gutter: 32px;
+  --event-outer-padding: 30px;
   position: relative;
   isolation: isolate;
+  width: 100%;
+  max-width: 1200px;
+  padding-inline: var(--event-page-gutter);
+}
+#main[data-layout="event"]
+  > :is(
+    .event-hero,
+    [data-event-section],
+    [data-event-actions],
+    #page-settings
+  ) {
+  width: min(900px, calc(100% - 2 * var(--event-outer-padding)));
+  margin-inline: auto;
+}
+@media (max-width: 650px) {
+  #main[data-layout="event"] {
+    --event-outer-padding: 16px;
+  }
+}
+@media (max-width: 520px) {
+  #main[data-layout="event"] {
+    --event-page-gutter: 18px;
+  }
 }
 #main[data-layout="event"]::before,
 #main[data-layout="event"]::after {
@@ -2943,7 +2967,7 @@ body
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  inset: 8px 0;
+  inset: 8px var(--event-page-gutter);
   border-radius: 22px;
 }
 #main[data-layout="event"]::before {
@@ -2951,7 +2975,7 @@ body
 }
 #main[data-layout="event"]::after {
   inset: calc(8px + var(--outer-container-border-width, 0px))
-    var(--outer-container-border-width, 0px);
+    calc(var(--event-page-gutter) + var(--outer-container-border-width, 0px));
   background: var(--outer-container-image, none) center / cover no-repeat;
   opacity: var(--outer-container-image-opacity, 0);
 }

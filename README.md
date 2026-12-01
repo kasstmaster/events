@@ -159,10 +159,13 @@ Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows 
 On the host Home page, Settings is below the event list and its archived events.
 On an owned event, Settings follows Information. **Manage Event Pages** opens
 the pages and roles lists together, with a shared **Create** menu. The toolbar
-Settings button scrolls to the Settings section.
+Settings button scrolls to the Settings section. In **Event Details**, hosts can
+hide invited and attending totals from guests while retaining them in host views.
 Event sections use separate panels inside an outer container. Use **Custom Colors
 Mode → Containers → Outer container** to edit its image, color, opacity, and
-border. **Inner containers** groups the corresponding controls for the panels.
+border. Event content follows the Meyer reference, with a 1,200 px page cap,
+900 px inner panels, and narrower gutters on phones. **Inner containers**
+groups the corresponding controls for the panels.
 Use **Copy Formatting** in Settings to choose a source and preview before saving.
 **Titles**, **Description**, and **Text** each offer a shadow and an outline.
 

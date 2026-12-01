@@ -189,8 +189,12 @@ function eventSummary(event, role) {
         [event.totals.noResponse || 0, "No response"],
       ]
     : [
-        [event.totals.attending, "Attending"],
-        [event.totals.invited, "Invited"],
+        ...(event.totals
+          ? [
+              [event.totals.attending, "Attending"],
+              [event.totals.invited, "Invited"],
+            ]
+          : []),
         ...(event.menu.some((item) => item.kind === "potluck")
           ? [
               [
@@ -211,6 +215,7 @@ function eventSummary(event, role) {
             ]
           : []),
       ];
+  if (!items.length) return "";
   return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => `<div><strong>${value}</strong><span>${H(label)}</span></div>`).join("")}</div></div>`;
 }
 
@@ -232,7 +237,7 @@ function eventCard(event, role, household) {
     ? event.invitingHousehold.logo
     : household.logo;
   const heading = ui`<div class="event-choice-heading">${logo ? ui`<img class="family-logo" src="${escape(logo)}" alt="Household icon">` : ""}</div>`;
-  const content = ui`${event.invitingHousehold ? ui`<p class="eyebrow">${escape(event.invitingHousehold.name)}</p>` : ""}<p class="muted small">${escape(dateLabel(event.date))}</p><h2>${escape(event.title)}</h2><p class="muted">${escape((event.description || "").slice(0, 120))}</p><div class="row"><span class="pill">${event.totals?.attending ?? 0} attending</span>${event.response?.version && !event.response.uninvited ? M('<span class="pill">RSVP saved</span>') : ""}</div>${button("open-event", H("View Event"), `data-id="${escape(event.invitationKey || event.id)}"`)}`;
+  const content = ui`${event.invitingHousehold ? ui`<p class="eyebrow">${escape(event.invitingHousehold.name)}</p>` : ""}<p class="muted small">${escape(dateLabel(event.date))}</p><h2>${escape(event.title)}</h2><p class="muted">${escape((event.description || "").slice(0, 120))}</p><div class="row">${event.totals ? ui`<span class="pill">${event.totals.attending} attending</span>` : ""}${event.response?.version && !event.response.uninvited ? M('<span class="pill">RSVP saved</span>') : ""}</div>${button("open-event", H("View Event"), `data-id="${escape(event.invitationKey || event.id)}"`)}`;
   if (role !== "host" || event.invitingHousehold)
     return ui`<article class="card event-choice">${heading}<div class="event-overview">${content}</div></article>`;
   return ui`<article class="card host-event-choice">${heading}<div class="event-overview">${content}</div><div class="event-home-actions" role="group" aria-label="${H("Event actions")}">${[

@@ -462,6 +462,8 @@ function eventInput(input, store, household, existing) {
     invited: input.invited,
     menu,
     template,
+    hideGuestTotals:
+      (input.hideGuestTotals ?? existing?.hideGuestTotals) === true,
     customItemsEnabled: input.customItemsEnabled === true,
     saveCustomItems:
       input.customItemsEnabled === true && input.saveCustomItems === true,

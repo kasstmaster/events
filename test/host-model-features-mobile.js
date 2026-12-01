@@ -69,7 +69,10 @@ const event = store.put("event", "test-event", host.household, {
   address: "19 Private Lane, Santa Rosa, CA 95401",
   invited: [guest.id],
   menu: [],
-  registries: [],
+  registries: [
+    { id: "gifts", title: "Registry", url: "https://example.test/gifts" },
+  ],
+  uploadURL: "https://example.test/uploads",
   information: [{ text: "Additional event information" }],
   containerLayout: "single", // A saved legacy layout still renders separate sections.
   appearanceMode: "custom",
@@ -100,6 +103,27 @@ const browser = await chromium.launch({
       : chromium.executablePath()),
   args: ["--no-sandbox"],
 });
+async function assertRSVPActionWidths(page) {
+  const actions = page.locator("[data-event-actions]");
+  assert.ok(
+    await actions.evaluate((group) => {
+      const buttons = [...group.querySelectorAll("button, a.button")];
+      const rsvp = group
+        .querySelector('[data-action="rsvp"]')
+        .getBoundingClientRect();
+      return (
+        buttons.length >= 3 &&
+        buttons.every((button) => {
+          const bounds = button.getBoundingClientRect();
+          return (
+            Math.abs(bounds.width - rsvp.width) < 1 &&
+            Math.abs(bounds.left - rsvp.left) < 1
+          );
+        })
+      );
+    }),
+  );
+}
 const background = (page) =>
   page
     .locator("html")
@@ -521,6 +545,21 @@ try {
     assert.equal(await background(page), "#554422");
     await page.locator('.toolbar [data-action="settings"]').click();
     assert.equal(await background(page), "#554422");
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 1000 });
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll(".event-summary .totals span")].every(
+          (label) =>
+            getComputedStyle(label).whiteSpace === "nowrap" &&
+            label.scrollWidth <= label.parentElement.clientWidth + 1,
+        ),
+      );
+      assert.equal(
+        await page.locator(".event-summary .totals span").count(),
+        4,
+      );
+      await page.setViewportSize({ width, height: 1000 });
+    }
     const eventSettings = page.locator("#page-settings");
     assert.equal(
       await eventSettings.evaluate(
@@ -663,6 +702,27 @@ try {
         /color\(srgb 0\.694/,
       );
     }
+    await assertRSVPActionWidths(page);
+    if (width === 390) {
+      await eventSettings
+        .getByRole("button", { name: "Event Details", exact: true })
+        .click();
+      await eventSettings
+        .getByLabel("Hide invited and attending totals from guests")
+        .check();
+      await eventSettings
+        .getByRole("button", { name: "Save event", exact: true })
+        .click();
+      await page.getByText("Event saved.", { exact: true }).waitFor();
+      assert.equal(
+        store.get("event", event.id, host.household).hideGuestTotals,
+        true,
+      );
+      assert.equal(
+        await page.locator(".event-summary .totals span").count(),
+        4,
+      );
+    }
     for (const [selector, symbol] of [
       ['[data-action="event-settings-section"][data-id="food"]', "martini"],
       ['[data-action="event-settings-section"][data-id="registries"]', "gift"],
@@ -774,6 +834,13 @@ try {
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
     await q.getByText("Santa Rosa, CA", { exact: true }).waitFor();
+    await assertRSVPActionWidths(q);
+    assert.equal(await q.locator(".event-summary").count(), 0);
+    const publicEvent = await q.request.get(
+      origin + "/api/public/events/" + reference,
+    );
+    assert.equal(publicEvent.status(), 200);
+    assert.equal((await publicEvent.json()).events[0].totals, undefined);
     assert.equal(await q.getByText(/19 Private Lane/).count(), 0);
     assert.equal(
       await q
@@ -805,6 +872,8 @@ try {
     await q
       .getByRole("button", { name: "Public details " + width, exact: true })
       .waitFor();
+    await assertRSVPActionWidths(q);
+    assert.equal(await q.locator(".event-summary").count(), 0);
     if (width === 390) {
       await q.getByRole("heading", { name: "Will you join us?" }).waitFor();
       assert.equal(

@@ -353,7 +353,7 @@ export async function featureAPI({
       .map((e) => ({
         ...safeEvent(e),
         invited: undefined,
-        totals: store.totals(e, household.id),
+        totals: store.guestTotals(e, household.id),
         menu: store.menuView(e, household.id),
         members: [
           { id: "preview", first: "Preview", last: "Guest", suffix: "" },
