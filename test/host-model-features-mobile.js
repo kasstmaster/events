@@ -561,6 +561,30 @@ try {
       await page.setViewportSize({ width, height: 1000 });
     }
     assert.equal(await page.locator(".top-shell .brand").count(), 0);
+    if (width === 390) {
+      const dimensions = () =>
+        page.locator("#main").evaluate((main) => {
+          const outer = getComputedStyle(main, "::before");
+          const info = main.querySelector(
+            '[data-event-section="additional-information"]',
+          );
+          return [
+            main.clientWidth,
+            outer.left,
+            outer.right,
+            outer.height,
+            info.getBoundingClientRect().width,
+          ];
+        });
+      await page.reload();
+      await page.locator("#page-settings").waitFor();
+      const direct = await dimensions();
+      await page.locator('.toolbar [data-action="home"]').click();
+      await page.locator('[data-action="open-event"]').first().click();
+      await page.locator("#page-settings").waitFor();
+      assert.deepEqual(await dimensions(), direct);
+    }
+
     const eventSettings = page.locator("#page-settings");
     assert.equal(
       await eventSettings.evaluate(
@@ -838,9 +862,15 @@ try {
     await form.locator('[name="audience"]').selectOption("public");
     assert.equal(await background(page), "#554422");
     await form.locator('[name="title"]').fill("Public details " + width);
-    await form
-      .locator("[data-information-input]")
-      .fill("Public instructions " + width);
+    const note = form.locator("[data-information-input]");
+    await note.fill("  First  line");
+    await note.press("End");
+    await note.press("Enter");
+    await note.press("Enter");
+    await page.keyboard.insertText("Second   line");
+    await note.press("ControlOrMeta+a");
+    await form.getByRole("button", { name: "Bold", exact: true }).click();
+    assert.ok(await note.locator("b, strong").count());
     await form.getByRole("button", { name: "Save page", exact: true }).click();
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Private instructions " + width);
@@ -922,6 +952,23 @@ try {
       .waitFor();
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
+    await q
+      .getByRole("button", { name: "Public details " + width, exact: true })
+      .click();
+    const inline = q.locator('[data-event-section="additional-information"]');
+    await inline
+      .getByRole("heading", { name: "Public details " + width, exact: true })
+      .waitFor();
+    assert.equal(await q.locator(".event-hero h1").textContent(), event.title);
+    assert.equal(
+      await inline.locator(".event-additional-content").textContent(),
+      "  First  line\n\nSecond   line",
+    );
+    assert.ok(await inline.locator(".event-additional-content strong").count());
+    await inline.getByRole("button", { name: "Back", exact: true }).click();
+    await inline
+      .getByRole("heading", { name: "Information", exact: true })
+      .waitFor();
     if (width === 390) {
       await q.getByRole("heading", { name: "Will you join us?" }).waitFor();
       assert.equal(

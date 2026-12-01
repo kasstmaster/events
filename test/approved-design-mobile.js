@@ -170,10 +170,15 @@ try {
       const heading = plans?.querySelector(":scope > h2");
       if (heading) heading.textContent = "Your Plans";
     });
-    await compare(
-      "Event content",
-      "#main",
-      "#app > .top-shell, #app > .toolbar { visibility: hidden }",
+    const hideChrome =
+      "#app > .top-shell, #app > .toolbar { visibility: hidden }";
+    await compare("Event introduction", ".event-hero", hideChrome);
+    await compare("Event actions", "[data-event-actions]", hideChrome);
+    assert.equal(
+      await updatedHome
+        .locator('[data-event-section="personal"] > h2')
+        .textContent(),
+      "Your Plans",
     );
     await baselineSizing.evaluate((style) => style.remove());
     for (const { page } of pairs)

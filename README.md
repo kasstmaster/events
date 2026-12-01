@@ -161,6 +161,8 @@ On an owned event, Settings follows Information. **Manage Event Pages** opens
 the pages and roles lists together, with a shared **Create** menu. The toolbar
 Settings button scrolls to the Settings section. In **Event Details**, hosts can
 hide invited and attending totals from guests while retaining them in host views.
+Event page buttons replace the Information panel in place and preserve the rest
+of the event. The page editor preserves line breaks, spacing, and inline marks.
 Event sections use separate panels inside an outer container. Use **Custom Colors
 Mode → Containers → Outer container** to edit its image, color, opacity, and
 border. Event content follows the Meyer reference, with a 1,000 px outer container cap,

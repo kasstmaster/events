@@ -441,13 +441,19 @@ export function eventActions(event, { role, hostOnly, layouts }) {
   return `<div class="row no-print" data-event-actions data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
 }
 
-export function eventContainerTitle(title, attributes = "") {
-  return ui`<h2 class="event-container-title" ${attributes}>${C(title)}</h2>`;
+export function eventContainerTitle(title, attributes = "", authored = false) {
+  return ui`<h2 class="event-container-title" ${attributes}>${authored ? escape(title) : C(title)}</h2>`;
 }
 
 export function eventPage(
   event,
-  { role, hostOnly, layouts = event.ui?.layouts || {}, recipientForm = "" },
+  {
+    role,
+    hostOnly,
+    layouts = event.ui?.layouts || {},
+    recipientForm = "",
+    eventInformationOverride = "",
+  },
 ) {
   const archived = eventHasPassed(event);
   const own = event.response || { version: 0, attendance: {}, claims: {} };
@@ -475,9 +481,11 @@ export function eventPage(
               }`
             : M('<p class="muted">We’d love to know if you can join us.</p>')
         }</section>`);
-  const additional = (event.information || []).some((run) => run.text.trim())
-    ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
-    : "";
+  const additional =
+    eventInformationOverride ||
+    ((event.information || []).some((run) => run.text.trim())
+      ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
+      : "");
   const plans = {
     id: "personal",
     markup: personal.replace(

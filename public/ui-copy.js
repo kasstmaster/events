@@ -1291,7 +1291,6 @@ export const copyCatalog = [
   "Your Address Book contains contacts maintained only for this household. Other hosts have separate Address Books.",
   "Your Cards & Templates",
   "Your Plans",
-  "Your RSVP & items",
   "Your RSVP changed on another device. Reload before saving.",
   "Your RSVP is saved. Thank you!",
   "Your administrator account is ready.",

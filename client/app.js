@@ -974,7 +974,7 @@ function rememberPage() {
       : undefined;
   if (eventURL) {
     if (
-      page.view === "home" &&
+      ["home", "event-extra-page"].includes(page.view) &&
       page.event &&
       !page.settingsOpen &&
       !page.adminMode
@@ -1225,12 +1225,7 @@ function render(target = $("#app"), example = false) {
         }),
       )
       .join("")}</ul></section>`;
-  else if (
-    ["event-extra-page", "event-pages-manage", "event-member-home"].includes(
-      state.view,
-    ) &&
-    role
-  ) {
+  else if (state.view === "event-pages-manage" && role) {
     event = selectedEvent();
     content = extraPages.page();
   } else if (
@@ -1329,6 +1324,7 @@ function render(target = $("#app"), example = false) {
         role,
         hostOnly: state.hostOnly,
         layouts: state.activeUI.layouts,
+        eventInformationOverride: extraPages.information(),
         recipientForm:
           role === "visitor" &&
           state.hostOnly &&
@@ -1347,7 +1343,10 @@ function render(target = $("#app"), example = false) {
     }
   }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
-  target.removeAttribute("data-page-chrome");
+  // Use the same event chrome and container geometry after in-document navigation.
+  if (standardEvent && !example)
+    target.dataset.pageChrome = role === "visitor" ? "visitor" : "host-event";
+  else target.removeAttribute("data-page-chrome");
   const guestNeedsUsername =
     role === "guest" &&
     state.data?.personal?.account.needsUsername &&
@@ -1742,7 +1741,7 @@ function hasEmbeddedHostSettings() {
   return (
     state.hostOnly &&
     state.session?.role === "host" &&
-    state.view === "home" &&
+    ["home", "event-extra-page"].includes(state.view) &&
     !state.preview &&
     !state.example &&
     !state.adminMode &&
@@ -4393,7 +4392,7 @@ function leaveEventLayout(target) {
   return true;
 }
 function visibleAppearanceEvent() {
-  return !state.adminMode && state.view === "home"
+  return !state.adminMode && ["home", "event-extra-page"].includes(state.view)
     ? state.data.events?.find((e) => (e.invitationKey || e.id) === state.event)
     : null;
 }

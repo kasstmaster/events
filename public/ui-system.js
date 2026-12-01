@@ -308,7 +308,7 @@ export const layoutLabels = {
   events: "Events",
   information: "Event information",
   menus: "Menu",
-  personal: "Your RSVP & items",
+  personal: "Your Plans",
   form: "Sign-in form",
   defaults: "Design editor",
   approvals: "Approved emails",

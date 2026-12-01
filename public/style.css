@@ -2969,8 +2969,11 @@ body #app .event-information-invitation .invitation-rsvp span {
 
 .information-input,
 .event-additional-content {
-  white-space: pre-wrap;
+  white-space: break-spaces;
   overflow-wrap: anywhere;
+}
+[data-event-section="additional-information"] > h2 {
+  scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 .information-input {
   min-height: 130px;
@@ -3627,7 +3630,7 @@ body
 body
   #app
   #main
-  :is(h2.event-container-title, [data-layout="event"] .settings-details > h2) {
+  :is(h2.event-container-title, [data-layout="event"] #page-settings h2) {
   color: var(--event-container-title-color, #294d42);
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.7rem;
