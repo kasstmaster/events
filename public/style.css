@@ -1261,8 +1261,8 @@ body.card-editor-active {
   outline-offset: -2px;
 }
 .card-variable-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 18px;
 }
@@ -3359,11 +3359,14 @@ label.contact-household-select {
 }
 .event-management-actions > button {
   min-width: 0;
+  flex-direction: column;
+  gap: 4px;
   overflow-wrap: anywhere;
 }
+body #app .event-management-actions > button > :is(span, small) {
+  color: inherit;
+}
 .event-management-actions > button > small {
-  display: block;
-  margin-block-start: 4px;
   font-size: 0.8em;
   font-weight: normal;
 }
@@ -3503,9 +3506,12 @@ body.card-editor-active
   margin: 0 0 6px;
   font-size: 14px;
 }
-.card-variable-list {
-  display: grid;
+.card-variable-panel :is(.card-option-actions, .card-variable-list, .row) {
   gap: 4px;
+}
+body.card-editor-active #app .card-variable-panel button {
+  min-inline-size: max-content;
+  white-space: nowrap;
 }
 .card-variable-list button {
   text-align: start;
