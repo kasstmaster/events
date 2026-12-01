@@ -140,11 +140,12 @@ try {
     const eventPadding = width <= 650 ? 16 : 30;
     const panelWidth = Math.min(
       900,
-      Math.min(1200, width) - 2 * (eventGutter + eventPadding),
+      Math.min(1000 + 2 * eventGutter, width) -
+        2 * (eventGutter + eventPadding),
     );
     const baselineSizing = await pairs[0].page.addStyleTag({
       content: `
-        #main {width: 100%; max-width: 1200px; padding-inline: ${eventGutter}px}
+        #main {width: 100%; max-width: ${1000 + 2 * eventGutter}px; padding-inline: ${eventGutter}px}
         #main > :is(.event-hero, [data-event-section], [data-event-actions]) {
           width: min(900px, calc(100% - ${2 * eventPadding}px));
           margin-inline: auto;
@@ -163,6 +164,12 @@ try {
         .evaluate((main) => getComputedStyle(main, "::before").left),
       eventGutter + "px",
     );
+    await pairs[0].page.locator("#main").evaluate((main) => {
+      const plans = main.querySelector('[data-event-section="personal"]');
+      plans?.querySelector(":scope > .eyebrow")?.remove();
+      const heading = plans?.querySelector(":scope > h2");
+      if (heading) heading.textContent = "Your Plans";
+    });
     await compare(
       "Event content",
       "#main",

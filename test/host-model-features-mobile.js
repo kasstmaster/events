@@ -560,6 +560,7 @@ try {
       );
       await page.setViewportSize({ width, height: 1000 });
     }
+    assert.equal(await page.locator(".top-shell .brand").count(), 0);
     const eventSettings = page.locator("#page-settings");
     assert.equal(
       await eventSettings.evaluate(
@@ -588,7 +589,7 @@ try {
     );
     if (width === 390) {
       await eventSettings
-        .getByRole("button", { name: "Custom Colors Mode", exact: true })
+        .getByRole("button", { name: "Custom Mode", exact: true })
         .click();
       const categories = page.getByLabel("Appearance categories", {
         exact: true,
@@ -631,6 +632,32 @@ try {
         "rgb(153, 27, 27)",
       );
 
+      const informationTitle = page.getByRole("heading", {
+        name: "Information",
+        exact: true,
+      });
+      const sectionFont = await informationTitle.evaluate(
+        (heading) => getComputedStyle(heading).fontFamily,
+      );
+      await categories
+        .getByRole("button", { name: "Titles", exact: true })
+        .click();
+      await actions.getByRole("button", { name: "Font", exact: true }).click();
+      await page
+        .getByLabel("Titles font", { exact: true })
+        .selectOption("Arial");
+      assert.equal(
+        await informationTitle.evaluate(
+          (heading) => getComputedStyle(heading).fontFamily,
+        ),
+        sectionFont,
+      );
+      assert.equal(
+        await page
+          .locator(".event-hero h1")
+          .evaluate((heading) => getComputedStyle(heading).fontFamily),
+        "Arial",
+      );
       await categories
         .getByRole("button", { name: "Containers", exact: true })
         .click();
@@ -774,6 +801,27 @@ try {
       assert.equal(
         await page.locator(".toolbar [role=menuitem] small:visible").count(),
         2,
+      );
+      const popup = page.locator(".toolbar [role=menu]");
+      assert.equal(
+        await popup
+          .getByText(
+            "Create a role and assign it to guests. Great for wedding parties.",
+            { exact: true },
+          )
+          .count(),
+        1,
+      );
+      assert.ok(
+        await popup.evaluate((menu) => {
+          const bounds = menu.getBoundingClientRect();
+          return (
+            getComputedStyle(menu).overflowY === "visible" &&
+            bounds.top >= 0 &&
+            bounds.bottom <= innerHeight &&
+            menu.scrollHeight <= menu.clientHeight + 1
+          );
+        }),
       );
       await page.getByRole("menuitem", { name: label, exact: true }).click();
     }

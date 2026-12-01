@@ -8,7 +8,7 @@ export async function clickNavigation(page, label) {
       "Light Mode",
       "Dark Mode",
       "Default Mode",
-      "Custom Colors Mode",
+      "Custom Mode",
     ].includes(label)
   ) {
     if (!(await page.locator(".page-appearance-settings").count()))
@@ -17,7 +17,7 @@ export async function clickNavigation(page, label) {
       .getByRole("button", {
         name: ["Light Mode", "Dark Mode", "Default Mode"].includes(label)
           ? label
-          : "Custom Colors Mode",
+          : "Custom Mode",
         exact: true,
       })
       .click();
@@ -148,7 +148,7 @@ export async function clickNavigation(page, label) {
       label === "Share"
         ? "Share Household Link"
         : label === "Edit Event"
-          ? "Custom Colors Mode"
+          ? "Custom Mode"
           : label;
     await page.getByLabel("Sorting and options", { exact: true }).click();
     await page

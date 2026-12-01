@@ -286,7 +286,6 @@ try {
     await page.getByLabel("Household web address", { exact: true }).count(),
     0,
   );
-  await page.getByText("Formatting options", { exact: true }).click();
   await page.locator("[data-action=appearance-save]").click();
   await page.getByText("Appearance saved.", { exact: true }).waitFor();
   await page.goto("https://dubois.ilymmd.com/");

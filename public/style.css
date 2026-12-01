@@ -1695,21 +1695,6 @@ main {
   min-width: 100px;
   margin: 0;
 }
-.appearance-options {
-  position: relative;
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.appearance-options summary {
-  cursor: pointer;
-  min-height: 36px;
-  font-size: var(--text-size);
-}
-.appearance-options[open] {
-  max-height: 24vh;
-  overflow: auto;
-}
 .appearance-error {
   display: block;
 }
@@ -2026,6 +2011,9 @@ body #app .brand {
   grid-column: 1;
   grid-row: 1;
 }
+.appearance-active.event-toolbar .appearance-categories {
+  grid-column: 1 / -1;
+}
 .appearance-active .appearance-categories {
   grid-column: 2;
   grid-row: 1;
@@ -2034,9 +2022,6 @@ body #app .brand {
 .appearance-active
   :is(.appearance-actions, .appearance-controls, .appearance-error) {
   grid-column: 1 / -1;
-}
-.appearance-actions .appearance-options {
-  flex: 0 1 auto;
 }
 .appearance-categories {
   max-height: 26dvh;
@@ -2051,9 +2036,6 @@ body #app .brand {
   flex: 1 0 max-content;
   white-space: nowrap;
   overflow-wrap: normal;
-}
-.appearance-actions .appearance-options {
-  max-width: 100%;
 }
 @media (max-width: 600px) {
   body #app .toolbar .nav-control {
@@ -2234,13 +2216,7 @@ body #app .address-missing {
 
 body.editing-active
   #app
-  :is(
-    .top-shell,
-    .toolbar,
-    .card-controls,
-    .browse-menu[open] > div,
-    .appearance-options[open]
-  ) {
+  :is(.top-shell, .toolbar, .card-controls, .browse-menu[open] > div) {
   background-color: var(--panel-solid);
   opacity: 1;
   backdrop-filter: none;
@@ -2342,13 +2318,7 @@ body.editing-active
 }
 body.editing-active
   #app
-  :is(
-    .top-shell,
-    .toolbar,
-    .card-controls,
-    .browse-menu[open] > div,
-    .appearance-options[open]
-  )::before {
+  :is(.top-shell, .toolbar, .card-controls, .browse-menu[open] > div)::before {
   background-image: none;
 }
 
@@ -2471,7 +2441,7 @@ body
 }
 body
   #app
-  :is(.toolbar, .browse-menu, [role="menu"], .appearance-options)
+  :is(.toolbar, .browse-menu, [role="menu"])
   :is(button, .button, summary) {
   background: transparent;
   border: 0;
@@ -2503,19 +2473,8 @@ body
 }
 body.editing-active
   #app
-  :is(
-    .top-shell,
-    .toolbar,
-    .card-controls,
-    .browse-menu[open] > div,
-    .appearance-options[open]
-  ) {
+  :is(.top-shell, .toolbar, .card-controls, .browse-menu[open] > div) {
   background-color: var(--toolbar-surface);
-}
-.appearance-options > button {
-  display: block;
-  width: 100%;
-  text-align: left;
 }
 .home-workspace-cards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2594,9 +2553,6 @@ body #app .brand,
 body #app .brand span {
   color: var(--toolbar-label-color);
   font-family: var(--toolbar-label-font);
-}
-.appearance-options {
-  background-color: var(--toolbar-panel);
 }
 body #app .address-title-row [data-action="address-notes"] {
   background: transparent;
@@ -2949,7 +2905,8 @@ body
   position: relative;
   isolation: isolate;
   width: 100%;
-  max-width: 1200px;
+  /* The reference event surface caps at 1000px, excluding page gutters. */
+  max-width: calc(1000px + 2 * var(--event-page-gutter));
   padding-inline: var(--event-page-gutter);
 }
 #main[data-layout="event"]
@@ -3608,7 +3565,7 @@ body
   :is(.appearance-categories, .appearance-actions):has(
     > [data-action^="appearance-"]
   )
-  > :is(button, .appearance-options) {
+  > button {
   flex: 1 1 0;
   min-inline-size: 0;
   min-height: 36px;
@@ -3666,18 +3623,26 @@ body
   min-inline-size: 0;
   padding-inline: 2px;
 }
-#appearance-toolbar .appearance-actions > .appearance-options[open] {
+
+body
+  #app
+  #main
+  :is(h2.event-container-title, [data-layout="event"] .settings-details > h2) {
+  color: var(--event-container-title-color, #294d42);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.7rem;
+  font-style: normal;
+  font-weight: 400;
+  text-shadow: none;
+  -webkit-text-stroke: 0 transparent;
+}
+
+.toolbar .toolbar-create > [role="menu"]:has([data-action="event-role-new"]) {
+  position: fixed;
+  inset: auto auto calc(var(--bottom-height, 70px) + var(--action-gap))
+    max(12px, env(safe-area-inset-left));
+  width: min(320px, calc(100vw - 24px));
+  min-width: 0;
+  max-height: none;
   overflow: visible;
-}
-#appearance-toolbar .appearance-actions > .appearance-options > summary {
-  font-size: inherit;
-}
-#appearance-toolbar .appearance-actions > .appearance-options > button {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-end: 0;
-  width: max-content;
-  max-width: 70vw;
-  z-index: 1;
-  background: var(--toolbar-surface);
 }

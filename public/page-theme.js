@@ -64,6 +64,16 @@ export function designProperties(design = {}, defaults = {}) {
       /italic/i.test(d[prefix + "LabelStyle"]) ? "italic" : "normal",
     );
   }
+  // Section headings use a fixed palette with a light counterpart for dark surfaces.
+  const surface =
+    d.containerImage || d.opacity < 50 ? d.background : d.container;
+  const [red, green, blue] = (String(surface).slice(1).match(/../g) || []).map(
+    (part) => parseInt(part, 16),
+  );
+  set(
+    "--event-container-title-color",
+    red * 0.299 + green * 0.587 + blue * 0.114 < 120 ? "#f4f3ed" : "#294d42",
+  );
   set("--heading", d.titleColor);
   set("--ink", d.textColor);
   set("--title-font", fontStack(d.titleFont));

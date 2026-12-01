@@ -1,3 +1,4 @@
+import { eventContainerTitle } from "./first-paint.js";
 import { ui, C, H } from "./ui-runtime.js";
 import { topbar, tool, row } from "./browse-ui.js";
 import { renderInformation, readInformation } from "./event-information.js";
@@ -127,7 +128,7 @@ export function eventPagesUI({
     const assigned = new Map(
       [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
     );
-    return ui`<section class="panel"><h2>${C("Event roles")}</h2>${
+    return ui`<section class="panel">${eventContainerTitle("Event roles")}${
       editingRole
         ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
             .filter((key) => assigned.has(key))
@@ -279,7 +280,8 @@ export function eventPagesUI({
                 {
                   action: "event-role-new",
                   label: "Create Event Role",
-                  description: "Create a role and assign it to guests.",
+                  description:
+                    "Create a role and assign it to guests. Great for wedding parties.",
                 },
               ],
         extra: editing
@@ -289,7 +291,7 @@ export function eventPagesUI({
       })}${
         editingRole
           ? ""
-          : ui`<section class="panel"><h2>${C("Event pages")}</h2>${
+          : ui`<section class="panel">${eventContainerTitle("Event pages")}${
               editing
                 ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
                     H("Who can open this page?"),

@@ -248,7 +248,7 @@ async function option(p, name) {
       "Light Mode",
       "Dark Mode",
       "Default Mode",
-      "Custom Colors Mode",
+      "Custom Mode",
     ].includes(name)
   ) {
     await click(p, name);
@@ -1240,18 +1240,8 @@ try {
     );
     assert.equal(await p.locator('[data-action="event-details"]').count(), 0);
     await p.locator('.toolbar [data-action="settings"]').waitFor();
-    const aligned = await p.locator(".top-primary").evaluate((el) => {
-      const nodes = [
-        el.querySelector(".brand"),
-        el.querySelector(".event-summary"),
-      ];
-      const centers = nodes.map((node) => {
-        const r = node.getBoundingClientRect();
-        return r.y + r.height / 2;
-      });
-      return Math.max(...centers) - Math.min(...centers) < 3;
-    });
-    assert.ok(aligned, "Gather and counts share one toolbar row");
+    assert.equal(await p.locator(".top-shell .brand").count(), 0);
+    await p.locator(".top-primary .event-summary").waitFor();
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -1552,7 +1542,7 @@ try {
   await click(p, "Settings");
   assert.deepEqual(
     await p.locator(".page-appearance-settings .mode-option").allTextContents(),
-    ["Default Mode", "Custom Colors Mode", "Layout", "Copy Formatting"],
+    ["Default Mode", "Custom Mode", "Layout", "Copy Formatting"],
   );
   assert.equal(await p.locator(".inline-household-details").count(), 0);
   const eventSettings = p.locator(".inline-event-details");
@@ -1682,7 +1672,7 @@ try {
     0,
   );
   await click(p, "Settings");
-  await option(p, "Custom Colors Mode");
+  await option(p, "Custom Mode");
   await p
     .getByLabel("Appearance categories", { exact: true })
     .getByRole("button", { name: "Description", exact: true })
@@ -1745,7 +1735,7 @@ try {
     defaultView.events.find((e) => e.id === e1.id).ui.design,
     defaultView.ui.design,
   );
-  await option(p, "Custom Colors Mode");
+  await option(p, "Custom Mode");
   await p.getByLabel("Appearance categories", { exact: true }).waitFor();
   await p
     .getByLabel("Appearance categories", { exact: true })
@@ -1956,7 +1946,7 @@ try {
       await p
         .locator(".page-appearance-settings .mode-option")
         .allTextContents(),
-      ["Light Mode", "Dark Mode", "Custom Colors Mode", "Copy Formatting"],
+      ["Light Mode", "Dark Mode", "Custom Mode", "Copy Formatting"],
     );
     assert.equal(
       await p
@@ -2076,7 +2066,7 @@ try {
   await p.waitForFunction(
     () => getComputedStyle(document.body).backgroundColor !== "rgb(21, 23, 25)",
   );
-  await option(p, "Custom Colors Mode");
+  await option(p, "Custom Mode");
   await p.getByLabel("Appearance categories", { exact: true }).waitFor();
   await click(p, "Cancel");
   await click(p, "Family Workspace");

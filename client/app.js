@@ -4,6 +4,7 @@ import {
   adminTopbar,
   button,
   eventActions,
+  eventContainerTitle,
   eventHasPassed,
   eventHouseholdID,
   eventPage,
@@ -1355,6 +1356,10 @@ function render(target = $("#app"), example = false) {
     pageHeader({
       event,
       role,
+      showBrand:
+        !event &&
+        !state.view.startsWith("event-") &&
+        !["recipient-access", "rsvp-page"].includes(state.view),
       navigation: standardHome
         ? homeTopbar(state.session.platformAdmin)
         : standardFamily
@@ -1755,7 +1760,7 @@ function embeddedHostSettings(event) {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel">${event ? ui`<h2 id="page-settings-title">${C("Settings")}</h2>` : ""}${family.hostSettingsMarkup()}</div></section>`;
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel">${event ? eventContainerTitle("Settings", 'id="page-settings-title"') : ""}${family.hostSettingsMarkup()}</div></section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");
@@ -1843,7 +1848,7 @@ function inlineHouseholdDetails() {
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">Event Details</h2><form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle("Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
   }
   return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${inlineHostSettings() ? "Household Details" : C("Details")}</h2><form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields()}<p class="form-error" role="alert"></p><button>${C("Save")}</button></form></section>`;
 }
@@ -2307,7 +2312,7 @@ function rsvpFields(event, manual = false) {
 }
 function inlineRecipientRSVP(event) {
   const editing = recipientHasRSVP(event);
-  return ui`<section class="panel" data-event-section="personal" id="recipient-rsvp"><h2 tabindex="-1">${C(editing ? "Edit RSVP" : "Will you join us?")}</h2><form data-form="rsvp">${rsvpFields(event)}<p class="form-error" role="alert"></p><div class="row"><button>${C(editing ? "Save RSVP" : "RSVP")}</button>${editing ? button("rsvp-cancel", H("Cancel")) : ""}</div></form></section>`;
+  return ui`<section class="panel" data-event-section="personal" id="recipient-rsvp">${eventContainerTitle(editing ? "Edit RSVP" : "Will you join us?", 'tabindex="-1"')}<form data-form="rsvp">${rsvpFields(event)}<p class="form-error" role="alert"></p><div class="row"><button>${C(editing ? "Save RSVP" : "RSVP")}</button>${editing ? button("rsvp-cancel", H("Cancel")) : ""}</div></form></section>`;
 }
 function rsvp(event = selectedEvent(), manual = false) {
   state.manualRSVP = manual ? event : null;
@@ -4337,13 +4342,13 @@ function appearanceSettingsMarkup() {
   const modes = event
     ? [
         ["page-default-mode", "Default Mode", "home"],
-        ["page-custom-mode", "Custom Colors Mode", "palette"],
+        ["page-custom-mode", "Custom Mode", "palette"],
         ["event-layout-open", "Layout", "layout"],
       ]
     : [
         ["page-light-mode", "Light Mode", "sun"],
         ["page-dark-mode", "Dark Mode", "moon"],
-        ["page-custom-mode", "Custom Colors Mode", "palette"],
+        ["page-custom-mode", "Custom Mode", "palette"],
       ];
   const sources = appearanceCopySources(event);
   modes.push(["page-copy-mode", "Copy Formatting", "copy"]);
@@ -4445,7 +4450,6 @@ async function startAppearance(scope, globalOptions, copiedDesign) {
   appearance.start({
     design: initial,
     contentActions: [],
-    defaults: globalOptions?.defaults || state.data.defaults,
     copiedDesign,
     preview: globalOptions?.preview,
     cancel: () => {
