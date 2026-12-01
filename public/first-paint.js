@@ -375,6 +375,10 @@ function managementButton(action, title, description) {
   );
 }
 
+export function eventManagementButtons() {
+  return ui`<div class="row event-management-actions">${managementButton("event-pages-manage", "Manage event pages", "Add pages and choose who can see them.")}${managementButton("event-roles-manage", "Manage roles", "Create roles and assign them to guests.")}</div>`;
+}
+
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
   const actionItems = {
@@ -411,10 +415,6 @@ export function eventActions(event, { role, hostOnly, layouts }) {
         ),
       )
       .join(""),
-    "event-pages-manage":
-      !archived && hostOnly && role === "host" && !event.invitingHousehold
-        ? ui`<div class="row event-management-actions">${managementButton("event-pages-manage", "Manage event pages", "Add pages and choose who can see them.")}${managementButton("event-roles-manage", "Manage roles", "Create roles and assign them to guests.")}</div>`
-        : "",
     registries: (event.registries || []).length
       ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((r) => ui`<a class="button registry-button" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)}</a>`).join("")}</div>`
       : "",

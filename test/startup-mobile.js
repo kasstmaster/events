@@ -307,7 +307,10 @@ test(
       event.id,
     );
     assert.match(privateDocument.body, /data-gather-initial="host-event"/);
-    assert.match(privateDocument.body, /data-action="event-pages-manage"/);
+    assert.doesNotMatch(
+      privateDocument.body,
+      /data-action="event-pages-manage"/,
+    );
     const anonymousPrivateDocument = await f.request(privatePath);
     assert.doesNotMatch(
       anonymousPrivateDocument.body,
@@ -609,7 +612,7 @@ test(
         );
         assert.equal(
           await home.page
-            .locator("[data-event-actions] [data-action=event-pages-manage]")
+            .locator("#page-settings [data-action=event-pages-manage]")
             .count(),
           1,
         );
@@ -643,7 +646,7 @@ test(
           ["invite-guests", "print", "home", "share-details", "settings"],
         );
         assert.ok(
-          privateEvent.before.actions.some(
+          !privateEvent.before.actions.some(
             ([id]) => id === "event-pages-manage",
           ),
         );

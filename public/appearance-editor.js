@@ -46,6 +46,24 @@ export function appearanceEditor({
         ) + button("copy", "Copy Formatting")
       );
     if (prefix) {
+      if (action === "Shadow" || action === "Outline") {
+        const key = prefix + action;
+        return (
+          field(
+            H(action + " color"),
+            key + "Color",
+            d[key + "Color"],
+            "color",
+          ) +
+          field(
+            H(action + " size (px)"),
+            key + "Size",
+            d[key + "Size"],
+            "number",
+            'min="0" max="6"',
+          )
+        );
+      }
       if (action === "Font")
         return select(
           H(category + " font"),
@@ -142,6 +160,22 @@ export function appearanceEditor({
         );
     }
     if (category === "Containers") {
+      if (action === "Inner containers")
+        return (
+          field(
+            H("Inner container color"),
+            "innerContainerColor",
+            d.innerContainerColor,
+            "color",
+          ) +
+          field(
+            H("Inner container opacity (%)"),
+            "innerContainerOpacity",
+            d.innerContainerOpacity,
+            "number",
+            'min="0" max="100"',
+          )
+        );
       if (action === "Image")
         return (
           field(
@@ -207,10 +241,10 @@ export function appearanceEditor({
       category === "Background"
         ? ["Color", "Image"]
         : category === "Containers"
-          ? ["Background", "Image", "Border"]
+          ? ["Background", "Inner containers", "Image", "Border"]
           : ["Toolbars", "Buttons"].includes(category)
             ? ["Background", "Border", "Font", "Color", "Style", "Size"]
-            : ["Font", "Color", "Style", "Size"];
+            : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
     const container = mount();
     const options = ui`<details class="appearance-options"><summary>${C("Formatting options")}</summary>${editing.sources.length ? button("action", "Copy Formatting", "copy") : ""}${button("reset", "Reset to Defaults")}${!category ? button("save", "Save") + button("cancel", "Cancel") : ""}</details>`;
     container.innerHTML =
@@ -375,6 +409,13 @@ export function appearanceEditor({
           return;
         editing.draft[name] =
           input.type === "number" ? Number(input.value) : input.value;
+        if (
+          name === "innerContainerColor" &&
+          !editing.draft.innerContainerOpacity
+        ) {
+          editing.draft.innerContainerOpacity = 100;
+          mount().querySelector('[name="innerContainerOpacity"]').value = 100;
+        }
         if (name === "container") {
           revision++;
           pendingImage = Promise.resolve();

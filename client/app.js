@@ -6,6 +6,7 @@ import {
   eventActions,
   eventHasPassed,
   eventHouseholdID,
+  eventManagementButtons,
   eventPage,
   eventTopbar,
   homeEventCollections,
@@ -269,6 +270,7 @@ function adoptInitialPage(kind) {
   const event = state.data.events?.find((entry) => entry.id === state.event);
   state.activeUI = event?.ui || state.data.ui || state.platformUI;
   configureCopy(state.activeUI);
+  mountEmbeddedHostSettings();
   rememberPage();
   measureChrome();
   return true;
@@ -879,7 +881,10 @@ function patchHomeCollections() {
       .createRange()
       .createContextualFragment(received).firstElementChild;
     if (oldReceived) oldReceived.replaceWith(replacementReceived);
-    else updated.after(replacementReceived);
+    else
+      (main.querySelector(":scope > #page-settings") || updated).after(
+        replacementReceived,
+      );
   } else oldReceived?.remove();
   for (const card of main.querySelectorAll(".home-invitations article.card")) {
     const key = card.querySelector('[data-action="open-event"]')?.dataset.id;
@@ -1369,6 +1374,7 @@ function render(target = $("#app"), example = false) {
           home: standardHome,
         })
       : "");
+  if (!example && target === $("#app")) mountEmbeddedHostSettings();
   for (const checkbox of target.querySelectorAll(
     "[data-contact-household][data-partial]",
   ))
@@ -1726,8 +1732,66 @@ function householdDetailsFields() {
 function householdDetails() {
   modal(C("Details"), householdDetailsFields(), "household");
 }
+function hasEmbeddedHostSettings() {
+  return (
+    state.hostOnly &&
+    state.session?.role === "host" &&
+    state.view === "home" &&
+    !state.preview &&
+    !state.example &&
+    !state.adminMode &&
+    (!state.event || !!visibleAppearanceEvent())
+  );
+}
+let embeddedSettingsScope;
+function embeddedHostSettings(event) {
+  if (!hasEmbeddedHostSettings()) return "";
+  const scope = `${state.data.household.id}:${event?.id || "home"}`;
+  if (embeddedSettingsScope !== scope) {
+    embeddedSettingsScope = scope;
+    state.settingsSection = "";
+    state.familyMemberEditing = null;
+    state.familyMemberDraft = null;
+  }
+  return ui`<section class="panel no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1"><h2 id="page-settings-title">${C("Settings")}</h2>${family.hostSettingsMarkup()}</section>`;
+}
+function mountEmbeddedHostSettings() {
+  const main = document.querySelector("#main");
+  if (
+    !main ||
+    !hasEmbeddedHostSettings() ||
+    main.querySelector("#page-settings")
+  )
+    return;
+  const event = visibleAppearanceEvent();
+  const content = embeddedHostSettings(event);
+  const container = main.querySelector("[data-event-shell]") || main;
+  const preceding = event
+    ? container.querySelector('[data-event-section="additional-information"]')
+    : main.querySelector(
+        ":scope > .home-invitations:not(.received-invitations), :scope > .panel.empty",
+      );
+  const following =
+    event &&
+    container.querySelector(
+      '[data-event-section="menus"], [data-event-section="personal"]',
+    );
+  if (preceding) preceding.insertAdjacentHTML("afterend", content);
+  else if (following) following.insertAdjacentHTML("beforebegin", content);
+  else container.insertAdjacentHTML("beforeend", content);
+}
+function scrollToSettings() {
+  mountEmbeddedHostSettings();
+  const section = document.querySelector("#page-settings");
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: "start" });
+}
 function inlineHostSettings() {
-  return state.hostOnly && state.session?.role === "host" && state.settingsOpen;
+  return (
+    state.hostOnly &&
+    state.session?.role === "host" &&
+    (state.settingsOpen || hasEmbeddedHostSettings())
+  );
 }
 function selectSettingsSection(section) {
   if (state.settingsSection === "members" && section !== "members") {
@@ -1775,7 +1839,7 @@ function inlineHouseholdDetails() {
   if (selected)
     return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${selected.title}</h2>${selected.content}</section>`;
   const event = settingsAppearanceEvent();
-  if (state.settingsEvent && !event) return "";
+  if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
     return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">Event Details</h2><form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
@@ -2886,6 +2950,10 @@ async function runAction(target) {
     }
     if (!personal.leave(action, target)) return;
     if (!tools.leaveCard(action)) return;
+    if (action === "settings" && hasEmbeddedHostSettings()) {
+      scrollToSettings();
+      return;
+    }
     if (!leaveEventLayout(target)) return;
     if (
       ![
@@ -3064,11 +3132,7 @@ async function runAction(target) {
       householdDetails();
       return;
     }
-    if (
-      action === "event-settings-section" &&
-      state.hostOnly &&
-      state.settingsOpen
-    ) {
+    if (action === "event-settings-section" && inlineHostSettings()) {
       selectSettingsSection(key);
       return;
     }
@@ -3489,7 +3553,7 @@ async function runAction(target) {
       )
         return;
       const event = settingsAppearanceEvent();
-      if (!state.settingsOpen || !event) return;
+      if ((!state.settingsOpen && !hasEmbeddedHostSettings()) || !event) return;
       if (action === "event-layout-open") {
         if (!state.eventLayoutDraft) {
           const fresh = await api(
@@ -3558,14 +3622,18 @@ async function runAction(target) {
         "page-default-mode",
       ].includes(action)
     ) {
-      if (state.session.role !== "host" || !state.settingsOpen) return;
+      if (
+        state.session.role !== "host" ||
+        (!state.settingsOpen && !hasEmbeddedHostSettings())
+      )
+        return;
       if (appearanceModeSaving) return;
       const event = settingsAppearanceEvent();
-      if (state.settingsEvent && !event)
+      if (!hasEmbeddedHostSettings() && state.settingsEvent && !event)
         throw new Error("The event is no longer available.");
       const scope = event ? "event" : "household";
       if (action === "page-custom-mode") {
-        await returnFromSettings();
+        if (state.settingsOpen) await returnFromSettings();
         await startAppearance(scope);
         return;
       }
@@ -3588,7 +3656,8 @@ async function runAction(target) {
           );
         }
         await load();
-        await returnFromSettings();
+        if (state.settingsOpen) await returnFromSettings();
+        else scrollToSettings();
       } finally {
         appearanceModeSaving = false;
         document
@@ -4234,6 +4303,7 @@ async function ensureAppearance() {
 }
 let appearanceModeSaving = false;
 function settingsAppearanceEvent() {
+  if (hasEmbeddedHostSettings()) return visibleAppearanceEvent();
   return state.settingsEvent
     ? state.data.events?.find((e) => e.id === state.settingsEvent)
     : null;
@@ -4241,7 +4311,11 @@ function settingsAppearanceEvent() {
 function appearanceSettingsMarkup() {
   if (state.session.role !== "host") return "";
   const event = settingsAppearanceEvent();
-  const unavailable = !state.example && state.settingsEvent && !event;
+  const unavailable =
+    !hasEmbeddedHostSettings() &&
+    !state.example &&
+    state.settingsEvent &&
+    !event;
   const modes = event
     ? [
         ["page-default-mode", "Default Mode", "home"],
@@ -4397,6 +4471,9 @@ const family = familyTools({
               }),
             )
             .join("") +
+          (!eventHasPassed(settingsAppearanceEvent())
+            ? ui`<li>${eventManagementButtons()}</li>`
+            : "") +
           row({
             title: C("Delete Event"),
             action: "delete-event",
