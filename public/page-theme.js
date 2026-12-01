@@ -72,7 +72,7 @@ export function designProperties(design = {}, defaults = {}) {
   );
   set(
     "--event-container-title-color",
-    red * 0.299 + green * 0.587 + blue * 0.114 < 120 ? "#f4f3ed" : "#294d42",
+    red * 0.299 + green * 0.587 + blue * 0.114 < 120 ? "#d3d8d5" : "#64786a",
   );
   set("--heading", d.titleColor);
   set("--ink", d.textColor);

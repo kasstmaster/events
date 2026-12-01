@@ -3631,11 +3631,13 @@ body
   #app
   #main
   :is(h2.event-container-title, [data-layout="event"] #page-settings h2) {
-  color: var(--event-container-title-color, #294d42);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.7rem;
+  color: var(--event-container-title-color, #64786a);
+  font-family: system-ui, sans-serif;
+  font-size: 0.875rem;
   font-style: normal;
-  font-weight: 400;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
   text-shadow: none;
   -webkit-text-stroke: 0 transparent;
 }

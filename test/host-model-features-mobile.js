@@ -660,6 +660,12 @@ try {
         name: "Information",
         exact: true,
       });
+      assert.equal(
+        await informationTitle.evaluate(
+          (heading) => getComputedStyle(heading).textTransform,
+        ),
+        "uppercase",
+      );
       const sectionFont = await informationTitle.evaluate(
         (heading) => getComputedStyle(heading).fontFamily,
       );
