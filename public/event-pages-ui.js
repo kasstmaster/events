@@ -123,6 +123,32 @@ export function eventPagesUI({
         ),
       )
       .join("");
+  function rolesSection() {
+    const assigned = new Map(
+      [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
+    );
+    return ui`<section class="panel"><h2>${C("Event roles")}</h2>${
+      editingRole
+        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
+            .filter((key) => assigned.has(key))
+            .map((key) =>
+              row({
+                title: escape(names(assigned.get(key))),
+                symbol: "contacts",
+                controls: tool(
+                  "event-role-unassign",
+                  "Remove assignment",
+                  key,
+                  "close",
+                ),
+              }),
+            )
+            .join(
+              "",
+            )}</ul><p class="form-error" role="alert"></p><div class="row"><button>Save role</button>${button("event-role-cancel", H("Cancel"))}</div></form>`
+        : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
+    }</section>`;
+  }
   return {
     memberButtons,
     async hydrate(data, visitor) {
@@ -224,40 +250,11 @@ export function eventPagesUI({
       }
     },
     page() {
-      if (
-        ["event-roles-manage", "event-pages-manage"].includes(state.view) &&
-        eventID !== state.event
-      )
+      if (state.view === "event-pages-manage" && eventID !== state.event)
         return "";
       if (state.view === "event-member-home") {
         if (!member || memberGrant !== state.visitor?.grant) return "";
         return ui`${topbar({ title: escape(names(member)), back: "page-back" })}<section class="panel"><ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul></section>`;
-      }
-      if (state.view === "event-roles-manage") {
-        const assigned = new Map(
-          [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
-        );
-        return ui`${topbar({ title: C("Event roles"), back: "page-back", plus: editingRole ? [] : [{ action: "event-role-new" }] })}<section class="panel">${
-          editingRole
-            ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
-                .filter((key) => assigned.has(key))
-                .map((key) =>
-                  row({
-                    title: escape(names(assigned.get(key))),
-                    symbol: "contacts",
-                    controls: tool(
-                      "event-role-unassign",
-                      "Remove assignment",
-                      key,
-                      "close",
-                    ),
-                  }),
-                )
-                .join(
-                  "",
-                )}</ul><p class="form-error" role="alert"></p><div class="row"><button>Save role</button>${button("event-role-cancel", H("Cancel"))}</div></form>`
-            : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
-        }</section>`;
       }
       if (
         state.view === "event-extra-page" &&
@@ -266,34 +263,61 @@ export function eventPagesUI({
         return "";
       if (state.view === "event-extra-page")
         return ui`${topbar({ title: escape(active.title), back: "page-back" })}<section class="panel"><h1>${escape(active.title)}</h1>${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="${escape(active.title)}">` : ""}<div data-host-content>${renderInformation(active.content)}</div></section>`;
-      return ui`${topbar({ title: C("Event pages"), back: "page-back", plus: editing ? [] : [{ action: "event-page-new" }], extra: editing ? tool("event-page-save", "Save", "", "save") + tool("event-page-cancel", "Cancel", "", "close") : "" })}<section class="panel">${
-        editing
-          ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
-              H("Who can open this page?"),
-              "audience",
-              [
-                [
-                  "public",
-                  C(
-                    state.hostOnly
-                      ? "Any invited household after verification"
-                      : "Everyone with the event link",
-                  ),
-                ],
-                ["roles", C("Assigned event roles")],
-                ["members", C("Selected individual members")],
+      return ui`${topbar({
+        title: C("Event Pages & Roles"),
+        back: "page-back",
+        createMenu: true,
+        plus:
+          editing || editingRole
+            ? []
+            : [
+                {
+                  action: "event-page-new",
+                  label: "Create Event Page",
+                  description: "Add a page and choose who can see it.",
+                },
+                {
+                  action: "event-role-new",
+                  label: "Create Event Role",
+                  description: "Create a role and assign it to guests.",
+                },
               ],
-              editing.audience || "public",
-            )}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
-              .map(
-                (p) =>
-                  ui`<label class="check"><input type="checkbox" name="members" value="${escape(p.id)}" ${(editing.members || []).includes(p.id) ? "checked" : ""}>${escape(names(p))}</label>`,
-              )
-              .join(
-                "",
-              )}</fieldset>${informationEditor(editing.content || [])}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
-          : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
-      }</section>`;
+        extra: editing
+          ? tool("event-page-save", "Save", "", "save") +
+            tool("event-page-cancel", "Cancel", "", "close")
+          : "",
+      })}${
+        editingRole
+          ? ""
+          : ui`<section class="panel"><h2>${C("Event pages")}</h2>${
+              editing
+                ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
+                    H("Who can open this page?"),
+                    "audience",
+                    [
+                      [
+                        "public",
+                        C(
+                          state.hostOnly
+                            ? "Any invited household after verification"
+                            : "Everyone with the event link",
+                        ),
+                      ],
+                      ["roles", C("Assigned event roles")],
+                      ["members", C("Selected individual members")],
+                    ],
+                    editing.audience || "public",
+                  )}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
+                    .map(
+                      (p) =>
+                        ui`<label class="check"><input type="checkbox" name="members" value="${escape(p.id)}" ${(editing.members || []).includes(p.id) ? "checked" : ""}>${escape(names(p))}</label>`,
+                    )
+                    .join(
+                      "",
+                    )}</fieldset>${informationEditor(editing.content || [])}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+                : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
+            }</section>`
+      }${editing ? "" : rolesSection()}`;
     },
     async action(action, target) {
       if (action === "event-member-pages") {
@@ -324,15 +348,8 @@ export function eventPagesUI({
         window.scrollTo(0, 0);
         return true;
       }
-      if (action === "event-roles-manage") {
-        eventID = state.event;
-        roleCatalog = await api(hostPath("roles"));
-        editingRole = null;
-        state.view = "event-roles-manage";
-        render();
-        return true;
-      }
       if (action === "event-role-new" || action === "event-role-edit") {
+        if (editing) return true;
         editingRole =
           action === "event-role-edit"
             ? structuredClone(
@@ -411,6 +428,7 @@ export function eventPagesUI({
         eventID = state.event;
         await loadPages();
         editing = null;
+        editingRole = null;
         state.view = "event-pages-manage";
         render();
         return true;
@@ -421,6 +439,7 @@ export function eventPagesUI({
         return true;
       }
       if (action === "event-page-edit") {
+        if (editingRole) return true;
         editing = catalog.pages.find((p) => p.id === target.dataset.id);
         render();
         return true;

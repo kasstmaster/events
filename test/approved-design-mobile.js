@@ -84,13 +84,14 @@ try {
       await page.evaluate(() => document.fonts.ready);
       pairs.push({ context, page });
     }
-    async function compare(label, selector) {
+    async function compare(label, selector, style) {
       const screenshots = await Promise.all(
         pairs.map(async ({ page }) => {
           await page.evaluate(() => document.fonts.ready);
           return page.locator(selector).screenshot({
             animations: "disabled",
             caret: "hide",
+            style,
           });
         }),
       );
@@ -134,7 +135,40 @@ try {
         .locator(`[data-action="open-event"][data-id="${event.id}"]`)
         .first()
         .click();
-    await compare("Event content", "#main");
+    // Compare the approved event content at the newly requested Meyer widths.
+    const eventGutter = width <= 520 ? 18 : 32;
+    const eventPadding = width <= 650 ? 16 : 30;
+    const panelWidth = Math.min(
+      900,
+      Math.min(1200, width) - 2 * (eventGutter + eventPadding),
+    );
+    const baselineSizing = await pairs[0].page.addStyleTag({
+      content: `
+        #main {width: 100%; max-width: 1200px; padding-inline: ${eventGutter}px}
+        #main > :is(.event-hero, [data-event-section], [data-event-actions]) {
+          width: min(900px, calc(100% - ${2 * eventPadding}px));
+          margin-inline: auto;
+        }
+      `,
+    });
+    assert.equal(
+      Math.round(
+        (await updatedHome.locator("[data-event-actions]").boundingBox()).width,
+      ),
+      panelWidth,
+    );
+    assert.equal(
+      await updatedHome
+        .locator("#main")
+        .evaluate((main) => getComputedStyle(main, "::before").left),
+      eventGutter + "px",
+    );
+    await compare(
+      "Event content",
+      "#main",
+      "#app > .top-shell, #app > .toolbar { visibility: hidden }",
+    );
+    await baselineSizing.evaluate((style) => style.remove());
     for (const { page } of pairs)
       await page.locator('[data-action="home"]').first().click();
     for (const { page } of pairs)

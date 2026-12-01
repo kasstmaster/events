@@ -462,6 +462,8 @@ function eventInput(input, store, household, existing) {
     invited: input.invited,
     menu,
     template,
+    hideGuestTotals:
+      (input.hideGuestTotals ?? existing?.hideGuestTotals) === true,
     customItemsEnabled: input.customItemsEnabled === true,
     saveCustomItems:
       input.customItemsEnabled === true && input.saveCustomItems === true,
@@ -585,10 +587,12 @@ export function createHandler({
             "container",
             "ui-background",
             "ui-container",
+            "outer-container",
+            "ui-outer-container",
             "logo",
           ].includes(slot) ||
           (scope === "platform" &&
-            !["background", "container"].includes(slot)) ||
+            !["background", "container", "outer-container"].includes(slot)) ||
           (scope === "entry" && !selected)
         )
           fail(404, "Image not found.");

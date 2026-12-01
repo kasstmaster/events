@@ -9,6 +9,7 @@ import {
   eventPage,
   eventTopbar,
   homeEventCollections,
+  homeSectionTitle,
   homeTopbar,
   hostHomeContent,
   mainContent,
@@ -128,7 +129,13 @@ async function originalImages(data) {
   async function restore(value, key) {
     if (
       typeof value === "string" &&
-      ["logo", "icon", "backgroundImage", "containerImage"].includes(key) &&
+      [
+        "logo",
+        "icon",
+        "backgroundImage",
+        "containerImage",
+        "outerContainerImage",
+      ].includes(key) &&
       /^\/api\/display-media\/[A-Za-z0-9_/-]+$/.test(value)
     ) {
       if (!reads.has(value))
@@ -246,7 +253,7 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
-  ["event-pages-manage", "event-roles-manage"].includes(state.view) ||
+  state.view === "event-pages-manage" ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
@@ -1218,12 +1225,9 @@ function render(target = $("#app"), example = false) {
       )
       .join("")}</ul></section>`;
   else if (
-    [
-      "event-extra-page",
-      "event-pages-manage",
-      "event-roles-manage",
-      "event-member-home",
-    ].includes(state.view) &&
+    ["event-extra-page", "event-pages-manage", "event-member-home"].includes(
+      state.view,
+    ) &&
     role
   ) {
     event = selectedEvent();
@@ -1418,7 +1422,9 @@ function render(target = $("#app"), example = false) {
         placeTop(search);
       const create =
         footer.querySelector('[data-icon="plus"]') ||
-        target.querySelector('#top-navigation .nav-control[data-icon="plus"]');
+        target.querySelector(
+          '#top-navigation .toolbar-create, #top-navigation .nav-control[data-icon="plus"]',
+        );
       if (create && !footer.contains(create)) footer.append(create);
       for (const action of target.querySelectorAll(
         '#top-navigation [data-action^="card-"],#top-navigation [data-action="download-card"],#top-navigation [data-action="download-png"],#top-navigation [data-action="print-card"],#top-navigation [data-action="share-card"],#top-navigation [data-action="email-card"]',
@@ -1745,10 +1751,11 @@ function embeddedHostSettings(event) {
   if (embeddedSettingsScope !== scope) {
     embeddedSettingsScope = scope;
     state.settingsSection = "";
+    state.copyAppearanceOpen = false;
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1"><h2 class="eyebrow" id="page-settings-title">${C("Settings")}</h2><div class="panel">${family.hostSettingsMarkup()}</div></section>`;
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel">${event ? ui`<h2 id="page-settings-title">${C("Settings")}</h2>` : ""}${family.hostSettingsMarkup()}</div></section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");
@@ -2244,7 +2251,7 @@ function informationEditor(value = []) {
 }
 function eventDetailsFields(e, existing = true, section = "") {
   const hidden = (key) => (section && section !== key ? "hidden" : "");
-  return ui`<div ${hidden("details")}>${field(H("Event title"), "title", e.title, "text", 'required maxlength="160" placeholder="Sunday around the table"')}${area(H("Description"), "description", e.description, 'maxlength="5000"')}${informationEditor(e.information)}<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${field(H("RSVP deadline"), "deadline", e.deadline, "date")}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}</div><div ${hidden("photos")}>${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}</div><div ${hidden("details")}>${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}</div><fieldset ${hidden("registries")}><legend>Gift registries · optional</legend><p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}</fieldset><fieldset ${hidden("food")}><legend>Potluck & drinks</legend><label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div><fieldset><legend>Table templates</legend>${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p></fieldset><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}</fieldset><fieldset ${state.hostOnly ? "hidden" : ""}><legend>Guests</legend><div data-invitation-values>${e.invited.map((id) => ui`<input type="hidden" name="invited" value="${id}">`).join("")}</div>${state.hostOnly ? "" : button("invite-guests", H("Invite guests"))}</fieldset>${existing && !state.hostOnly ? ui`<hr>${button("delete-event", H("Delete event"), "", "danger")}` : ""}`;
+  return ui`<div ${hidden("details")}>${field(H("Event title"), "title", e.title, "text", 'required maxlength="160" placeholder="Sunday around the table"')}${area(H("Description"), "description", e.description, 'maxlength="5000"')}${informationEditor(e.information)}<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${field(H("RSVP deadline"), "deadline", e.deadline, "date")}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}<label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label></div><div ${hidden("photos")}>${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}</div><div ${hidden("details")}>${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}</div><fieldset ${hidden("registries")}><legend>Gift registries · optional</legend><p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}</fieldset><fieldset ${hidden("food")}><legend>Potluck & drinks</legend><label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div><fieldset><legend>Table templates</legend>${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p></fieldset><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}</fieldset><fieldset ${state.hostOnly ? "hidden" : ""}><legend>Guests</legend><div data-invitation-values>${e.invited.map((id) => ui`<input type="hidden" name="invited" value="${id}">`).join("")}</div>${state.hostOnly ? "" : button("invite-guests", H("Invite guests"))}</fieldset>${existing && !state.hostOnly ? ui`<hr>${button("delete-event", H("Delete event"), "", "danger")}` : ""}`;
 }
 function eventEditor(existing, focus = "") {
   state.editingEvent = existing || {
@@ -2659,6 +2666,7 @@ async function submit(form) {
         deadline: value.deadline,
         icon: data.has("removeIcon") ? "" : icon || e.icon || "",
         template: value.template,
+        hideGuestTotals: data.has("hideGuestTotals"),
         customItemsEnabled: data.has("customItemsEnabled"),
         saveCustomItems: data.has("saveCustomItems"),
         uploadURL: value.uploadURL,
@@ -3028,6 +3036,7 @@ async function runAction(target) {
       if (document.querySelector("#editor[open]")) closeModal();
       if (!state.settingsOpen || !state.settingsReturn) {
         state.settingsEvent = visibleAppearanceEvent()?.id || null;
+        state.copyAppearanceOpen = false;
         state.settingsSection = "";
         state.familyMemberEditing = null;
         state.familyMemberDraft = null;
@@ -3599,6 +3608,35 @@ async function runAction(target) {
       render();
       return;
     }
+    if (["page-copy-mode", "page-copy-apply"].includes(action)) {
+      if (
+        state.session.role !== "host" ||
+        (!state.settingsOpen && !hasEmbeddedHostSettings())
+      )
+        return;
+      const event = settingsAppearanceEvent();
+      if (action === "page-copy-mode") {
+        state.copyAppearanceOpen = !state.copyAppearanceOpen;
+        render();
+        document.querySelector('[name="appearanceCopySource"]')?.focus();
+        return;
+      }
+      const sourceID = target
+        .closest("li")
+        .querySelector('[name="appearanceCopySource"]').value;
+      const source = appearanceCopySources(event).find(
+        (item) => item.id === sourceID,
+      );
+      if (!source) return;
+      state.copyAppearanceOpen = false;
+      if (state.settingsOpen) await returnFromSettings();
+      await startAppearance(
+        event ? "event" : "household",
+        undefined,
+        source.design,
+      );
+      return;
+    }
     if (
       [
         "page-light-mode",
@@ -4164,12 +4202,7 @@ function fitEventSummary() {
     const available = item.getBoundingClientRect().width - 1;
     for (const label of item.children) {
       context.font = getComputedStyle(label).font;
-      const width = Math.max(
-        0,
-        ...label.textContent
-          .split(/\s+/)
-          .map((word) => context.measureText(word).width),
-      );
+      const width = context.measureText(label.textContent.trim()).width;
       if (width) ratio = Math.min(ratio, Math.max(0, available) / width);
     }
   }
@@ -4312,7 +4345,18 @@ function appearanceSettingsMarkup() {
         ["page-dark-mode", "Dark Mode", "moon"],
         ["page-custom-mode", "Custom Colors Mode", "palette"],
       ];
-  return ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable, buttonClass: "mode-option" })).join("")}</ul></li>${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
+  const sources = appearanceCopySources(event);
+  modes.push(["page-copy-mode", "Copy Formatting", "copy"]);
+  return ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable || (action === "page-copy-mode" && !sources.length), buttonClass: "mode-option" })).join("")}</ul></li>${
+    state.copyAppearanceOpen && sources.length
+      ? ui`<li class="browse-row copy-appearance-settings">${select(
+          H("Copy formatting from"),
+          "appearanceCopySource",
+          sources.map(({ id, label }) => [id, escape(label)]),
+          sources[0].id,
+        )}${button("page-copy-apply", H("Preview copied formatting"))}</li>`
+      : ""
+  }${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
 }
 function eventLayoutEditor(event) {
   const draft = state.eventLayoutDraft;
@@ -4366,7 +4410,30 @@ async function persistPageAppearance(scope, record, design, mode = "custom") {
     },
   );
 }
-async function startAppearance(scope, globalOptions) {
+function appearanceCopySources(event) {
+  const household = state.data.household;
+  const sources = (state.data.events || [])
+    .filter((candidate) => candidate.id !== event?.id)
+    .map((candidate) => ({
+      id: candidate.id,
+      label: candidate.title,
+      design:
+        candidate.ui?.design ||
+        resolveUI(
+          state.platformUI,
+          { design: household.design },
+          { design: candidate.design },
+        ).design,
+    }));
+  if (event)
+    sources.unshift({
+      id: "household",
+      label: String(C("Household")),
+      design: state.data.ui.design,
+    });
+  return sources;
+}
+async function startAppearance(scope, globalOptions, copiedDesign) {
   if (!["host", "admin"].includes(state.session.role)) return;
   const event = scope === "event" ? selectedEvent() : null;
   if (scope === "event" && !event) return;
@@ -4379,19 +4446,7 @@ async function startAppearance(scope, globalOptions) {
     design: initial,
     contentActions: [],
     defaults: globalOptions?.defaults || state.data.defaults,
-    sources: globalOptions?.sources || [
-      { label: String(C("Household")), design: state.data.ui.design },
-      ...state.data.events.map((e) => ({
-        label: e.title,
-        design:
-          e.ui?.design ||
-          resolveUI(
-            state.platformUI,
-            { design: household.design },
-            { design: e.design },
-          ).design,
-      })),
-    ],
+    copiedDesign,
     preview: globalOptions?.preview,
     cancel: () => {
       document
@@ -4449,15 +4504,9 @@ const family = familyTools({
           (!eventHasPassed(settingsAppearanceEvent())
             ? row({
                 title: C("Manage Event Pages"),
-                meta: C("Add pages and choose who can see them."),
+                meta: C("Manage pages, access rules, and event roles."),
                 action: "event-pages-manage",
                 symbol: "pages",
-              }) +
-              row({
-                title: C("Manage Roles"),
-                meta: C("Create roles and assign them to guests."),
-                action: "event-roles-manage",
-                symbol: "roles",
               })
             : "") +
           row({

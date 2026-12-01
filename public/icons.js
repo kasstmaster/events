@@ -14,6 +14,7 @@ const paths = {
   back: "M20 12H4m7-7-7 7 7 7",
   folder: "M3 6h7l2 3h9v12H3Z",
   list: "M5 3h14v18H5ZM8 7h8M8 12h8M8 17h8",
+  copy: "M8 8h12v13H8ZM16 8V3H4v13h4",
   pages: "M7 3h10l4 4v13H7ZM17 3v5h4M11 12h6m-6 4h6M3 7v16h14",
   roles:
     "M4 6h16v14H4ZM9 6V3h6v3m-5 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-2 5a4 4 0 0 1 8 0",

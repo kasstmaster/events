@@ -404,10 +404,10 @@ try {
     await p.locator(".appearance-categories button").allTextContents(),
     [
       "Background",
+      "Containers",
       "Titles",
       "Description",
       "Text",
-      "Containers",
       "Toolbars",
       "Buttons",
     ],
@@ -438,7 +438,7 @@ try {
   await editValue(
     p,
     "Containers",
-    "Background",
+    "Inner containers",
     "Containers background",
     "#e1e2e3",
   );
@@ -447,7 +447,7 @@ try {
   await editValue(
     p,
     "Containers",
-    "Border",
+    "Inner containers",
     "Containers border color",
     "#112233",
   );
@@ -488,7 +488,7 @@ try {
     .click();
   await p
     .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Image", exact: true })
+    .getByRole("button", { name: "Inner containers", exact: true })
     .click();
   await p
     .getByLabel("Containers image (up to 2 MB)", { exact: true })
@@ -540,7 +540,7 @@ try {
   await editValue(
     p,
     "Containers",
-    "Background",
+    "Inner containers",
     "Containers background",
     "#e1e2e3",
   );
@@ -553,7 +553,7 @@ try {
   );
   await p
     .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Image", exact: true })
+    .getByRole("button", { name: "Inner containers", exact: true })
     .click();
   await p
     .getByLabel("Containers image (up to 2 MB)", { exact: true })
@@ -629,22 +629,15 @@ try {
   );
   await p.getByText("Formatting options", { exact: true }).click();
   const options = p.locator(".appearance-options");
-  assert.ok(
-    await options.evaluate((el) => {
-      const a = el.querySelector('[data-id="copy"]').getBoundingClientRect(),
-        b = el
-          .querySelector('[data-action="appearance-reset"]')
-          .getBoundingClientRect();
-      return b.top >= a.bottom;
-    }),
-  );
   assert.equal(
     await options
-      .locator("button")
-      .first()
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgba(0, 0, 0, 0)",
+      .getByRole("button", { name: "Copy Formatting", exact: true })
+      .count(),
+    0,
   );
+  await options
+    .getByRole("button", { name: "Reset to Defaults", exact: true })
+    .waitFor();
   await p.getByText("Formatting options", { exact: true }).click();
   await editValue(p, "Toolbars", "Color", "Toolbars color", "#483399");
   await editValue(p, "Toolbars", "Font", "Toolbars font", "Verdana");
@@ -743,11 +736,17 @@ try {
   await editValue(
     p,
     "Containers",
-    "Background",
+    "Inner containers",
     "Containers background",
     "#e1e2e3",
   );
-  await editValue(p, "Containers", "Background", "Container opacity (%)", "0");
+  await editValue(
+    p,
+    "Containers",
+    "Inner containers",
+    "Container opacity (%)",
+    "0",
+  );
   assert.equal(
     await p
       .getByLabel("Container opacity (%)", { exact: true })
@@ -768,7 +767,13 @@ try {
     [0, "1"],
     "Only the container background becomes transparent; its contents remain opaque",
   );
-  await editValue(p, "Containers", "Background", "Container opacity (%)", "35");
+  await editValue(
+    p,
+    "Containers",
+    "Inner containers",
+    "Container opacity (%)",
+    "35",
+  );
   assert.equal(
     await p
       .locator("body")

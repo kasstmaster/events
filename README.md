@@ -157,10 +157,16 @@ The shared Containers appearance category includes an uploaded PNG/JPEG/WebP ima
 Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows the current home design, including custom home colors; Custom Colors Mode opens the complete event-only formatting editor. Switching to Default Mode clears appearance overrides without changing event content or responses.
 
 On the host Home page, Settings is below the event list and its archived events.
-On an owned event, Settings follows Information and includes **Manage Event
-Pages** and **Manage Roles**. The toolbar Settings button scrolls to that section.
+On an owned event, Settings follows Information. **Manage Event Pages** opens
+the pages and roles lists together, with a shared **Create** menu. The toolbar
+Settings button scrolls to the Settings section. In **Event Details**, hosts can
+hide invited and attending totals from guests while retaining them in host views.
 Event sections use separate panels inside an outer container. Use **Custom Colors
-Mode → Containers → Outer container** to edit its color, opacity, and border.
+Mode → Containers → Outer container** to edit its image, color, opacity, and
+border. Event content follows the Meyer reference, with a 1,200 px page cap,
+900 px inner panels, and narrower gutters on phones. **Inner containers**
+groups the corresponding controls for the panels.
+Use **Copy Formatting** in Settings to choose a source and preview before saving.
 **Titles**, **Description**, and **Text** each offer a shadow and an outline.
 
 Back returns to the actual previous page visited in the current signed-in session, including workspace folders, linked records, settings and search context. Home remains the landing-page action. If history is unavailable or access to the previous record was removed, Back reports that instead of sending the user elsewhere.
@@ -178,13 +184,13 @@ whether to include the RSVP card. When it is omitted, the main invitation always
 includes the invitee household name and ID. Position those fields in the editor,
 or Gather adds the missing details below the artwork.
 
-On a host event, **Manage event pages** lists the current pages for editing or removal. Use **Create** in the bottom toolbar to add a page or role. Page access settings show only the options for the selected audience. **Manage roles** creates event-specific roles and assigns them through Address Book search. Invited guests enter their Household ID and choose a name beneath RSVP to see the pages available to that member. Everyone in the invited household can use those buttons.
+On a host event, **Manage Event Pages** lists pages and roles for editing or removal. Use **Create** in the bottom toolbar to add a page or role. Page access settings show only the options for the selected audience. Assign event roles through Address Book search. Invited guests enter their Household ID and choose a name beneath RSVP to see the pages available to that member. Everyone in the invited household can use those buttons.
 
 Address Book and Cards & Invites stay side by side on phones, with small descriptions. Shared address headings show the title, Household ID, mailing address, private-notes pencil and a checkbox for selecting everyone in the household. Contact menus offer Invite and Uninvite. Sync AnyList sits beside the bulk invitation controls. Event cards combine card/invitation tools under Invitation Cards; event Settings offers Default Mode and Custom Colors Mode. Share Invitation is in the host event bottom toolbar. Preview guest experience is restricted to platform administrators on both UI and API.
 
-Formatting separates Containers, Toolbars and Buttons, alongside Background, Titles, Description and Text. Each surface/label role is independent; legacy records preserve their old appearance and new saves retain that separation. Bottom navigation/menu button backgrounds, borders and image layers stay transparent; editing-toolbar controls use Buttons formatting. Copy Formatting and Reset to Defaults appear on separate menu lines. Card and template editors share the same reduced top gap.
+Formatting separates Containers, Toolbars and Buttons, alongside Background, Titles, Description and Text. Each surface/label role is independent; legacy records preserve their old appearance and new saves retain that separation. Bottom navigation/menu button backgrounds, borders and image layers stay transparent; editing-toolbar controls use Buttons formatting. Copy Formatting appears in Settings. Reset to Defaults remains in the editor menu. Card and template editors share the same reduced top gap.
 
-All host pages using household formatting offer Light Mode, Dark Mode and Custom Colors Mode inside Settings through the same shared editor/preset system. Default events follow the full home appearance; explicitly custom events retain their own design. Card/template documents and drafts remain independent. Share Invitation and Settings are in host bottom navigation; existing Create and Search controls appear at the top right only on their original pages. Page titles are centered in the top toolbar. Modes form a three-column icon row directly beneath Family Members. Appearance and Details have no separate panel backgrounds or borders; Details fields appear inline below Settings actions. Container background opacity supports 0–100%, with text remaining opaque and image opacity controlled separately. Event details place Potluck & drinks above Who’s invited?
+All host pages using household formatting offer Light Mode, Dark Mode and Custom Colors Mode inside Settings through the same shared editor/preset system. Default events follow the full home appearance; explicitly custom events retain their own design. Card/template documents and drafts remain independent. Share Invitation and Settings are in host bottom navigation; existing Create and Search controls appear at the top right only on their original pages. Page titles are centered in the top toolbar. Modes form a four-column icon row directly beneath Family Members. Appearance and Details have no separate panel backgrounds or borders; Details fields appear inline below Settings actions. Container background opacity supports 0–100%, with text remaining opaque and image opacity controlled separately. Event details place Potluck & drinks above Who’s invited?
 
 Settings opened from an event replaces household Details with Event Details, using the same versioned editor fields and confirmations. Default/Custom event modes remain scoped to that event. Unchanged background polls retain existing controls, active clicks and saves defer background adoption, and independent initial reads run concurrently to reduce page-change delay.
 
@@ -196,7 +202,7 @@ Create/Sort labels inherit the same toolbar color, font, size and style as other
 
 Page three-dot menus remain only when they contain unique actions. Ordinary event pages edit details through bottom Settings and omit the redundant Edit event details menu. Administrator preview and list filtering options remain in their menus when available.
 
-Event Settings places **Layout** beside **Custom Colors Mode**. Choose Default or Invitation style for event information. Invitation style uses a bold uppercase weekday/date, uppercase serif time, italic serif address and a short “Kindly RSVP by” line; text color follows the event’s description formatting. Save Layout persists only the owned event’s choices; Cancel leaves it unchanged. Hosts and guests share the same renderer. Administrator examples include each variant and the layout chooser for shared wording/default editing.
+Event Settings places **Layout** beside **Custom Colors Mode**. Choose Default or Invitation style for event information. Invitation style uses a bold uppercase weekday/date, uppercase serif time, italic serif address and a short “Kindly RSVP by” line; the time, address, and RSVP line follow the event’s description font and color. Selecting Times New Roman uses the Meyer font stack and lining numerals. Save Layout persists only the owned event’s choices; Cancel leaves it unchanged. Hosts and guests share the same renderer. Administrator examples include each variant and the layout chooser for shared wording/default editing.
 
 Host bottom navigation has one Share Invitation action, using the existing share-details link/QR dialog on every previously supported page. The duplicate event-only native-share shortcut is removed. Preserve the existing household guest URL, QR, copy, download and native sharing behavior inside that dialog.
 

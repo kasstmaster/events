@@ -367,14 +367,14 @@ try {
   await setAppearance(
     h.page,
     "Containers",
-    "Background",
+    "Inner containers",
     "Containers background",
     "#eeeeee",
   );
   await setAppearance(
     h.page,
     "Containers",
-    "Border",
+    "Inner containers",
     "Containers border color",
     "#123456",
   );
@@ -537,13 +537,12 @@ try {
     "rgb(69, 103, 137)",
   );
   assert.equal(await h.page.locator("[data-action=delete-event]").count(), 0);
-  await click(h.page, "Edit event");
-  await h.page.getByText("Formatting options", { exact: true }).click();
+  await click(h.page, "Settings");
   await click(h.page, "Copy Formatting");
   await h.page
     .getByLabel("Copy formatting from", { exact: true })
-    .selectOption("0");
-  await h.page.locator("[data-action=appearance-copy]").click();
+    .selectOption("household");
+  await click(h.page, "Preview copied formatting");
   await click(h.page, "Cancel");
   await click(h.page, "Settings");
   h.page.once("dialog", (d) => d.dismiss());

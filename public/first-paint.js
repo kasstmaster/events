@@ -18,6 +18,9 @@ const escape = (value) =>
 export const button = (action, label, extra = "", className = "secondary") =>
   ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
 
+export const homeSectionTitle = (title, id = "") =>
+  ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="2"` : ""}>${C(title)}</p>`;
+
 export const mainContent = (content, sync = true, layout = "") =>
   ui`<main id="main"${layout ? ` data-layout="${layout}"` : ""}>${content}${sync ? '<p id="sync-status" class="connection" role="status" aria-live="polite"></p>' : ""}</main>`;
 
@@ -186,8 +189,12 @@ function eventSummary(event, role) {
         [event.totals.noResponse || 0, "No response"],
       ]
     : [
-        [event.totals.attending, "Attending"],
-        [event.totals.invited, "Invited"],
+        ...(event.totals
+          ? [
+              [event.totals.attending, "Attending"],
+              [event.totals.invited, "Invited"],
+            ]
+          : []),
         ...(event.menu.some((item) => item.kind === "potluck")
           ? [
               [
@@ -208,6 +215,7 @@ function eventSummary(event, role) {
             ]
           : []),
       ];
+  if (!items.length) return "";
   return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => `<div><strong>${value}</strong><span>${H(label)}</span></div>`).join("")}</div></div>`;
 }
 
@@ -229,7 +237,7 @@ function eventCard(event, role, household) {
     ? event.invitingHousehold.logo
     : household.logo;
   const heading = ui`<div class="event-choice-heading">${logo ? ui`<img class="family-logo" src="${escape(logo)}" alt="Household icon">` : ""}</div>`;
-  const content = ui`${event.invitingHousehold ? ui`<p class="eyebrow">${escape(event.invitingHousehold.name)}</p>` : ""}<p class="muted small">${escape(dateLabel(event.date))}</p><h2>${escape(event.title)}</h2><p class="muted">${escape((event.description || "").slice(0, 120))}</p><div class="row"><span class="pill">${event.totals?.attending ?? 0} attending</span>${event.response?.version && !event.response.uninvited ? M('<span class="pill">RSVP saved</span>') : ""}</div>${button("open-event", H("View Event"), `data-id="${escape(event.invitationKey || event.id)}"`)}`;
+  const content = ui`${event.invitingHousehold ? ui`<p class="eyebrow">${escape(event.invitingHousehold.name)}</p>` : ""}<p class="muted small">${escape(dateLabel(event.date))}</p><h2>${escape(event.title)}</h2><p class="muted">${escape((event.description || "").slice(0, 120))}</p><div class="row">${event.totals ? ui`<span class="pill">${event.totals.attending} attending</span>` : ""}${event.response?.version && !event.response.uninvited ? M('<span class="pill">RSVP saved</span>') : ""}</div>${button("open-event", H("View Event"), `data-id="${escape(event.invitationKey || event.id)}"`)}`;
   if (role !== "host" || event.invitingHousehold)
     return ui`<article class="card event-choice">${heading}<div class="event-overview">${content}</div></article>`;
   return ui`<article class="card host-event-choice">${heading}<div class="event-overview">${content}</div><div class="event-home-actions" role="group" aria-label="${H("Event actions")}">${[
@@ -262,7 +270,7 @@ export function homeEventCollections(
   const archivedEvents = role === "host" ? events.filter(eventHasPassed) : [];
   const home =
     homeEvents.length || archivedEvents.length
-      ? ui`<section class="home-invitations">${role === "host" ? ui`<p class="eyebrow">${C("Your events")}</p>` : ui`<h2 class="invitations-title">${C("You’re invited to gather")}</h2>`}${homeEvents.length ? ui`<section class="grid home-events ${homeEvents.length > 1 ? "multiple-events" : "single-event"}" aria-label="Events">${homeEvents.map(card).join("")}</section>` : ""}${archivedEvents.length ? ui`<details class="archived-events"><summary class="eyebrow">${C("Archived events")}</summary><section class="grid home-events" aria-label="${H("Archived events")}">${archivedEvents.map(card).join("")}</section></details>` : ""}</section>`
+      ? ui`<section class="home-invitations">${role === "host" ? homeSectionTitle("Your events") : ui`<h2 class="invitations-title">${C("You’re invited to gather")}</h2>`}${homeEvents.length ? ui`<section class="grid home-events ${homeEvents.length > 1 ? "multiple-events" : "single-event"}" aria-label="Events">${homeEvents.map(card).join("")}</section>` : ""}${archivedEvents.length ? ui`<details class="archived-events"><summary class="eyebrow">${C("Archived events")}</summary><section class="grid home-events" aria-label="${H("Archived events")}">${archivedEvents.map(card).join("")}</section></details>` : ""}</section>`
       : ui`<section class="panel empty"><div class="sprig" aria-hidden="true">❧</div><h2>${role === "host" ? C("Your next memory starts here.") : C("Nothing on the calendar yet.")}</h2><p class="muted">${role === "host" ? C("Choose Create event to plan your first gathering.") : C("Your host will add your invitations here.")}</p></section>`;
   const received =
     role === "host" && receivedEvents.length

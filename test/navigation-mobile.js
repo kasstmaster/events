@@ -1552,7 +1552,7 @@ try {
   await click(p, "Settings");
   assert.deepEqual(
     await p.locator(".page-appearance-settings .mode-option").allTextContents(),
-    ["Default Mode", "Custom Colors Mode", "Layout"],
+    ["Default Mode", "Custom Colors Mode", "Layout", "Copy Formatting"],
   );
   assert.equal(await p.locator(".inline-household-details").count(), 0);
   const eventSettings = p.locator(".inline-event-details");
@@ -1681,6 +1681,26 @@ try {
     await layoutGuest.locator('[data-action="event-layout-open"]').count(),
     0,
   );
+  await click(p, "Settings");
+  await option(p, "Custom Colors Mode");
+  await p
+    .getByLabel("Appearance categories", { exact: true })
+    .getByRole("button", { name: "Description", exact: true })
+    .click();
+  await p
+    .getByLabel("Appearance actions", { exact: true })
+    .getByRole("button", { name: "Font", exact: true })
+    .click();
+  await p
+    .getByLabel("Description font", { exact: true })
+    .selectOption("Times New Roman");
+  const detail = await p.locator(".invitation-address").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.fontFamily, style.fontVariantNumeric];
+  });
+  assert.equal(detail[0], '"Times New Roman", Times, serif');
+  assert.equal(detail[1], "lining-nums");
+  await click(p, "Cancel");
   await click(p, "Settings");
   await click(p, "Layout");
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
@@ -1936,7 +1956,7 @@ try {
       await p
         .locator(".page-appearance-settings .mode-option")
         .allTextContents(),
-      ["Light Mode", "Dark Mode", "Custom Colors Mode"],
+      ["Light Mode", "Dark Mode", "Custom Colors Mode", "Copy Formatting"],
     );
     assert.equal(
       await p
@@ -1946,7 +1966,7 @@ try {
     );
     const modeRow = p.locator(".page-appearance-settings");
     assert.equal(await modeRow.locator("button svg").count(), 0);
-    assert.equal(await modeRow.locator(".browse-row-icon svg").count(), 3);
+    assert.equal(await modeRow.locator(".browse-row-icon svg").count(), 4);
     assert.equal(
       await modeRow.evaluate(
         (el) =>
@@ -1965,7 +1985,7 @@ try {
           .evaluate(
             (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
           ),
-        3,
+        4,
       );
       assert.ok(
         await modeRow.evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -2064,7 +2084,7 @@ try {
   await click(p, "Settings");
   assert.equal(
     await p.locator(".page-appearance-settings .mode-option").count(),
-    3,
+    4,
   );
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await click(p, "Home");

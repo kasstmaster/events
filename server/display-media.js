@@ -8,8 +8,10 @@ const slots = {
   icon: ["icon"],
   background: ["design", "backgroundImage"],
   container: ["design", "containerImage"],
+  "outer-container": ["design", "outerContainerImage"],
   "ui-background": ["ui", "design", "backgroundImage"],
   "ui-container": ["ui", "design", "containerImage"],
+  "ui-outer-container": ["ui", "design", "outerContainerImage"],
 };
 const image = /^data:(image\/(?:png|jpeg|webp));base64,/;
 const digest = (value) =>

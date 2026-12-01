@@ -97,7 +97,9 @@ export function design(value = {}) {
   const result = {};
   for (const [key, val] of Object.entries(value)) {
     if (!(key in defaults)) fail(400, "Unknown appearance setting.");
-    if (["backgroundImage", "containerImage"].includes(key))
+    if (
+      ["backgroundImage", "containerImage", "outerContainerImage"].includes(key)
+    )
       result[key] = image(val);
     else if (
       key.endsWith("Color") ||
@@ -944,6 +946,11 @@ export class Store {
       claimed: answers.reduce((sum, r) => sum + (r.claims[item.id] || 0), 0),
     }));
   }
+  guestTotals(event, household) {
+    if (event.hideGuestTotals) return undefined;
+    const { attending, invited } = this.totals(event, household);
+    return { attending, invited };
+  }
   guestEvent(event, session) {
     const guest = this.get("guest", session.guest, session.household);
     const children = this.list("guest", session.household).filter(
@@ -955,13 +962,9 @@ export class Store {
       session.household,
     );
     const { invited, notes, reminders, ...safe } = event;
-    const totals = this.totals(event, session.household);
     return {
       ...safe,
-      totals: {
-        attending: totals.attending,
-        invited: totals.invited,
-      },
+      totals: this.guestTotals(event, session.household),
       menu: this.menuView(event, session.household),
       members: [guest, ...children].map(
         ({ id, first, last, suffix, parent, plusOne }) => ({

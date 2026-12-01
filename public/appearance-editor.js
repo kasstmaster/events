@@ -36,15 +36,6 @@ export function appearanceEditor({
         Toolbars: "toolbarLabel",
         Buttons: "buttonLabel",
       }[category];
-    if (action === "copy")
-      return (
-        select(
-          H("Copy formatting from"),
-          "appearanceCopy",
-          editing.sources.map((s, i) => [String(i), s.label]),
-          "",
-        ) + button("copy", "Copy Formatting")
-      );
     if (prefix) {
       if (action === "Shadow" || action === "Outline") {
         const key = prefix + action;
@@ -160,91 +151,63 @@ export function appearanceEditor({
         );
     }
     if (category === "Containers") {
-      if (action === "Outer container")
-        return (
-          field(
-            H("Outer container color"),
-            "outerContainerColor",
-            d.outerContainerColor,
-            "color",
-          ) +
-          field(
-            H("Outer container opacity (%)"),
-            "outerContainerOpacity",
-            d.outerContainerOpacity,
-            "number",
-            'min="0" max="100"',
-          ) +
-          field(
-            H("Outer container border color"),
-            "outerContainerBorderColor",
-            d.outerContainerBorderColor,
-            "color",
-          ) +
-          field(
-            H("Outer container border width"),
-            "outerContainerBorderWidth",
-            d.outerContainerBorderWidth,
-            "number",
-            'min="0" max="6"',
-          )
-        );
-      if (action === "Image")
-        return (
-          field(
-            H("Containers image (up to 2 MB)"),
-            "appearanceContainerImage",
-            "",
-            "file",
-            'accept="image/png,image/jpeg,image/webp"',
-          ) +
-          field(
-            H("Container image opacity (%)"),
-            "containerImageOpacity",
-            d.containerImageOpacity,
-            "number",
-            'min="0" max="100"',
-          ) +
-          button("remove-container-image", "Remove container image")
-        );
-      if (action === "Background")
-        return (
-          field(H("Containers background"), "container", d.container, "color") +
-          field(
-            H("Container opacity (%)"),
-            "opacity",
-            d.opacity,
-            "number",
-            'min="0" max="100"',
-          )
-        );
-      if (action === "Border")
-        return (
-          field(
-            H("Containers border color"),
-            "borderColor",
-            d.borderColor,
-            "color",
-          ) +
-          field(
-            H("Border width"),
-            "borderWidth",
-            d.borderWidth,
-            "number",
-            'min="0" max="6"',
-          ) +
-          select(
-            H("Border style"),
-            "borderStyle",
-            [
-              ["solid", C("Solid")],
-              ["dashed", C("Dashed")],
-              ["dotted", C("Dotted")],
-              ["none", C("None")],
-            ],
-            d.borderStyle,
-          )
-        );
+      const outer = action === "Outer container";
+      const imageName = outer ? "outerContainerImage" : "containerImage";
+      const opacityName = outer ? "outerContainerOpacity" : "opacity";
+      const colorName = outer ? "outerContainerColor" : "container";
+      const borderColor = outer ? "outerContainerBorderColor" : "borderColor";
+      const borderWidth = outer ? "outerContainerBorderWidth" : "borderWidth";
+      return (
+        field(
+          H(
+            outer
+              ? "Outer container image (up to 2 MB)"
+              : "Containers image (up to 2 MB)",
+          ),
+          imageName,
+          "",
+          "file",
+          'accept="image/png,image/jpeg,image/webp"',
+        ) +
+        (d[imageName]
+          ? button("remove-image", "Remove container image", imageName)
+          : "") +
+        field(
+          H(outer ? "Outer container color" : "Containers background"),
+          colorName,
+          d[colorName],
+          "color",
+        ) +
+        field(
+          H(outer ? "Outer container opacity (%)" : "Container opacity (%)"),
+          opacityName,
+          d[opacityName],
+          "number",
+          'min="0" max="100"',
+        ) +
+        (!outer && d[imageName]
+          ? field(
+              H("Container image opacity (%)"),
+              "containerImageOpacity",
+              d.containerImageOpacity,
+              "number",
+              'min="0" max="100"',
+            )
+          : "") +
+        field(
+          H(outer ? "Outer container border color" : "Containers border color"),
+          borderColor,
+          d[borderColor],
+          "color",
+        ) +
+        field(
+          H(outer ? "Outer container border width" : "Border width"),
+          borderWidth,
+          d[borderWidth],
+          "number",
+          'min="0" max="6"',
+        )
+      );
     }
     return "";
   }
@@ -254,12 +217,12 @@ export function appearanceEditor({
       category === "Background"
         ? ["Color", "Image"]
         : category === "Containers"
-          ? ["Background", "Outer container", "Image", "Border"]
+          ? ["Inner containers", "Outer container"]
           : ["Toolbars", "Buttons"].includes(category)
             ? ["Background", "Border", "Font", "Color", "Style", "Size"]
             : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
     const container = mount();
-    const options = ui`<details class="appearance-options"><summary>${C("Formatting options")}</summary>${editing.sources.length ? button("action", "Copy Formatting", "copy") : ""}${button("reset", "Reset to Defaults")}${!category ? button("save", "Save") + button("cancel", "Cancel") : ""}</details>`;
+    const options = ui`<details class="appearance-options"><summary>${C("Formatting options")}</summary>${button("reset", "Reset to Defaults")}${!category ? button("save", "Save") + button("cancel", "Cancel") : ""}</details>`;
     container.innerHTML =
       editorToolbar({
         categoryLabel: "Appearance categories",
@@ -306,8 +269,9 @@ export function appearanceEditor({
       pendingImage = Promise.resolve();
       editing = {
         ...options,
-        draft: values(resolveUI({ design: options.design }).design),
-        sources: options.sources || [],
+        draft: values(
+          resolveUI({ design: options.copiedDesign || options.design }).design,
+        ),
       };
       category = "Background";
       action = "";
@@ -372,22 +336,16 @@ export function appearanceEditor({
           preview();
           chrome();
         }
-      } else if (["remove-image", "remove-container-image"].includes(kind)) {
+      } else if (kind === "remove-image") {
         revision++;
         pendingImage = Promise.resolve();
-        editing.draft[
-          kind === "remove-image" ? "backgroundImage" : "containerImage"
-        ] = "";
-        preview();
-      } else if (kind === "copy") {
-        const source =
-          editing.sources[
-            Number(mount().querySelector("[name=appearanceCopy]").value)
-          ];
-        if (source) {
-          revision++;
-          pendingImage = Promise.resolve();
-          editing.draft = values(resolveUI({ design: source.design }).design);
+        const key = target.dataset.id || "backgroundImage";
+        if (
+          ["backgroundImage", "containerImage", "outerContainerImage"].includes(
+            key,
+          )
+        ) {
+          editing.draft[key] = "";
           preview();
           chrome();
         }
@@ -400,16 +358,19 @@ export function appearanceEditor({
       const input = event.target,
         name = input.name,
         current = revision;
-      if (["appearanceImage", "appearanceContainerImage"].includes(name)) {
+      if (input.type === "file") {
         try {
           pendingImage = fileData(input).then((data) => {
             if (editing && current === revision && data) {
-              editing.draft[
-                name === "appearanceImage"
-                  ? "backgroundImage"
-                  : "containerImage"
-              ] = data;
+              const key = name === "appearanceImage" ? "backgroundImage" : name;
+              editing.draft[key] = data;
+              if (
+                key === "outerContainerImage" &&
+                !editing.draft.outerContainerOpacity
+              )
+                editing.draft.outerContainerOpacity = 100;
               preview();
+              if (!busy) chrome();
             }
             return data;
           });
@@ -429,10 +390,12 @@ export function appearanceEditor({
           editing.draft.outerContainerOpacity = 100;
           mount().querySelector('[name="outerContainerOpacity"]').value = 100;
         }
-        if (name === "container") {
+        if (name === "container" || name === "outerContainerColor") {
           revision++;
           pendingImage = Promise.resolve();
-          editing.draft.containerImage = "";
+          editing.draft[
+            name === "container" ? "containerImage" : "outerContainerImage"
+          ] = "";
         }
         preview();
       }

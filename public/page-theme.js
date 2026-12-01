@@ -18,6 +18,9 @@ const image = (value) => {
   return `url("${escaped}")`;
 };
 
+const fontStack = (font) =>
+  font === "Times New Roman" ? '"Times New Roman", Times, serif' : font;
+
 export function designProperties(design = {}, defaults = {}) {
   const d = categoryDesign({ ...roleDefaults, ...defaults, ...design });
   const props = {};
@@ -36,6 +39,8 @@ export function designProperties(design = {}, defaults = {}) {
     "--outer-container",
     `color-mix(in srgb, ${d.outerContainerColor} ${d.outerContainerOpacity}%, transparent)`,
   );
+  props["--outer-container-image"] = image(d.outerContainerImage);
+  set("--outer-container-image-opacity", String(d.outerContainerOpacity / 100));
   set("--outer-container-border-color", d.outerContainerBorderColor);
   set("--outer-container-border-width", d.outerContainerBorderWidth + "px");
   for (const prefix of ["toolbar", "button"]) {
@@ -48,7 +53,7 @@ export function designProperties(design = {}, defaults = {}) {
     set(`--${prefix}-border-width`, d[prefix + "BorderWidth"] + "px");
     set(`--${prefix}-border-style`, d[prefix + "BorderStyle"]);
     set(`--${prefix}-label-color`, d[prefix + "LabelColor"]);
-    set(`--${prefix}-label-font`, d[prefix + "LabelFont"]);
+    set(`--${prefix}-label-font`, fontStack(d[prefix + "LabelFont"]));
     set(`--${prefix}-label-size`, d[prefix + "LabelSize"] + "px");
     set(
       `--${prefix}-label-weight`,
@@ -61,8 +66,8 @@ export function designProperties(design = {}, defaults = {}) {
   }
   set("--heading", d.titleColor);
   set("--ink", d.textColor);
-  set("--title-font", d.titleFont);
-  set("--body-font", d.textFont);
+  set("--title-font", fontStack(d.titleFont));
+  set("--body-font", fontStack(d.textFont));
   set("--title-size", d.titleSize + "px");
   set("--text-size", d.textSize + "px");
   for (const role of [
@@ -73,10 +78,25 @@ export function designProperties(design = {}, defaults = {}) {
     "toolbar",
     "notes",
   ]) {
-    set(`--${role}-font`, d[role + "Font"]);
+    set(`--${role}-font`, fontStack(d[role + "Font"]));
     set(`--${role}-size`, d[role + "Size"] + "px");
     set(`--${role}-color`, d[role + "Color"]);
   }
+  set(
+    "--invitation-detail-font",
+    d.descriptionFont === "system-ui"
+      ? 'Georgia, "Times New Roman", serif'
+      : fontStack(d.descriptionFont),
+  );
+  const meyerSerif = d.descriptionFont === "Times New Roman";
+  set(
+    "--invitation-detail-size",
+    meyerSerif
+      ? d.descriptionSize + "px"
+      : "clamp(18px, 2.8vw, calc(var(--description-size) * 1.4))",
+  );
+  set("--invitation-detail-line-height", meyerSerif ? "1.6" : "initial");
+  set("--invitation-detail-tracking", meyerSerif ? "0.1em" : "initial");
   set("--button-text", d.buttonText);
   for (const key of [
     "borderColor",
