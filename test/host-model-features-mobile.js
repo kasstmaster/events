@@ -555,6 +555,9 @@ try {
         exact: true,
       });
       const actions = page.getByLabel("Appearance actions", { exact: true });
+      await categories
+        .getByRole("button", { name: "Background", exact: true })
+        .waitFor();
       assert.deepEqual(
         (await categories.getByRole("button").allTextContents()).slice(0, 2),
         ["Background", "Containers"],
