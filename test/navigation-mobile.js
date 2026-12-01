@@ -1946,7 +1946,7 @@ try {
     );
     const modeRow = p.locator(".page-appearance-settings");
     assert.equal(await modeRow.locator("button svg").count(), 0);
-    assert.equal(await modeRow.locator(".browse-row-icon svg").count(), 3);
+    assert.equal(await modeRow.locator(".browse-row-icon svg").count(), 4);
     assert.equal(
       await modeRow.evaluate(
         (el) =>
@@ -1965,7 +1965,7 @@ try {
           .evaluate(
             (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
           ),
-        3,
+        4,
       );
       assert.ok(
         await modeRow.evaluate((el) => el.scrollWidth <= el.clientWidth),
