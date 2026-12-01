@@ -2869,30 +2869,41 @@ body #app .event-information-invitation .invitation-date {
   line-height: 1.4;
   margin-bottom: 24px;
 }
+body
+  #app
+  .event-information-invitation
+  :is(.invitation-time, .invitation-address, .invitation-rsvp) {
+  font-family: var(--invitation-detail-font, Georgia, "Times New Roman", serif);
+  font-size: var(
+    --invitation-detail-size,
+    clamp(18px, 2.8vw, calc(var(--description-size) * 1.4))
+  );
+  font-variant-numeric: lining-nums;
+  letter-spacing: var(
+    --invitation-detail-tracking,
+    var(--invitation-tracking-default)
+  );
+  line-height: var(
+    --invitation-detail-line-height,
+    var(--invitation-line-default)
+  );
+  --invitation-tracking-default: 0.08em;
+  --invitation-line-default: 1.5;
+}
 body #app .event-information-invitation .invitation-time {
-  font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
-  font-size: clamp(18px, 2.8vw, calc(var(--description-size) * 1.4));
-  letter-spacing: 0.08em;
   text-transform: uppercase;
-  line-height: 1.5;
   margin-bottom: 6px;
 }
 body #app .event-information-invitation .invitation-address {
-  font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
-  font-size: clamp(18px, 2.8vw, calc(var(--description-size) * 1.4));
-  letter-spacing: 0.08em;
   white-space: pre-line;
-  line-height: 1.7;
+  --invitation-line-default: 1.7;
 }
 body #app .event-information-invitation .invitation-rsvp {
   display: block;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(18px, 2.8vw, calc(var(--description-size) * 1.4));
-  letter-spacing: 0.06em;
-  line-height: 1.5;
   margin-top: 24px;
+  --invitation-tracking-default: 0.06em;
 }
 .event-layout-editor {
   list-style: none;

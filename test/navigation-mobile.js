@@ -1682,6 +1682,26 @@ try {
     0,
   );
   await click(p, "Settings");
+  await option(p, "Custom Colors Mode");
+  await p
+    .getByLabel("Appearance categories", { exact: true })
+    .getByRole("button", { name: "Description", exact: true })
+    .click();
+  await p
+    .getByLabel("Appearance actions", { exact: true })
+    .getByRole("button", { name: "Font", exact: true })
+    .click();
+  await p
+    .getByLabel("Description font", { exact: true })
+    .selectOption("Times New Roman");
+  const detail = await p.locator(".invitation-address").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.fontFamily, style.fontVariantNumeric];
+  });
+  assert.equal(detail[0], '"Times New Roman", Times, serif');
+  assert.equal(detail[1], "lining-nums");
+  await click(p, "Cancel");
+  await click(p, "Settings");
   await click(p, "Layout");
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
   await layoutEditor
