@@ -161,7 +161,7 @@ Source account/phone/private-link fields and old guest/RSVP records are excluded
 The existing destination event remains the destination; no duplicate wedding is
 created. Import archives content, records the source/mapping fingerprint, is
 idempotent, and refuses overwriting later local edits. Hosts can review pages in
-**Manage event pages** and create or assign event roles in **Manage roles**.
+**Manage Event Pages**, where they can also create and assign event roles.
 Guests verify their Household ID to see a button for each invited household
 member with pages. Opening a member or page rechecks the event, current
 invitation, household membership and role assignment using the expiring RSVP
