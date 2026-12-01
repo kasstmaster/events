@@ -160,20 +160,33 @@ export function appearanceEditor({
         );
     }
     if (category === "Containers") {
-      if (action === "Inner containers")
+      if (action === "Outer container")
         return (
           field(
-            H("Inner container color"),
-            "innerContainerColor",
-            d.innerContainerColor,
+            H("Outer container color"),
+            "outerContainerColor",
+            d.outerContainerColor,
             "color",
           ) +
           field(
-            H("Inner container opacity (%)"),
-            "innerContainerOpacity",
-            d.innerContainerOpacity,
+            H("Outer container opacity (%)"),
+            "outerContainerOpacity",
+            d.outerContainerOpacity,
             "number",
             'min="0" max="100"',
+          ) +
+          field(
+            H("Outer container border color"),
+            "outerContainerBorderColor",
+            d.outerContainerBorderColor,
+            "color",
+          ) +
+          field(
+            H("Outer container border width"),
+            "outerContainerBorderWidth",
+            d.outerContainerBorderWidth,
+            "number",
+            'min="0" max="6"',
           )
         );
       if (action === "Image")
@@ -241,7 +254,7 @@ export function appearanceEditor({
       category === "Background"
         ? ["Color", "Image"]
         : category === "Containers"
-          ? ["Background", "Inner containers", "Image", "Border"]
+          ? ["Background", "Outer container", "Image", "Border"]
           : ["Toolbars", "Buttons"].includes(category)
             ? ["Background", "Border", "Font", "Color", "Style", "Size"]
             : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
@@ -410,11 +423,11 @@ export function appearanceEditor({
         editing.draft[name] =
           input.type === "number" ? Number(input.value) : input.value;
         if (
-          name === "innerContainerColor" &&
-          !editing.draft.innerContainerOpacity
+          name === "outerContainerColor" &&
+          !editing.draft.outerContainerOpacity
         ) {
-          editing.draft.innerContainerOpacity = 100;
-          mount().querySelector('[name="innerContainerOpacity"]').value = 100;
+          editing.draft.outerContainerOpacity = 100;
+          mount().querySelector('[name="outerContainerOpacity"]').value = 100;
         }
         if (name === "container") {
           revision++;

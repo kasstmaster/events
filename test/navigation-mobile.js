@@ -1588,16 +1588,11 @@ try {
     name: "Event information layout",
     exact: true,
   });
-  const containerOptions = layoutEditor.getByRole("radiogroup", {
-    name: "Event container layout",
-    exact: true,
-  });
   assert.equal(await informationOptions.getByRole("radio").count(), 2);
-  assert.equal(await containerOptions.getByRole("radio").count(), 2);
+  assert.equal(await layoutEditor.getByRole("radiogroup").count(), 1);
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
     .click();
-  await containerOptions.getByRole("radio", { name: /One container/ }).click();
   await layoutEditor
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
@@ -1606,18 +1601,18 @@ try {
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
     .click();
-  await containerOptions.getByRole("radio", { name: /One container/ }).click();
   await layoutEditor
     .getByRole("button", { name: "Save Layout", exact: true })
     .click();
   await p.getByText("Layout saved.", { exact: true }).waitFor();
   await p.getByRole("button", { name: "Back", exact: true }).click();
-  await p.locator("[data-event-shell] .event-information-invitation").waitFor();
+  await p
+    .locator("#main[data-layout=event] .event-information-invitation")
+    .waitFor();
   assert.equal(
-    await p.locator("[data-event-shell] > [data-event-section]").count(),
+    await p.locator("#main[data-layout=event] > [data-event-section]").count(),
     2,
   );
-  assert.equal(await p.locator("#main > [data-event-section]").count(), 0);
   assert.equal(
     await p
       .locator(".invitation-address")
@@ -1676,7 +1671,7 @@ try {
     .getByRole("button", { name: "View Event", exact: true })
     .click();
   await layoutGuest
-    .locator("[data-event-shell] .event-information-invitation")
+    .locator("#main[data-layout=event] .event-information-invitation")
     .waitFor();
   assert.equal(
     await layoutGuest.locator(".event-information-invitation").innerHTML(),
@@ -1689,9 +1684,6 @@ try {
   await click(p, "Settings");
   await click(p, "Layout");
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
-  await containerOptions
-    .getByRole("radio", { name: /Separate containers/ })
-    .click();
   await layoutEditor
     .getByRole("button", { name: "Save Layout", exact: true })
     .click();

@@ -71,7 +71,6 @@ export function exampleState(view, ui) {
     customItemsEnabled: true,
   };
   if (view === "eventInvitation") event.informationLayout = "invitation";
-  if (view === "eventSingleContainer") event.containerLayout = "single";
   const guestView = [
     "personalFamily",
     "personalFamilyDetails",
@@ -262,7 +261,6 @@ export function exampleState(view, ui) {
             event: event.id,
             record: event,
             informationLayout: "default",
-            containerLayout: "separate",
             dirty: false,
           }
         : null,
@@ -317,7 +315,6 @@ export function exampleState(view, ui) {
       "guestEventUnanswered",
       "eventInformation",
       "eventInvitation",
-      "eventSingleContainer",
       "eventButtons",
       "toolbar",
     ].includes(view)

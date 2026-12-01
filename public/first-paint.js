@@ -367,18 +367,6 @@ export const eventHouseholdID = (code) =>
     ? ui`<small class="rsvp-household-id">${C("Household ID")} · <code>${escape(code)}</code></small>`
     : "";
 
-function managementButton(action, title, description) {
-  return button(
-    action,
-    ui`<span>${C(title)}</span><small id="${action}-description">${C(description)}</small>`,
-    `aria-label="${H(title)}" aria-describedby="${action}-description"`,
-  );
-}
-
-export function eventManagementButtons() {
-  return ui`<div class="row event-management-actions">${managementButton("event-pages-manage", "Manage event pages", "Add pages and choose who can see them.")}${managementButton("event-roles-manage", "Manage roles", "Create roles and assign them to guests.")}</div>`;
-}
-
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
   const actionItems = {
@@ -518,10 +506,7 @@ export function eventPage(
     parts.splice(parts.indexOf(plans), 1);
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
-  const content = parts.map(({ markup }) => markup).join("");
-  return event.containerLayout === "single"
-    ? `<section class="panel event-content-shell" data-event-shell data-layout="event">${content}</section>`
-    : content;
+  return parts.map(({ markup }) => markup).join("");
 }
 
 export const recipientAccessTopbar = () =>

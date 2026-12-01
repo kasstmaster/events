@@ -437,12 +437,7 @@ function eventInput(input, store, household, existing) {
     fail(400, "Choose a supported event appearance mode.");
   const informationLayout =
     input.informationLayout ?? existing?.informationLayout ?? "default";
-  const containerLayout =
-    input.containerLayout ?? existing?.containerLayout ?? "separate";
-  if (
-    !["default", "invitation"].includes(informationLayout) ||
-    !["separate", "single"].includes(containerLayout)
-  )
+  if (!["default", "invitation"].includes(informationLayout))
     fail(400, "Choose a supported event layout.");
   let information;
   try {
@@ -455,7 +450,6 @@ function eventInput(input, store, household, existing) {
   return {
     information,
     informationLayout,
-    containerLayout,
     title: text(input.title, 160, true, true),
     description: text(input.description ?? "", 5000, false, true),
     date: date(input.date),

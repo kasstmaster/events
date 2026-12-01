@@ -71,7 +71,7 @@ const event = store.put("event", "test-event", host.household, {
   menu: [],
   registries: [],
   information: [{ text: "Additional event information" }],
-  containerLayout: "single",
+  containerLayout: "single", // A saved legacy layout still renders separate sections.
   appearanceMode: "custom",
   design: { background: "#554422" },
 });
@@ -530,9 +530,22 @@ try {
     );
     assert.equal(
       await page
-        .locator("[data-event-shell] .event-meta")
+        .locator('#main[data-layout="event"] .event-meta')
         .evaluate((element) => getComputedStyle(element).textAlign),
       "center",
+    );
+    const informationPanel = page.locator(
+      '#main > .panel[data-event-section="additional-information"]',
+    );
+    const innerBackground = await informationPanel.evaluate(
+      (panel) => getComputedStyle(panel).backgroundColor,
+    );
+    assert.ok(
+      await informationPanel.evaluate(
+        (panel) =>
+          panel.getBoundingClientRect().bottom <
+          panel.nextElementSibling.getBoundingClientRect().top,
+      ),
     );
     if (width === 390) {
       await eventSettings
@@ -546,11 +559,14 @@ try {
         .getByRole("button", { name: "Containers", exact: true })
         .click();
       await actions
-        .getByRole("button", { name: "Inner containers", exact: true })
+        .getByRole("button", { name: "Outer container", exact: true })
         .click();
       await page
-        .getByLabel("Inner container color", { exact: true })
+        .getByLabel("Outer container color", { exact: true })
         .fill("#b1c2d3");
+      await page
+        .getByLabel("Outer container border width", { exact: true })
+        .fill("2");
       await categories
         .getByRole("button", { name: "Text", exact: true })
         .click();
@@ -565,14 +581,23 @@ try {
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await page.getByText("Appearance saved.", { exact: true }).waitFor();
       const saved = store.get("event", event.id, host.household).design;
-      assert.equal(saved.innerContainerColor, "#b1c2d3");
-      assert.equal(saved.innerContainerOpacity, 100);
+      assert.equal(saved.outerContainerColor, "#b1c2d3");
+      assert.equal(saved.outerContainerOpacity, 100);
+      assert.equal(saved.outerContainerBorderWidth, 2);
       assert.equal(saved.textShadowSize, 2);
       assert.equal(saved.textOutlineSize, 1);
+      assert.equal(
+        await informationPanel.evaluate(
+          (panel) => getComputedStyle(panel).backgroundColor,
+        ),
+        innerBackground,
+      );
       assert.match(
         await page
-          .locator("[data-event-shell] .event-hero")
-          .evaluate((element) => getComputedStyle(element).backgroundColor),
+          .locator('#main[data-layout="event"]')
+          .evaluate(
+            (element) => getComputedStyle(element, "::before").backgroundColor,
+          ),
         /color\(srgb 0\.694/,
       );
     }
@@ -581,6 +606,8 @@ try {
       ['[data-action="event-settings-section"][data-id="registries"]', "gift"],
       ['[data-action="event-settings-section"][data-id="photos"]', "camera"],
       ['[data-action="delete-event"]', "trash"],
+      ['[data-action="event-pages-manage"]', "pages"],
+      ['[data-action="event-roles-manage"]', "roles"],
     ]) {
       assert.equal(
         await page
@@ -603,42 +630,26 @@ try {
     assert.equal(await page.locator('[data-action="delete-event"]').count(), 1);
     assert.equal(
       await page
-        .locator("[data-event-actions] .event-management-actions")
+        .locator('[data-event-actions] [data-action="event-pages-manage"]')
         .count(),
       0,
     );
-    assert.ok(
-      await page
-        .locator("#page-settings .event-management-actions")
-        .evaluate((row) => {
-          const buttons = [...row.children];
-          const [pages, roles] = buttons.map((button) =>
-            button.getBoundingClientRect(),
-          );
-          const labelsStacked = buttons.every((button) => {
-            const [title, description] = button.children;
-            return (
-              description.getBoundingClientRect().top >=
-                title.getBoundingClientRect().bottom &&
-              [title, description].every(
-                (label) =>
-                  getComputedStyle(label).color ===
-                  getComputedStyle(button).color,
-              )
-            );
-          });
-          return (
-            labelsStacked &&
-            Math.abs(pages.width - roles.width) < 1 &&
-            roles.left > pages.right
-          );
-        }),
+    const managementRows = eventSettings.locator(".browse-row").filter({
+      has: page.getByRole("button", { name: /^Manage (Event Pages|Roles)$/ }),
+    });
+    assert.deepEqual(
+      await managementRows.locator(".browse-row-content > p").allTextContents(),
+      [
+        "Add pages and choose who can see them.",
+        "Create roles and assign them to guests.",
+      ],
     );
-    assert.equal(
-      await page
-        .locator(".event-management-actions button small:visible")
-        .count(),
-      2,
+    assert.ok(
+      await managementRows.evaluateAll(
+        ([pages, roles]) =>
+          roles.getBoundingClientRect().top >
+          pages.getBoundingClientRect().bottom,
+      ),
     );
     await page.locator('[data-action="event-pages-manage"]').click();
     if (width === 390)
@@ -682,7 +693,7 @@ try {
       .waitFor();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page
-      .getByRole("button", { name: "Manage roles", exact: true })
+      .getByRole("button", { name: "Manage Roles", exact: true })
       .click();
     if (width === 390)
       await page.getByText("No roles yet.", { exact: true }).waitFor();

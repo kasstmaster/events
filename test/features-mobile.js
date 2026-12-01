@@ -177,7 +177,6 @@ try {
     "familySettings",
     "eventInformation",
     "eventInvitation",
-    "eventSingleContainer",
     "eventSettings",
     "eventButtons",
     "toolbar",
@@ -245,11 +244,15 @@ try {
         1,
       );
     }
-    if (view === "eventSingleContainer")
-      await example.locator("[data-event-shell] .event-icon").waitFor();
     if (view === "eventSettings") {
       await example.locator(".event-layout-editor").waitFor();
-      assert.equal(await example.getByRole("radio").count(), 4);
+      assert.equal(
+        await example
+          .locator(".event-layout-editor")
+          .getByRole("radio")
+          .count(),
+        2,
+      );
     }
     if (view === "login") {
       await example

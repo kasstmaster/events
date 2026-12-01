@@ -272,7 +272,6 @@ test(
       ],
       uploadURL: "https://example.test/photos",
       viewURL: "https://example.test/gallery",
-      containerLayout: "single",
     });
     // The first response includes readable, escaped host content without
     // waiting for JavaScript. Anonymous documents never contain private events.
@@ -711,7 +710,9 @@ test(
           eventTheme.toolbarLabelColor,
         ]);
         assert.equal(
-          await direct.page.locator("[data-event-shell] .event-icon").count(),
+          await direct.page
+            .locator("#main[data-layout=event] .event-icon")
+            .count(),
           1,
         );
         await direct.page
