@@ -189,6 +189,7 @@ test("private wedding/member pages require independent grants, follow current ro
     false,
   );
   assert.equal(initial.body.events[0].address, "Santa Rosa, CA");
+  assert.equal(initial.body.events[0].householdID, undefined);
   assert.doesNotMatch(
     JSON.stringify((await f.request("/event/" + reference)).body),
     /19 Private Lane|Public details/,
@@ -207,6 +208,15 @@ test("private wedding/member pages require independent grants, follow current ro
     [ordinary.body.page.id],
   );
   const householdGrant = access.body.grant;
+  assert.equal(access.body.event.householdID, adult.inviteCode);
+  const dashboard = await f.request(base + "/dashboard", {
+    cookie: f.a.cookie,
+  });
+  assert.equal(
+    dashboard.body.guests.find((guest) => guest.id === adult.id).inviteCode,
+    adult.inviteCode,
+  );
+
   assert.equal(
     (
       await f.request(publicBase + "/pages/" + ordinary.body.page.id, {

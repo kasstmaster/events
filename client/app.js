@@ -5,6 +5,7 @@ import {
   button,
   eventActions,
   eventHasPassed,
+  eventHouseholdID,
   eventPage,
   eventTopbar,
   homeEventCollections,
@@ -2216,7 +2217,7 @@ function eventEditor(existing, focus = "") {
   }
 }
 function rsvpFields(event, manual = false) {
-  return ui`<p>${escape(event.title)}</p>${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
+  return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
     .map((m) =>
       select(
         escape(fullName(m)) + (m.parent ? C(" · child") : ""),
@@ -2290,7 +2291,7 @@ async function dashboard() {
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.people.map((g) => ui`<div class="rsvp-person"><span>${escape(fullName(g))}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.id}"`)}</div>`).join("")}</li>`,
+            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.people.map((g) => ui`<div class="rsvp-person"><span>${escape(fullName(g))}${eventHouseholdID(g.inviteCode)}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.id}"`)}</div>`).join("")}</li>`,
         )
         .join("") || M("<li>No invited guests.</li>")
     }</ul><h3>Potluck & drinks</h3>${d.menu.map((item) => ui`<div class="menu-item"><strong>${escape(item.name)}</strong><span>${item.claimed} / ${item.quantity} · ${Math.max(0, item.quantity - item.claimed)} remaining</span></div>`).join("")}<h3>Custom menu items</h3><ul>${d.responses.flatMap((r) => (r.customItems || []).map((i) => ui`<li>${escape(r.hostFamily ? C("Your family") : fullName(d.guests.find((g) => g.id === r.guest)))}: ${escape(i.name)} × ${i.quantity}</li>`)).join("") || "<li>No custom items.</li>"}</ul><h3>Who’s bringing what</h3><ul>${
@@ -3810,7 +3811,14 @@ async function runAction(target) {
       const projection = await api(
         `/api/host/events/${selectedEvent().id}/rsvp/${state.manualRSVPGuest}`,
       );
-      rsvp(projection, true);
+      rsvp(
+        {
+          ...projection,
+          householdID: state.data.guests.find((guest) => guest.id === key)
+            ?.inviteCode,
+        },
+        true,
+      );
       return;
     }
     if (action === "save-settings") {
@@ -4592,6 +4600,9 @@ const toolActions = new Set([
   "card-design-switch",
   "card-design-remove",
   "card-save",
+  "card-zoom-out",
+  "card-zoom-reset",
+  "card-zoom-in",
   "card-tool-category",
   "card-tool-action",
   "card-preview-back",

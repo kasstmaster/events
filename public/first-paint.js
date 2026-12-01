@@ -362,6 +362,19 @@ export const recipientRSVPOpen = (event) =>
   !eventHasPassed(event) &&
   (!event.deadline || event.deadline >= new Date().toISOString().slice(0, 10));
 
+export const eventHouseholdID = (code) =>
+  code
+    ? ui`<small class="rsvp-household-id">${C("Household ID")} · <code>${escape(code)}</code></small>`
+    : "";
+
+function managementButton(action, title, description) {
+  return button(
+    action,
+    ui`<span>${C(title)}</span><small id="${action}-description">${C(description)}</small>`,
+    `aria-label="${H(title)}" aria-describedby="${action}-description"`,
+  );
+}
+
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
   const actionItems = {
@@ -400,7 +413,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       .join(""),
     "event-pages-manage":
       !archived && hostOnly && role === "host" && !event.invitingHousehold
-        ? ui`<div class="row event-management-actions">${button("event-pages-manage", H("Manage event pages"))}${button("event-roles-manage", H("Manage roles"))}</div>`
+        ? ui`<div class="row event-management-actions">${managementButton("event-pages-manage", "Manage event pages", "Add pages and choose who can see them.")}${managementButton("event-roles-manage", "Manage roles", "Create roles and assign them to guests.")}</div>`
         : "",
     registries: (event.registries || []).length
       ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((r) => ui`<a class="button registry-button" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)}</a>`).join("")}</div>`
@@ -443,7 +456,7 @@ export function eventPage(
     recipientForm ||
     (archived || (modernVisitor && (!event.recipientVerified || !answered))
       ? ""
-      : ui`<section class="panel" data-event-section="personal">${modernVisitor ? ui`<h2>Your Plans</h2>` : M('<p class="eyebrow">Your plans</p><h2>Your RSVP & items</h2>')}${
+      : ui`<section class="panel" data-event-section="personal">${modernVisitor ? ui`<h2>Your Plans</h2>` : M('<p class="eyebrow">Your plans</p><h2>Your RSVP & items</h2>')}${modernVisitor ? eventHouseholdID(event.householdID) : ""}${
           answered && !own.uninvited
             ? ui`<ul>${event.members.map((m) => ui`<li>${escape(memberName(m, hostOnly))}: ${(event.partyAttendance || own.attendance)[m.id] === "yes" ? C("Attending") : (event.partyAttendance || own.attendance)[m.id] === "no" ? C("Not attending") : C("No response")}</li>`).join("")}</ul><h3>You’re bringing</h3>${
                 Object.entries(own.claims).length

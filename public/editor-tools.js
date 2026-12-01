@@ -54,7 +54,8 @@ export function featureTools(ctx) {
   function markCardClean() {
     cardBaseline = draftSignature();
   }
-  let selectedCardField = 0,
+  let previewZoom = 100,
+    selectedCardField = 0,
     snapGuides = {};
   let editingUI,
     editingCard,
@@ -555,19 +556,14 @@ export function featureTools(ctx) {
   };
   function mountCardToolbar() {
     const host = document.querySelector("#appearance-toolbar");
-    let controls = document.querySelector(".card-controls");
+    const controls = document.querySelector(".card-controls");
     if (!controls) return;
-    controls.remove();
-    controls.inert = false;
-    controls
-      .querySelectorAll("input,select,textarea,button")
-      .forEach((el) => el.setAttribute("form", "card-editor-form"));
     const category = state.cardToolCategory || "Variables",
       action = state.cardToolAction || cardActions[category][0];
-    host.innerHTML = editorToolbar({
+    const toolbarScroll = host.firstElementChild?.scrollLeft || 0;
+    host.innerHTML = ui`<div class="card-editing-toolbar">${editorToolbar({
       categoryLabel: "Card categories",
-      actionLabel: "Card actions",
-      controlLabel: "Card controls",
+      actionLabel: "Card editor commands",
       categories: Object.keys(cardActions)
         .map((c) =>
           button(
@@ -578,20 +574,25 @@ export function featureTools(ctx) {
         )
         .join(""),
       actions:
-        cardActions[category]
-          .map((a) =>
-            button(
-              "card-tool-action",
-              C(a),
-              `data-id="${a}" aria-pressed="${a === action}"`,
-            ),
-          )
-          .join("") +
         tool("card-save", "Save", "", "save") +
         tool("card-editor-back", "Close", "", "back"),
-      controls: '<div id="card-toolbar-fields"></div>',
-    });
-    host.querySelector("#card-toolbar-fields").append(controls);
+    })}</div>`;
+    host.firstElementChild.scrollLeft = toolbarScroll;
+    const panel = controls.closest(".card-variable-panel");
+    panel.querySelector("h2").textContent = C(category);
+    panel.querySelector(".card-option-actions").innerHTML = cardActions[
+      category
+    ]
+      .map((option) =>
+        button(
+          "card-tool-action",
+          C(option),
+          `data-id="${option}" aria-pressed="${option === action}"`,
+        ),
+      )
+      .join("");
+    panel.querySelector(".card-variable-list").hidden =
+      category !== "Variables" || action !== "Add";
     controls.querySelectorAll("label").forEach((label) => {
       const input = label.querySelector("input,select,textarea");
       if (input) {
@@ -605,9 +606,6 @@ export function featureTools(ctx) {
         (["card-design-switch", "card-design-remove"].includes(a) &&
           category === "Card" &&
           action === "Design") ||
-        (a === "add-card-variable" &&
-          category === "Variables" &&
-          action === "Add") ||
         (a === "add-card-field" &&
           category === "Variables" &&
           action === "Add") ||
@@ -620,9 +618,6 @@ export function featureTools(ctx) {
     controls
       .querySelectorAll("p,hr,legend")
       .forEach((el) => (el.hidden = true));
-    const palette = controls.querySelector(".card-variable-list");
-    if (palette)
-      palette.hidden = !(category === "Variables" && action === "Add");
     controls
       .querySelectorAll(".form-grid")
       .forEach((el) => (el.style.display = "contents"));
@@ -645,6 +640,7 @@ export function featureTools(ctx) {
     source = false,
     privateTemplate = false,
   ) {
+    previewZoom = 100;
     editingPrivate = privateTemplate;
     saveAsPrivate = false;
     shareTemplate = privateTemplate && card.shared === true;
@@ -701,7 +697,7 @@ export function featureTools(ctx) {
   }
   function cardEditorPage() {
     const card = editingCard;
-    return ui`<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><section class="card-preview-area" aria-label="Card workspace"><div id="card-canvas" tabindex="0" aria-label="Card preview"></div></section><aside class="card-controls" aria-label="Card editor tools" ${window.innerWidth < 850 && !state.cardToolsOpen ? "inert" : ""}>${button("card-tools-toggle", H("Close tools"), "", "card-tools-toggle")}<h2>Variables</h2><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div><p>Drag a variable onto the preview, or select it to add it. Select an item in the preview to format it. Items snap to the center and edges.</p><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div>${select(
+    return ui`<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="group" aria-label="Card options"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
       H("Selected item"),
       "cardSelected",
       card.elements.map((e, index) => [
@@ -744,7 +740,7 @@ export function featureTools(ctx) {
       )
       .join(
         "",
-      )}</div>${button("add-card-field", H("Add field"))}</aside></div></form>`;
+      )}</div>${button("add-card-field", H("Add field"))}</div></aside><section class="card-preview-panel" aria-label="Card workspace"><div class="card-preview-zoom" role="group" aria-label="Preview zoom">${button("card-zoom-out", "−", 'aria-label="Zoom out"')}${button("card-zoom-reset", "100%", 'aria-label="Reset zoom"')}${button("card-zoom-in", "+", 'aria-label="Zoom in"')}</div><div class="card-preview-area" tabindex="0" role="region" aria-label="Scrollable card preview"><div id="card-canvas" tabindex="0" aria-label="Card preview"></div></div></section></div></form>`;
   }
   function drawCardEditor() {
     render();
@@ -899,6 +895,23 @@ export function featureTools(ctx) {
           : {},
       };
     }
+  }
+  const previewZoomActions = {
+    "card-zoom-out": -25,
+    "card-zoom-reset": 0,
+    "card-zoom-in": 25,
+  };
+  function setPreviewZoom(zoom) {
+    previewZoom = Math.max(50, Math.min(300, zoom));
+    document
+      .querySelector("#card-canvas")
+      .style.setProperty("--preview-scale", previewZoom / 100);
+    document.querySelector('[data-action="card-zoom-reset"]').textContent =
+      `${previewZoom}%`;
+    document.querySelector('[data-action="card-zoom-out"]').disabled =
+      previewZoom === 50;
+    document.querySelector('[data-action="card-zoom-in"]').disabled =
+      previewZoom === 300;
   }
   function refreshCard() {
     const target = document.querySelector("#card-canvas");
@@ -1114,9 +1127,18 @@ export function featureTools(ctx) {
     },
     mountCardEditor() {
       mountCardToolbar();
+      setPreviewZoom(previewZoom);
       refreshCard();
     },
     async action(action, target) {
+      if (Object.hasOwn(previewZoomActions, action)) {
+        setPreviewZoom(
+          action === "card-zoom-reset"
+            ? 100
+            : previewZoom + previewZoomActions[action],
+        );
+        return true;
+      }
       const key = target.dataset.id;
       if (action === "card-preview-edit") {
         await cardEditor(

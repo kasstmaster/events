@@ -177,7 +177,11 @@ function recipient(store, link, event, record) {
         groupFor(store, link.household, person.id).key === record.id,
     );
   if (!adult) unavailable();
-  return { household: link.household, guest: adult.id };
+  return {
+    household: link.household,
+    guest: adult.id,
+    householdID: record.shortCode || record.code,
+  };
 }
 export function authorizedRecipient(store, link, event, raw) {
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
@@ -214,6 +218,7 @@ function partyView(store, event, household, subject, reference, short) {
     ...(short
       ? {
           recipientVerified: true,
+          householdID: subject.householdID,
           pageMembers: householdPageMembers(
             store,
             event,

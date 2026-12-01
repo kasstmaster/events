@@ -2463,7 +2463,11 @@ export function createHandler({
             json(res, {
               event: existing,
               totals: store.totals(existing, household),
-              guests,
+              guests: replacement
+                ? guests.map((guest) =>
+                    guestContact(store, guest, household, undefined, true),
+                  )
+                : guests,
               hostFamily: hostFamilyMembers(store, household),
               addresses: store
                 .list("address", household)

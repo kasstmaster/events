@@ -197,6 +197,12 @@ try {
           .click();
       await cardTool(true, "Card");
       await cardTool(false, "Design");
+      assert.ok(
+        await page
+          .getByRole("complementary", { name: "Card editing options" })
+          .getByRole("button", { name: "Design", exact: true })
+          .isVisible(),
+      );
       await page
         .getByRole("button", { name: "Add RSVP card", exact: true })
         .click();
@@ -208,27 +214,50 @@ try {
       );
       assert.ok(
         await page.locator(".card-variable-list").evaluate((list) => {
-          const [first, second] = [...list.children].map((button) =>
-            button.getBoundingClientRect(),
-          );
+          const panel = list.closest("aside").getBoundingClientRect();
+          const preview = document
+            .querySelector(".card-preview-panel")
+            .getBoundingClientRect();
+          const toolbar = document.querySelector(".card-editing-toolbar");
+          const logo = document
+            .querySelector(".top-shell .brand")
+            .getBoundingClientRect();
+          const row = toolbar.getBoundingClientRect();
           return (
-            first.top === second.top &&
-            second.left > first.right &&
-            getComputedStyle(list.closest(".card-controls")).overflowY ===
-              "visible"
+            panel.right <= preview.left &&
+            row.top < logo.bottom &&
+            row.bottom > logo.top &&
+            getComputedStyle(toolbar).flexWrap === "nowrap"
           );
         }),
       );
+      const zoomIn = page.getByRole("button", { name: "Zoom in" });
+      const zoomReset = page.getByRole("button", { name: "Reset zoom" });
+      for (let step = 0; step < 4; step++) await zoomIn.click();
+      assert.equal(await zoomReset.textContent(), "200%");
+      assert.ok(
+        await page.locator(".card-preview-area").evaluate((area) => {
+          area.scrollLeft = 24;
+          return area.scrollLeft > 0;
+        }),
+      );
+      await page.getByRole("button", { name: "Zoom out" }).click();
+      assert.equal(await zoomReset.textContent(), "175%");
+      await zoomReset.click();
+      assert.equal(await zoomReset.textContent(), "100%");
 
       await page.getByRole("button", { name: "Image", exact: true }).click();
-      await page.getByLabel("Positioned image").setInputFiles({
-        name: "fixture.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlZsAAAAASUVORK5CYII=",
-          "base64",
-        ),
-      });
+      await page
+        .getByRole("complementary", { name: "Card editing options" })
+        .getByLabel("Positioned image")
+        .setInputFiles({
+          name: "fixture.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZlZsAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        });
       await page
         .locator("#card-canvas image[data-card-element]")
         .waitFor({ state: "attached" });
@@ -495,7 +524,16 @@ try {
         );
       }),
     );
+    assert.equal(
+      await page
+        .locator(".event-management-actions button small:visible")
+        .count(),
+      2,
+    );
     await page.locator('[data-action="event-pages-manage"]').click();
+    if (width === 390)
+      await page.getByText("No event pages yet.", { exact: true }).waitFor();
+
     await page.locator('[data-action="event-page-new"]').click();
     const form = page.locator('form[data-form="event-page"]');
     await form.waitFor();
@@ -536,6 +574,8 @@ try {
     await page
       .getByRole("button", { name: "Manage roles", exact: true })
       .click();
+    if (width === 390)
+      await page.getByText("No roles yet.", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Role name").fill("Attendant " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
@@ -590,6 +630,13 @@ try {
       .waitFor();
     if (width === 390) {
       await q.getByRole("heading", { name: "Will you join us?" }).waitFor();
+      assert.equal(
+        await q
+          .locator("#recipient-rsvp .rsvp-household-id code")
+          .textContent(),
+        shortCode,
+      );
+
       await q
         .locator(`#recipient-rsvp [name="attendance:${guest.id}"]`)
         .selectOption("yes");
@@ -599,6 +646,13 @@ try {
         .click();
     }
     await q.getByText("Your Plans", { exact: true }).waitFor();
+    assert.equal(
+      await q
+        .locator('[data-event-section="personal"] .rsvp-household-id code')
+        .textContent(),
+      shortCode,
+    );
+
     await q.getByRole("button", { name: "Edit RSVP", exact: true }).click();
     await q
       .locator(`#recipient-rsvp [name="attendance:${guest.id}"]`)
