@@ -153,7 +153,9 @@ test("private wedding/member pages require independent grants, follow current ro
     adult = await f.guest(f.a),
     child = await f.guest(f.a, { first: "Riley", parent: adult.id }),
     other = await f.guest(f.a, { first: "Jordan" }),
-    event = await f.event(f.a, [adult, child, other]),
+    event = await f.event(f.a, [adult, child, other], {
+      address: "19 Private Lane, Santa Rosa, CA 95401",
+    }),
     base = `/api/host/events/${event.id}`,
     reference = publicEventReference(f.store, f.a.household.id, event.id),
     publicBase = `/api/public/events/${reference}`;
@@ -180,17 +182,60 @@ test("private wedding/member pages require independent grants, follow current ro
   const initial = await f.request(publicBase);
   assert.deepEqual(
     initial.body.events[0].extraPages.map((p) => p.id),
-    [ordinary.body.page.id],
+    [],
   );
   assert.equal(
     JSON.stringify(initial.body).includes(individual.body.page.title),
     false,
+  );
+  assert.equal(initial.body.events[0].address, "Santa Rosa, CA");
+  assert.equal(initial.body.events[0].householdID, undefined);
+  assert.doesNotMatch(
+    JSON.stringify((await f.request("/event/" + reference)).body),
+    /19 Private Lane|Public details/,
   );
   const access = await f.request(publicBase + "/access", {
     method: "POST",
     data: { householdID: adult.inviteCode },
   });
   assert.equal(access.status, 200);
+  assert.equal(
+    access.body.event.address,
+    "19 Private Lane, Santa Rosa, CA 95401",
+  );
+  assert.deepEqual(
+    access.body.event.extraPages.map((p) => p.id),
+    [ordinary.body.page.id],
+  );
+  const householdGrant = access.body.grant;
+  assert.equal(access.body.event.householdID, adult.inviteCode);
+  const dashboard = await f.request(base + "/dashboard", {
+    cookie: f.a.cookie,
+  });
+  assert.equal(
+    dashboard.body.guests.find((guest) => guest.id === adult.id).inviteCode,
+    adult.inviteCode,
+  );
+
+  assert.equal(
+    (
+      await f.request(publicBase + "/pages/" + ordinary.body.page.id, {
+        method: "POST",
+        data: {},
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await f.request(publicBase + "/pages/" + ordinary.body.page.id, {
+        method: "POST",
+        data: { householdGrant },
+      })
+    ).status,
+    200,
+  );
+
   assert.equal(
     (
       await f.request(publicBase + "/pages/" + individual.body.page.id, {
@@ -207,9 +252,18 @@ test("private wedding/member pages require independent grants, follow current ro
       data: { guest: child.id },
     })
   ).body.url.split("#private=")[1];
-  let pages = await f.request(publicBase + "/pages", {
+  assert.equal(
+    (
+      await f.request(publicBase + "/pages", {
+        method: "POST",
+        data: { grant },
+      })
+    ).status,
+    404,
+  );
+  const pages = await f.request(publicBase + "/pages", {
     method: "POST",
-    data: { grant },
+    data: { grant, householdGrant },
   });
   assert.deepEqual(
     pages.body.pages.map((p) => p.id),
@@ -225,7 +279,7 @@ test("private wedding/member pages require independent grants, follow current ro
     (
       await f.request(publicBase + "/pages/" + role.body.page.id, {
         method: "POST",
-        data: { grant },
+        data: { grant, householdGrant },
       })
     ).status,
     200,
@@ -245,7 +299,7 @@ test("private wedding/member pages require independent grants, follow current ro
     (
       await f.request(publicBase + "/pages/" + individual.body.page.id, {
         method: "POST",
-        data: { grant: foreign },
+        data: { grant: foreign, householdGrant },
       })
     ).status,
     404,
@@ -259,7 +313,7 @@ test("private wedding/member pages require independent grants, follow current ro
     (
       await f.request(publicBase + "/pages/" + role.body.page.id, {
         method: "POST",
-        data: { grant },
+        data: { grant, householdGrant },
       })
     ).status,
     404,
@@ -281,7 +335,7 @@ test("private wedding/member pages require independent grants, follow current ro
     (
       await f.request(publicBase + "/pages", {
         method: "POST",
-        data: { grant },
+        data: { grant, householdGrant },
       })
     ).status,
     404,

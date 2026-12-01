@@ -101,8 +101,36 @@ export function resolvePublicEvent(store, reference, selected) {
   if (!event || !household) unavailable();
   return { link, event, household };
 }
+const stateCodes = new Set(
+  "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(
+    " ",
+  ),
+);
+function publicLocality(address) {
+  const match = String(address || "")
+    .trim()
+    .match(
+      /(?:^|[,\n])\s*([\p{L} .’'-]+?)(?:\s*,\s*|\s+)([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/iu,
+    );
+  if (!match) return "";
+  const city = match[1].trim();
+  const state = match[2].toUpperCase();
+  if (
+    /\b(?:ave|avenue|blvd|boulevard|ct|court|dr|drive|hwy|highway|ln|lane|road|rd|st|street|way)\.?$/i.test(
+      city,
+    )
+  )
+    return "";
+  return stateCodes.has(state) ? `${city}, ${state}` : "";
+}
 // Allowlist: never spread event/contact/account records onto a public response.
-export function publicEventView(store, event, household, platform) {
+export function publicEventView(
+  store,
+  event,
+  household,
+  platform,
+  locked = false,
+) {
   const fields = [
     "id",
     "version",
@@ -130,7 +158,8 @@ export function publicEventView(store, event, household, platform) {
   const totals = store.totals(event, household.id);
   return {
     ...result,
-    extraPages: publicEventPages(store, event, household.id),
+    ...(locked ? { address: publicLocality(event.address), location: "" } : {}),
+    extraPages: locked ? [] : publicEventPages(store, event, household.id),
     totals: { invited: totals.invited, attending: totals.attending },
     menu: store.menuView(event, household.id),
     members: [],
@@ -148,7 +177,11 @@ function recipient(store, link, event, record) {
         groupFor(store, link.household, person.id).key === record.id,
     );
   if (!adult) unavailable();
-  return { household: link.household, guest: adult.id };
+  return {
+    household: link.household,
+    guest: adult.id,
+    householdID: record.shortCode || record.code,
+  };
 }
 export function authorizedRecipient(store, link, event, raw) {
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
@@ -184,6 +217,8 @@ function partyView(store, event, household, subject, reference, short) {
     members: party.members,
     ...(short
       ? {
+          recipientVerified: true,
+          householdID: subject.householdID,
           pageMembers: householdPageMembers(
             store,
             event,
@@ -213,6 +248,7 @@ function eventSnapshot(store, env, event, household, reference) {
         display.event,
         display.household,
         display.platform,
+        hostOnlyMode(env),
       ),
     ],
   };
@@ -463,10 +499,10 @@ export async function publicInvitationsAPI(ctx) {
     json(res, { ok: true });
     return true;
   }
-  if (visitor[2] === "rsvp" && method === "PUT") {
+  if (visitor[2] === "rsvp" && ["PUT", "POST"].includes(method)) {
     const input = await body(req),
       subject = authorizedRecipient(store, link, event, input.grant);
-    saveAddressResponse(store, event, subject, input, {});
+    if (method === "PUT") saveAddressResponse(store, event, subject, input, {});
     json(res, {
       event: partyView(
         store,

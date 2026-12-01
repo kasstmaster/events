@@ -158,12 +158,14 @@ Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows 
 
 Back returns to the actual previous page visited in the current signed-in session, including workspace folders, linked records, settings and search context. Home remains the landing-page action. If history is unavailable or access to the previous record was removed, Back reports that instead of sending the user elsewhere.
 
-On signed-in Home, Address Book and Cards & Invites share the first row when space permits; Family Workspace remains below. Cards & Invites shows previews below each template title. Full-size artwork remains available when opening a template. Templates can be edited without an event. Selecting an event includes its QR code on exported cards. Invitation cards use two columns on larger screens and one column on small screens under one shared invitation title. Host event menus retain event details and Settings; invitation/menu editing is available through Home Invitation Cards and event details, while Share Invitation is in bottom navigation. The full-page card/template editor has extra space above its heading and buttons.
+On signed-in Home, Address Book and Cards & Invites share the first row when space permits; Family Workspace remains below. Cards & Invites shows previews below each template title. Full-size artwork remains available when opening a template. Templates can be edited without an event. Selecting an event includes its QR code on exported cards. Invitation cards use two columns on larger screens and one column on small screens under one shared invitation title. Host event menus retain event details and Settings; invitation/menu editing is available through Home Invitation Cards and event details, while Share Invitation is in bottom navigation.
 
 In **Cards & Invites**, use **Card → Design** to switch between the invitation and
 its optional RSVP card. Set a solid color or upload background artwork under
 **Background**, and use **Variables → Add** to add text, positioned images,
-household details or a QR code. A reusable template can stay in your workspace or
+household details or a QR code. Main controls sit beside the Gather logo. Their
+options open in the left panel, and the preview scrolls independently with zoom
+controls. A reusable template can stay in your workspace or
 be shared with signed-in hosts. During recipient generation, the host chooses
 whether to include the RSVP card. When it is omitted, the main invitation always
 includes the invitee household name and ID. Position those fields in the editor,

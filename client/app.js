@@ -5,6 +5,7 @@ import {
   button,
   eventActions,
   eventHasPassed,
+  eventHouseholdID,
   eventPage,
   eventTopbar,
   homeEventCollections,
@@ -17,6 +18,8 @@ import {
   pageToolbarExtras,
   recipientAccessContent,
   recipientAccessTopbar,
+  recipientHasRSVP,
+  recipientRSVPOpen,
 } from "/first-paint.js";
 import { designProperties, settingsPageDesign } from "/page-theme.js";
 import { startupRoute, takeStartupRequest } from "/auth-bootstrap.js";
@@ -254,7 +257,7 @@ const isEditing = () =>
   appearance.active() ||
   contactInviteMode ||
   !!document.querySelector(
-    "form[data-form=guest],form[data-form^=personal-][data-dirty=true],form[data-form=username-recovery][data-dirty=true],:is(.inline-household-details,.inline-event-details)[data-dirty=true]",
+    "form[data-form=rsvp][data-dirty=true],form[data-form=guest],form[data-form^=personal-][data-dirty=true],form[data-form=username-recovery][data-dirty=true],:is(.inline-household-details,.inline-event-details)[data-dirty=true]",
   ) ||
   $("#editor").open ||
   !!document.querySelector(".browse-menu[open]") ||
@@ -413,6 +416,26 @@ async function load({ background = false, routeHome = false } = {}) {
         finishEarlyInteractions();
       };
       if (!alreadyVisible) show();
+      if (data.hostOnly && state.visitor.grant) {
+        const grant = state.visitor.grant;
+        try {
+          const result = await api(
+            `/api/public/events/${publicReference}/rsvp`,
+            {
+              method: "POST",
+              data: { grant },
+            },
+          );
+          if (!current() || state.visitor.grant !== grant) return;
+          data.events = [result.event];
+        } catch (error) {
+          if (!current() || state.visitor.grant !== grant) return;
+          if (error.status !== 404) throw error;
+          state.visitor.grant = "";
+          state.visitor.editingRSVP = false;
+          state.view = "home";
+        }
+      }
       const before = [data.events[0].extraPages, data.events[0].pageMembers];
       const adoptPrivatePages = await extraPages.hydrate(data, state.visitor);
       if (!current()) return;
@@ -1297,6 +1320,14 @@ function render(target = $("#app"), example = false) {
         role,
         hostOnly: state.hostOnly,
         layouts: state.activeUI.layouts,
+        recipientForm:
+          role === "visitor" &&
+          state.hostOnly &&
+          event.recipientVerified &&
+          recipientRSVPOpen(event) &&
+          (!recipientHasRSVP(event) || state.visitor.editingRSVP)
+            ? inlineRecipientRSVP(event)
+            : "",
       });
     } else {
       state.event = null;
@@ -2185,18 +2216,8 @@ function eventEditor(existing, focus = "") {
     input.focus({ preventScroll: true });
   }
 }
-function rsvp(event = selectedEvent(), manual = false) {
-  state.manualRSVP = manual ? event : null;
-  if (
-    !manual &&
-    event.deadline &&
-    event.deadline < new Date().toISOString().slice(0, 10)
-  ) {
-    notify(C("The RSVP deadline has passed. Responses are closed."));
-    return;
-  }
-  state.editingResponse = structuredClone(event.response);
-  state.rsvpMarkup = ui`<p>${escape(event.title)}</p>${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
+function rsvpFields(event, manual = false) {
+  return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
     .map((m) =>
       select(
         escape(fullName(m)) + (m.parent ? C(" · child") : ""),
@@ -2218,6 +2239,23 @@ function rsvp(event = selectedEvent(), manual = false) {
       })
       .join("") || M("<p>No menu items yet.</p>")
   }</fieldset>${event.customItemsEnabled ? area(H("Custom items · one per line"), "customItems", (event.response.customItems || []).map((i) => i.name).join("\n"), 'maxlength="5000"') : ""}`;
+}
+function inlineRecipientRSVP(event) {
+  const editing = recipientHasRSVP(event);
+  return ui`<section class="panel" data-event-section="personal" id="recipient-rsvp"><h2 tabindex="-1">${C(editing ? "Edit RSVP" : "Will you join us?")}</h2><form data-form="rsvp">${rsvpFields(event)}<p class="form-error" role="alert"></p><div class="row"><button>${C(editing ? "Save RSVP" : "RSVP")}</button>${editing ? button("rsvp-cancel", H("Cancel")) : ""}</div></form></section>`;
+}
+function rsvp(event = selectedEvent(), manual = false) {
+  state.manualRSVP = manual ? event : null;
+  if (
+    !manual &&
+    event.deadline &&
+    event.deadline < new Date().toISOString().slice(0, 10)
+  ) {
+    notify(C("The RSVP deadline has passed. Responses are closed."));
+    return;
+  }
+  state.editingResponse = structuredClone(event.response);
+  state.rsvpMarkup = rsvpFields(event, manual);
   const source = selectedEvent() || event;
   state.event = source.invitationKey || source.id;
   closeModal();
@@ -2253,7 +2291,7 @@ async function dashboard() {
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.people.map((g) => ui`<div class="rsvp-person"><span>${escape(fullName(g))}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.id}"`)}</div>`).join("")}</li>`,
+            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.people.map((g) => ui`<div class="rsvp-person"><span>${escape(fullName(g))}${eventHouseholdID(g.inviteCode)}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.id}"`)}</div>`).join("")}</li>`,
         )
         .join("") || M("<li>No invited guests.</li>")
     }</ul><h3>Potluck & drinks</h3>${d.menu.map((item) => ui`<div class="menu-item"><strong>${escape(item.name)}</strong><span>${item.claimed} / ${item.quantity} · ${Math.max(0, item.quantity - item.claimed)} remaining</span></div>`).join("")}<h3>Custom menu items</h3><ul>${d.responses.flatMap((r) => (r.customItems || []).map((i) => ui`<li>${escape(r.hostFamily ? C("Your family") : fullName(d.guests.find((g) => g.id === r.guest)))}: ${escape(i.name)} × ${i.quantity}</li>`)).join("") || "<li>No custom items.</li>"}</ul><h3>Who’s bringing what</h3><ul>${
@@ -2593,9 +2631,10 @@ async function submit(form) {
     return;
   }
   if (kind === "recipient-access") {
-    adoptRecipientAccess(
-      await requestRecipientAccess(state.visitor.reference, value.householdID),
-    );
+    const reference = state.visitor.reference;
+    const result = await requestRecipientAccess(reference, value.householdID);
+    if (form.isConnected && state.visitor?.reference === reference)
+      adoptRecipientAccess(result);
     return;
   }
   if (kind === "rsvp") {
@@ -2607,7 +2646,9 @@ async function submit(form) {
       if (key.startsWith("attendance:")) attendance[key.slice(11)] = val;
       if (key.startsWith("claim:")) claims[key.slice(6)] = Number(val);
     }
-    await api(
+    const inline = state.session.role === "visitor" && state.hostOnly;
+    const grant = state.visitor?.grant;
+    const result = await api(
       state.session.role === "visitor"
         ? `/api/public/events/${state.visitor.reference}/rsvp`
         : state.manualRSVP
@@ -2618,10 +2659,8 @@ async function submit(form) {
       {
         method: "PUT",
         data: {
-          ...(state.session.role === "visitor"
-            ? { grant: state.visitor.grant }
-            : {}),
-          version: state.editingResponse.version,
+          ...(state.session.role === "visitor" ? { grant } : {}),
+          version: inline ? e.response.version : state.editingResponse.version,
           guestEntry: e.guestEntry,
           partyVersions: e.partyVersions,
           attendance,
@@ -2641,12 +2680,21 @@ async function submit(form) {
         },
       },
     );
+    if (inline && state.visitor?.grant !== grant) return;
     state.view = "home";
     state.event = returnEvent;
     state.actionEvent = null;
     state.manualRSVP = null;
     state.rsvpMarkup = "";
     if (pageTrail.at(-1)?.event === state.event) pageTrail.pop();
+    if (inline) {
+      ++loadGeneration;
+      state.visitor.editingRSVP = false;
+      state.data.events = [result.event];
+      render();
+      notify(C("Your RSVP is saved. Thank you!"));
+      return;
+    }
     returningToPage = true;
     try {
       await load();
@@ -2657,8 +2705,16 @@ async function submit(form) {
   }
 }
 function adoptRecipientAccess(result) {
+  ++loadGeneration;
   state.visitor.grant = result.grant;
   state.data.events = [result.event];
+  if (state.hostOnly) {
+    state.visitor.editingRSVP = false;
+    state.view = "home";
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
   const archived = eventHasPassed(result.event);
   if (
     archived ||
@@ -3729,6 +3785,15 @@ async function runAction(target) {
       return;
     }
     if (action === "rsvp-cancel") {
+      if (
+        state.session.role === "visitor" &&
+        state.hostOnly &&
+        state.visitor.editingRSVP
+      ) {
+        state.visitor.editingRSVP = false;
+        render();
+        return;
+      }
       state.rsvpMarkup = "";
       state.manualRSVP = null;
       await previousPage();
@@ -3746,7 +3811,14 @@ async function runAction(target) {
       const projection = await api(
         `/api/host/events/${selectedEvent().id}/rsvp/${state.manualRSVPGuest}`,
       );
-      rsvp(projection, true);
+      rsvp(
+        {
+          ...projection,
+          householdID: state.data.guests.find((guest) => guest.id === key)
+            ?.inviteCode,
+        },
+        true,
+      );
       return;
     }
     if (action === "save-settings") {
@@ -3789,6 +3861,16 @@ async function runAction(target) {
     }
     if (action === "recipient-pages-access" || action === "rsvp") {
       if (state.session.role === "visitor") {
+        if (state.hostOnly && selectedEvent()?.recipientVerified) {
+          if (recipientHasRSVP(selectedEvent())) {
+            state.visitor.editingRSVP = true;
+            render();
+          }
+          const heading = document.querySelector("#recipient-rsvp h2");
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView({ block: "center" });
+          return;
+        }
         state.view = "recipient-access";
         render();
         window.scrollTo(0, 0);
@@ -3905,6 +3987,10 @@ async function runAction(target) {
     target.removeAttribute("aria-busy");
   }
 }
+document.addEventListener("input", (event) => {
+  const form = event.target.closest("#recipient-rsvp form");
+  if (form) form.dataset.dirty = "true";
+});
 function updateContactSearch(event) {
   const input = event.target;
   if (
@@ -4514,6 +4600,9 @@ const toolActions = new Set([
   "card-design-switch",
   "card-design-remove",
   "card-save",
+  "card-zoom-out",
+  "card-zoom-reset",
+  "card-zoom-in",
   "card-tool-category",
   "card-tool-action",
   "card-preview-back",

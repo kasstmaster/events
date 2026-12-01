@@ -848,7 +848,6 @@ test(
         () => page.locator('[data-action="logout"]').click(),
         { sameDocument: true },
       );
-      const publicPath = "/api/public/events/" + reference;
       await measure("direct public event", "event", () =>
         page.goto(appOrigin + "/event/" + reference),
       );
@@ -870,7 +869,10 @@ test(
         {
           settled: () =>
             page.waitForFunction(
-              () => window.startupTrace.entries.denied !== undefined,
+              () =>
+                !document
+                  .querySelector("#app")
+                  .hasAttribute("data-gather-initial"),
             ),
         },
       );
@@ -890,10 +892,10 @@ test(
         "sign-out": ["/api/logout"],
         "direct public event": [],
         "legacy invitation": [],
-        "public event with private grant": [publicPath + "/pages"],
+        "public event with private grant": [],
       });
       assert.equal(sdkExtraReads, 0);
-      assert.ok(grantTrace.event < grantTrace.denied);
+      assert.equal(grantTrace.denied, undefined);
       for (const [label, result] of Object.entries(measurements)) {
         const sameDocument = ["Firebase sign-in", "Home", "sign-out"].includes(
           label,
