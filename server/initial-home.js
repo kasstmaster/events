@@ -46,7 +46,7 @@ export function initialDocument(
         role,
         hostOnly: data.hostOnly ?? snapshot.config?.hostOnly,
       });
-      if (event.containerLayout !== "single") layout = "event";
+      layout = "event";
     } else if (kind === "host") {
       navigation = initialHomeTopbar(session);
       markup = initialHomeHtml(data);

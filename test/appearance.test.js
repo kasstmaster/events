@@ -431,11 +431,8 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
       data: { ...record, ...changes },
     });
   assert.equal(event.informationLayout, "default");
-  assert.equal(event.containerLayout, "separate");
-  for (const changes of [
-    { informationLayout: "invalid" },
-    { containerLayout: "invalid" },
-  ])
+  assert.equal(event.containerLayout, undefined);
+  for (const changes of [{ informationLayout: "invalid" }])
     assert.equal((await write(event, changes)).status, 400);
   assert.equal(
     (await write(event, { informationLayout: "invitation" }, other.cookie))
@@ -444,7 +441,7 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
   );
   for (const user of [cookie, f.admin])
     assert.equal(
-      (await write(event, { containerLayout: "single" }, user)).status,
+      (await write(event, { informationLayout: "invitation" }, user)).status,
       403,
     );
   assert.equal(
@@ -458,7 +455,7 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
   );
   const selected = f.store.get("event", event.id, host.household.id);
   assert.equal(selected.informationLayout, "invitation");
-  assert.equal(selected.containerLayout, "single");
+  assert.equal(selected.containerLayout, undefined);
   for (const field of [
     "title",
     "description",
@@ -475,13 +472,13 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
     await f.request("/api/guest", { cookie })
   ).body.events.find((e) => e.id === event.id);
   assert.equal(projection.informationLayout, "invitation");
-  assert.equal(projection.containerLayout, "single");
+  assert.equal(projection.containerLayout, undefined);
   assert.equal(Object.hasOwn(projection, "notes"), false);
   assert.equal(
     (await write(event, { informationLayout: "default" })).status,
     409,
   );
-  const { informationLayout, containerLayout, ...ordinaryEdit } = selected;
+  const { informationLayout, ...ordinaryEdit } = selected;
   assert.equal(
     (await write(ordinaryEdit, { description: "Edited content, same layouts" }))
       .status,
@@ -489,7 +486,7 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
   );
   const edited = f.store.get("event", event.id, host.household.id);
   assert.equal(edited.informationLayout, "invitation");
-  assert.equal(edited.containerLayout, "single");
+  assert.equal(edited.containerLayout, undefined);
   assert.deepEqual(f.store.list("response", host.household.id), responses);
   assert.deepEqual(f.store.household(host.household.id), household);
   assert.deepEqual(
@@ -500,7 +497,6 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
     (
       await write(edited, {
         informationLayout: "default",
-        containerLayout: "separate",
       })
     ).status,
     200,

@@ -33,9 +33,11 @@ export function designProperties(design = {}, defaults = {}) {
       : `color-mix(in srgb, ${d.container} ${d.opacity}%, transparent)`,
   );
   set(
-    "--inner-container",
-    `color-mix(in srgb, ${d.innerContainerColor} ${d.innerContainerOpacity}%, transparent)`,
+    "--outer-container",
+    `color-mix(in srgb, ${d.outerContainerColor} ${d.outerContainerOpacity}%, transparent)`,
   );
+  set("--outer-container-border-color", d.outerContainerBorderColor);
+  set("--outer-container-border-width", d.outerContainerBorderWidth + "px");
   for (const prefix of ["toolbar", "button"]) {
     set(`--${prefix}-surface`, d[prefix + "Surface"]);
     set(

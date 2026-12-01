@@ -146,7 +146,6 @@ export function publicEventView(
     "registries",
     "uploadURL",
     "viewURL",
-    "containerLayout",
     "informationLayout",
     "customItemsEnabled",
   ];

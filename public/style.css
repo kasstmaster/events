@@ -912,7 +912,6 @@ dialog:has(.card-workspace) {
 [data-event-actions]
   > :is(
     [data-action="rsvp"],
-    .event-management-actions,
     [data-event-edit="uploadURL"],
     [data-event-edit="viewURL"]
   ) {
@@ -2934,39 +2933,20 @@ body
   ) {
   font-size: 14px;
 }
-.layout-container-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 8px;
+#main[data-layout="event"] {
+  position: relative;
+  isolation: isolate;
 }
-.layout-container-preview.separate span,
-.layout-container-preview.single {
-  border: 1px solid currentColor;
-  border-radius: 8px;
-}
-.layout-container-preview span {
-  padding: 12px;
-}
-body #app [data-event-shell] > :is([data-event-section], .event-hero) {
-  background: var(--inner-container, transparent);
-  border: 0;
-  box-shadow: none;
-  margin: 0;
-  border-radius: 0;
-  padding: 20px;
-}
-body #app [data-event-shell] > [data-event-section]::before {
-  background-image: none;
-}
-body #app [data-event-shell] > .event-hero {
-  padding: 20px 20px 24px;
-  margin-inline: auto;
-  text-align: center;
-}
-body #app [data-event-shell] > [data-event-section="additional-information"] {
-  text-align: center;
+#main[data-layout="event"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 8px 0;
+  border-radius: 22px;
+  background: var(--outer-container, transparent);
+  box-shadow: inset 0 0 0 var(--outer-container-border-width, 0px)
+    var(--outer-container-border-color, transparent);
 }
 @media (max-width: 600px) {
   .event-layout-options {
@@ -3351,29 +3331,6 @@ label.contact-household-select {
   height: auto;
 }
 
-[data-event-actions]:has(> .event-management-actions)
-  .rsvp-stack
-  > [data-action="rsvp"] {
-  width: 100%;
-}
-.event-management-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--action-gap);
-}
-.event-management-actions > button {
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-  overflow-wrap: anywhere;
-}
-body #app .event-management-actions > button > :is(span, small) {
-  color: inherit;
-}
-.event-management-actions > button > small {
-  font-size: 0.8em;
-  font-weight: normal;
-}
 .rsvp-household-id {
   display: block;
 }
@@ -3577,4 +3534,23 @@ body #app #main :is(button, .button, input, select, textarea) {
 #page-settings,
 #page-settings .settings-details {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
+}
+
+body #app #main #page-settings > .eyebrow {
+  margin-block: 0 var(--action-gap);
+  color: var(--eyebrow-color);
+  font-family: var(--eyebrow-font);
+  font-size: var(--eyebrow-size);
+  font-weight: 750;
+  font-style: normal;
+  text-shadow: none;
+  -webkit-text-stroke: 0 transparent;
+}
+#page-settings .browse-rows {
+  display: grid;
+  gap: var(--action-gap);
+}
+#page-settings .settings-signout,
+#page-settings .settings-details {
+  margin-block-start: var(--action-gap);
 }

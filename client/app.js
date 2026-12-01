@@ -6,7 +6,6 @@ import {
   eventActions,
   eventHasPassed,
   eventHouseholdID,
-  eventManagementButtons,
   eventPage,
   eventTopbar,
   homeEventCollections,
@@ -1342,11 +1341,7 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
-  const pageLayout = standardHome
-    ? "hostHome"
-    : standardEvent && event.containerLayout !== "single"
-      ? "event"
-      : "";
+  const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   target.removeAttribute("data-page-chrome");
   const guestNeedsUsername =
     role === "guest" &&
@@ -1753,7 +1748,7 @@ function embeddedHostSettings(event) {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="panel no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1"><h2 id="page-settings-title">${C("Settings")}</h2>${family.hostSettingsMarkup()}</section>`;
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1"><h2 class="eyebrow" id="page-settings-title">${C("Settings")}</h2><div class="panel">${family.hostSettingsMarkup()}</div></section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");
@@ -1765,20 +1760,19 @@ function mountEmbeddedHostSettings() {
     return;
   const event = visibleAppearanceEvent();
   const content = embeddedHostSettings(event);
-  const container = main.querySelector("[data-event-shell]") || main;
   const preceding = event
-    ? container.querySelector('[data-event-section="additional-information"]')
+    ? main.querySelector('[data-event-section="additional-information"]')
     : main.querySelector(
         ":scope > .home-invitations:not(.received-invitations), :scope > .panel.empty",
       );
   const following =
     event &&
-    container.querySelector(
+    main.querySelector(
       '[data-event-section="menus"], [data-event-section="personal"]',
     );
   if (preceding) preceding.insertAdjacentHTML("afterend", content);
   else if (following) following.insertAdjacentHTML("beforebegin", content);
-  else container.insertAdjacentHTML("beforeend", content);
+  else main.insertAdjacentHTML("beforeend", content);
 }
 function scrollToSettings() {
   mountEmbeddedHostSettings();
@@ -3567,20 +3561,12 @@ async function runAction(target) {
             event: current.id,
             record: structuredClone(current),
             informationLayout: current.informationLayout || "default",
-            containerLayout: current.containerLayout || "separate",
             dirty: false,
           };
         }
       } else if (action === "event-layout-select" && state.eventLayoutDraft) {
-        const field = target.dataset.layoutField;
-        if (
-          !{
-            informationLayout: ["default", "invitation"],
-            containerLayout: ["separate", "single"],
-          }[field]?.includes(key)
-        )
-          return;
-        state.eventLayoutDraft[field] = key;
+        if (!["default", "invitation"].includes(key)) return;
+        state.eventLayoutDraft.informationLayout = key;
         state.eventLayoutDraft.dirty = true;
       } else if (action === "event-layout-cancel")
         state.eventLayoutDraft = null;
@@ -3599,7 +3585,6 @@ async function runAction(target) {
                 Object.entries(record).filter(([key]) => key !== "ui"),
               ),
               informationLayout: draft.informationLayout,
-              containerLayout: draft.containerLayout,
             },
           });
           state.eventLayoutDraft = null;
@@ -4337,17 +4322,7 @@ function eventLayoutEditor(event) {
   ]
     .map(
       ([value, label]) =>
-        ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-layout-field="informationLayout" data-id="${value}"><strong>${C(label)}</strong><div class="layout-information-preview">${eventInformation(event, true, value)}</div></button>`,
-    )
-    .join(
-      "",
-    )}</div></fieldset><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Containers</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event container layout")}">${[
-    ["separate", "Separate containers"],
-    ["single", "One container"],
-  ]
-    .map(
-      ([value, label]) =>
-        ui`<button type="button" role="radio" aria-checked="${draft.containerLayout === value}" data-action="event-layout-select" data-layout-field="containerLayout" data-id="${value}"><strong>${C(label)}</strong><div class="layout-container-preview ${value}" aria-hidden="true"><span>${C("Event information")}</span><span>${C("RSVP")}</span><span>${C("Menus and plans")}</span></div></button>`,
+        ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-id="${value}"><strong>${C(label)}</strong><div class="layout-information-preview">${eventInformation(event, true, value)}</div></button>`,
     )
     .join(
       "",
@@ -4472,7 +4447,18 @@ const family = familyTools({
             )
             .join("") +
           (!eventHasPassed(settingsAppearanceEvent())
-            ? ui`<li>${eventManagementButtons()}</li>`
+            ? row({
+                title: C("Manage Event Pages"),
+                meta: C("Add pages and choose who can see them."),
+                action: "event-pages-manage",
+                symbol: "list",
+              }) +
+              row({
+                title: C("Manage Roles"),
+                meta: C("Create roles and assign them to guests."),
+                action: "event-roles-manage",
+                symbol: "contacts",
+              })
             : "") +
           row({
             title: C("Delete Event"),

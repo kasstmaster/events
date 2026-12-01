@@ -146,6 +146,7 @@ export function design(value = {}) {
                 "toolbarOpacity",
                 "buttonOpacity",
                 "innerContainerOpacity",
+                "outerContainerOpacity",
               ].includes(key)
             ? [0, 100]
             : key === "opacity"

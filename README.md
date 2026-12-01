@@ -159,8 +159,8 @@ Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows 
 On the host Home page, Settings is below the event list and its archived events.
 On an owned event, Settings follows Information and includes **Manage Event
 Pages** and **Manage Roles**. The toolbar Settings button scrolls to that section.
-For the **One container** layout, use **Custom Colors Mode → Containers → Inner
-containers** to set a separate color and opacity for the inner sections.
+Event sections use separate panels inside an outer container. Use **Custom Colors
+Mode → Containers → Outer container** to edit its color, opacity, and border.
 **Titles**, **Description**, and **Text** each offer a shadow and an outline.
 
 Back returns to the actual previous page visited in the current signed-in session, including workspace folders, linked records, settings and search context. Home remains the landing-page action. If history is unavailable or access to the previous record was removed, Back reports that instead of sending the user elsewhere.
@@ -196,7 +196,7 @@ Create/Sort labels inherit the same toolbar color, font, size and style as other
 
 Page three-dot menus remain only when they contain unique actions. Ordinary event pages edit details through bottom Settings and omit the redundant Edit event details menu. Administrator preview and list filtering options remain in their menus when available.
 
-Event Settings places **Layout** beside **Custom Colors Mode**. Choose Default or Invitation style for event information, and Separate containers or One container for the event body. Both default to the existing layout. Invitation style uses a bold uppercase weekday/date, uppercase serif time, italic serif address and a short “Kindly RSVP by” line; text color follows the event’s description formatting. One container wraps the event icon, information, actions, menus and personal plans. Save Layout persists only the owned event’s choices; Cancel leaves it unchanged. Hosts and guests share the same renderer. Administrator examples include each variant and the layout chooser for shared wording/default editing.
+Event Settings places **Layout** beside **Custom Colors Mode**. Choose Default or Invitation style for event information. Invitation style uses a bold uppercase weekday/date, uppercase serif time, italic serif address and a short “Kindly RSVP by” line; text color follows the event’s description formatting. Save Layout persists only the owned event’s choices; Cancel leaves it unchanged. Hosts and guests share the same renderer. Administrator examples include each variant and the layout chooser for shared wording/default editing.
 
 Host bottom navigation has one Share Invitation action, using the existing share-details link/QR dialog on every previously supported page. The duplicate event-only native-share shortcut is removed. Preserve the existing household guest URL, QR, copy, download and native sharing behavior inside that dialog.
 
