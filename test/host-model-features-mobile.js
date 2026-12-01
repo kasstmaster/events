@@ -231,6 +231,24 @@ try {
           );
         }),
       );
+      assert.ok(
+        await page.locator(".card-variable-list").evaluate((list) => {
+          const [first, second] = list.children;
+          const widths = [...list.children].map(
+            (button) => button.getBoundingClientRect().width,
+          );
+          list.style.width = "1px";
+          const wrapsWithoutShrinking =
+            second.offsetTop > first.offsetTop &&
+            [...list.children].every(
+              (button, index) =>
+                Math.abs(button.getBoundingClientRect().width - widths[index]) <
+                1,
+            );
+          list.style.removeProperty("width");
+          return wrapsWithoutShrinking;
+        }),
+      );
       const zoomIn = page.getByRole("button", { name: "Zoom in" });
       const zoomReset = page.getByRole("button", { name: "Reset zoom" });
       for (let step = 0; step < 4; step++) await zoomIn.click();
@@ -510,13 +528,27 @@ try {
     await page.getByRole("button", { name: "Back", exact: true }).click();
     assert.ok(
       await page.locator(".event-management-actions").evaluate((row) => {
-        const [pages, roles] = [...row.children].map((button) =>
+        const buttons = [...row.children];
+        const [pages, roles] = buttons.map((button) =>
           button.getBoundingClientRect(),
         );
+        const labelsStacked = buttons.every((button) => {
+          const [title, description] = button.children;
+          return (
+            description.getBoundingClientRect().top >=
+              title.getBoundingClientRect().bottom &&
+            [title, description].every(
+              (label) =>
+                getComputedStyle(label).color ===
+                getComputedStyle(button).color,
+            )
+          );
+        });
         const rsvp = document
           .querySelector('[data-event-actions] [data-action="rsvp"]')
           .getBoundingClientRect();
         return (
+          labelsStacked &&
           Math.abs(pages.width - roles.width) < 1 &&
           roles.left > pages.right &&
           Math.abs(pages.left - rsvp.left) < 1 &&
