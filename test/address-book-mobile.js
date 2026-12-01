@@ -155,6 +155,23 @@ try {
     p.on("pageerror", () => errors.push("script-error"));
     await p.getByRole("button", { name: "Address Book", exact: true }).click();
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
+    const searchButton = p.locator('[data-action="contacts-search"]');
+    await searchButton.click();
+    const search = p.getByRole("searchbox", { name: "Search Address Book" });
+    await search.pressSequentially("Casy");
+    assert.equal(await search.inputValue(), "Casy");
+    await search.press("ArrowLeft");
+    await search.press("e");
+    assert.equal(await search.inputValue(), "Casey");
+    assert.equal(await search.evaluate((input) => input.selectionStart), 4);
+    assert.equal(
+      await p
+        .getByRole("button", { name: "Casey Example", exact: true })
+        .count(),
+      1,
+    );
+    await searchButton.click();
+
     const group = p.locator(`[data-address-group="${address.id}"]`);
     assert.ok(
       await group.evaluate((header) => {

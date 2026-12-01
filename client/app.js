@@ -3905,13 +3905,24 @@ async function runAction(target) {
     target.removeAttribute("aria-busy");
   }
 }
-document.addEventListener("input", (event) => {
-  if (event.target.matches("[data-browse-search=contacts]")) {
-    contactSearch = event.target.value;
-    render();
-    document.querySelector("[data-browse-search=contacts]")?.focus();
-  }
-});
+function updateContactSearch(event) {
+  const input = event.target;
+  if (
+    !input.matches("[data-browse-search=contacts]") ||
+    event.isComposing ||
+    contactSearch === input.value
+  )
+    return;
+  const { value, selectionStart, selectionEnd, selectionDirection } = input;
+  contactSearch = value;
+  render();
+  const search = document.querySelector("[data-browse-search=contacts]");
+  search?.focus({ preventScroll: true });
+  if (search && selectionStart !== null && selectionEnd !== null)
+    search.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+}
+document.addEventListener("input", updateContactSearch);
+document.addEventListener("compositionend", updateContactSearch);
 document.addEventListener("change", (event) => {
   if (event.target.matches("[name=tableTemplate]")) {
     const source = (state.data.tableTemplates || []).find(
