@@ -4451,13 +4451,13 @@ const family = familyTools({
                 title: C("Manage Event Pages"),
                 meta: C("Add pages and choose who can see them."),
                 action: "event-pages-manage",
-                symbol: "list",
+                symbol: "pages",
               }) +
               row({
                 title: C("Manage Roles"),
                 meta: C("Create roles and assign them to guests."),
                 action: "event-roles-manage",
-                symbol: "contacts",
+                symbol: "roles",
               })
             : "") +
           row({

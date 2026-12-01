@@ -606,8 +606,8 @@ try {
       ['[data-action="event-settings-section"][data-id="registries"]', "gift"],
       ['[data-action="event-settings-section"][data-id="photos"]', "camera"],
       ['[data-action="delete-event"]', "trash"],
-      ['[data-action="event-pages-manage"]', "list"],
-      ['[data-action="event-roles-manage"]', "contacts"],
+      ['[data-action="event-pages-manage"]', "pages"],
+      ['[data-action="event-roles-manage"]', "roles"],
     ]) {
       assert.equal(
         await page
