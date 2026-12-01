@@ -367,7 +367,7 @@ try {
   const privateView = await device(owner, 390),
     p = privateView.p;
   await click(p, "Open Cards & Invites");
-  await click(p, "Create");
+  await p.locator('.toolbar [data-action="new-card"]').click();
   await (
     await control(p, "Card", "Name", "Card name")
   ).fill("Reusable private example");

@@ -448,7 +448,7 @@ try {
     await card
       .getByRole("button", { name: "Invitation Cards", exact: true })
       .click();
-    await click(p, "Create");
+    await p.locator('.toolbar [data-action="new-card"]').click();
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
     await click(p, "Close");
@@ -2079,7 +2079,7 @@ try {
   await p
     .getByRole("button", { name: "Open Cards & Invites", exact: true })
     .click();
-  await p.getByRole("button", { name: "Create", exact: true }).click();
+  await p.locator('.toolbar [data-action="new-card"]').click();
   await p.locator("#card-editor-form").waitFor();
   await offered();
   if (await p.getByRole("button", { name: "Tools", exact: true }).count())
