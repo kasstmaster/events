@@ -176,9 +176,12 @@ export function familyTools(ctx) {
         : ""
     }<p>These settings apply to in-app notifications. Browser push, email and SMS are not enabled.</p>`;
   }
+  function hostSettingsMarkup() {
+    return ui`<ul class="browse-rows">${ctx.appearanceSettings()}${ctx.eventSettings()}${row({ title: "Notifications Settings", action: "family-preferences", symbol: "bell" })}${row({ title: "Change Password", action: "host-account", symbol: "lock" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: "Family Members", action: "family-members", symbol: "contacts" }) : ""}${state.session.adminStepUpAvailable || state.session.platformAdmin ? row({ title: "Administrator Tools", action: "passwordless-admin-open", symbol: "settings" }) : ""}</ul><ul class="browse-rows settings-signout">${row({ title: "Sign Out", action: "logout", symbol: "logout" })}${state.session.passwordless ? row({ title: "Sign Out of Other Devices", action: "passwordless-revoke", symbol: "logout" }) : ""}</ul>${ctx.householdDetails()}`;
+  }
   function renderWorkspace() {
     if (selected === "__settings__" && ctx.inlineSettings())
-      return ui`${topbar({ title: C("Settings"), back: "family-back" })}<ul class="browse-rows">${ctx.appearanceSettings()}${ctx.eventSettings()}${row({ title: "Notifications Settings", action: "family-preferences", symbol: "bell" })}${row({ title: "Change Password", action: "host-account", symbol: "lock" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: "Family Members", action: "family-members", symbol: "contacts" }) : ""}${state.session.adminStepUpAvailable || state.session.platformAdmin ? row({ title: "Administrator Tools", action: "passwordless-admin-open", symbol: "settings" }) : ""}</ul><ul class="browse-rows settings-signout">${row({ title: "Sign Out", action: "logout", symbol: "logout" })}${state.session.passwordless ? row({ title: "Sign Out of Other Devices", action: "passwordless-revoke", symbol: "logout" }) : ""}</ul>${ctx.householdDetails()}`;
+      return ui`${topbar({ title: C("Settings"), back: "family-back" })}${hostSettingsMarkup()}`;
     if (selected === "__settings__")
       return ui`${topbar({ title: C("Settings"), back: "family-back" })}<ul class="browse-rows">${state.hostOnly ? ctx.appearanceSettings?.() || "" : ""}${ctx.eventSettings?.() || ""}${row({ title: C("Notification settings"), action: "family-preferences", symbol: "settings" })}${row({ title: C("Change Password"), action: state.hostOnly && state.session.role === "host" ? "host-account" : "family-password", symbol: "edit" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: C("Family Members"), action: "family-members", symbol: "contacts" }) : ""}${state.hostOnly ? "" : ctx.appearanceSettings?.() || ""}${row({ title: C("Sign Out"), action: "logout", symbol: "logout" })}</ul>${ctx.householdDetails?.() || ""}`;
     const d = data(),
@@ -696,6 +699,7 @@ export function familyTools(ctx) {
     render();
   }
   return {
+    hostSettingsMarkup,
     signInControls() {
       const profile = state.data.personal;
       const members = data()?.members || [];
@@ -757,7 +761,7 @@ export function familyTools(ctx) {
       if (!actionName.startsWith("family-")) return false;
       const key = target.dataset.id;
       if (
-        selected === "__settings__" &&
+        (selected === "__settings__" || ctx.inlineSettings()) &&
         !state.familyData &&
         ["family-preferences", "family-members"].includes(actionName)
       )

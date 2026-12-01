@@ -156,6 +156,13 @@ The shared Containers appearance category includes an uploaded PNG/JPEG/WebP ima
 
 Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows the current home design, including custom home colors; Custom Colors Mode opens the complete event-only formatting editor. Switching to Default Mode clears appearance overrides without changing event content or responses.
 
+On the host Home page, Settings is below the event list and its archived events.
+On an owned event, Settings follows Information and includes **Manage Event
+Pages** and **Manage Roles**. The toolbar Settings button scrolls to that section.
+For the **One container** layout, use **Custom Colors Mode → Containers → Inner
+containers** to set a separate color and opacity for the inner sections.
+**Titles**, **Description**, and **Text** each offer a shadow and an outline.
+
 Back returns to the actual previous page visited in the current signed-in session, including workspace folders, linked records, settings and search context. Home remains the landing-page action. If history is unavailable or access to the previous record was removed, Back reports that instead of sending the user elsewhere.
 
 On signed-in Home, Address Book and Cards & Invites share the first row when space permits; Family Workspace remains below. Cards & Invites shows previews below each template title. Full-size artwork remains available when opening a template. Templates can be edited without an event. Selecting an event includes its QR code on exported cards. Invitation cards use two columns on larger screens and one column on small screens under one shared invitation title. Host event menus retain event details and Settings; invitation/menu editing is available through Home Invitation Cards and event details, while Share Invitation is in bottom navigation.

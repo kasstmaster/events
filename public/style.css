@@ -2949,20 +2949,24 @@ body
 .layout-container-preview span {
   padding: 12px;
 }
-body #app [data-event-shell] > [data-event-section] {
-  background: transparent;
+body #app [data-event-shell] > :is([data-event-section], .event-hero) {
+  background: var(--inner-container, transparent);
   border: 0;
   box-shadow: none;
   margin: 0;
   border-radius: 0;
-  padding: 20px 0;
+  padding: 20px;
 }
 body #app [data-event-shell] > [data-event-section]::before {
   background-image: none;
 }
 body #app [data-event-shell] > .event-hero {
-  padding: 20px 0 24px;
-  margin: 0;
+  padding: 20px 20px 24px;
+  margin-inline: auto;
+  text-align: center;
+}
+body #app [data-event-shell] > [data-event-section="additional-information"] {
+  text-align: center;
 }
 @media (max-width: 600px) {
   .event-layout-options {
@@ -3543,4 +3547,34 @@ body.card-editor-active #app .card-variable-panel button {
 }
 .card-editor-page #card-canvas :is([data-card-element], [data-card-resize]) {
   touch-action: none;
+}
+
+body #app #main {
+  text-shadow: var(--text-shadow, none);
+  -webkit-text-stroke: var(--text-outline, 0 transparent);
+  paint-order: stroke fill;
+}
+body #app #main :is(h1, h2, h3, h4, h5, h6) {
+  text-shadow: var(--title-shadow, none);
+  -webkit-text-stroke: var(--title-outline, 0 transparent);
+}
+body
+  #app
+  #main
+  :is(
+    .hero > p:not(.eyebrow),
+    .event-hero > p:not(.eyebrow),
+    .event-meta,
+    .event-deadline
+  ) {
+  text-shadow: var(--description-shadow, none);
+  -webkit-text-stroke: var(--description-outline, 0 transparent);
+}
+body #app #main :is(button, .button, input, select, textarea) {
+  text-shadow: none;
+  -webkit-text-stroke: 0 transparent;
+}
+#page-settings,
+#page-settings .settings-details {
+  scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }

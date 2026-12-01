@@ -32,6 +32,10 @@ export function designProperties(design = {}, defaults = {}) {
       ? d.background
       : `color-mix(in srgb, ${d.container} ${d.opacity}%, transparent)`,
   );
+  set(
+    "--inner-container",
+    `color-mix(in srgb, ${d.innerContainerColor} ${d.innerContainerOpacity}%, transparent)`,
+  );
   for (const prefix of ["toolbar", "button"]) {
     set(`--${prefix}-surface`, d[prefix + "Surface"]);
     set(
@@ -86,6 +90,16 @@ export function designProperties(design = {}, defaults = {}) {
   ])
     set("--" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), d[key]);
   for (const prefix of ["title", "description", "text"]) {
+    const shadow = d[prefix + "ShadowSize"],
+      outline = d[prefix + "OutlineSize"];
+    set(
+      `--${prefix}-shadow`,
+      shadow ? `0 1px ${shadow}px ${d[prefix + "ShadowColor"]}` : "none",
+    );
+    set(
+      `--${prefix}-outline`,
+      outline ? `${outline}px ${d[prefix + "OutlineColor"]}` : "0 transparent",
+    );
     set(
       `--${prefix}-weight`,
       d[prefix + "Style"].includes("bold") ? "700" : "400",
