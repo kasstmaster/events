@@ -1279,6 +1279,7 @@ export const copyCatalog = [
   "Welcome",
   "Welcome to Gather",
   "We’d love to know if you can join us.",
+  "Guests will see their RSVP information here.",
   "When",
   "Where",
   "Who can open this page?",

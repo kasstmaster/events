@@ -561,6 +561,11 @@ try {
       await page.setViewportSize({ width, height: 1000 });
     }
     assert.equal(await page.locator(".top-shell .brand").count(), 0);
+    await page
+      .getByText("Guests will see their RSVP information here.", {
+        exact: true,
+      })
+      .waitFor();
     if (width === 390) {
       const dimensions = () =>
         page.locator("#main").evaluate((main) => {

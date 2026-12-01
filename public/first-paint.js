@@ -479,7 +479,7 @@ export function eventPage(
                       .join("")}</ul>`
                   : M('<p class="muted">No items selected.</p>')
               }`
-            : M('<p class="muted">We’d love to know if you can join us.</p>')
+            : ui`<p class="muted">${C(role === "host" && !event.invitingHousehold ? "Guests will see their RSVP information here." : "We’d love to know if you can join us.")}</p>`
         }</section>`);
   const additional =
     eventInformationOverride ||
