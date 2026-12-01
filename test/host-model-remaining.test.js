@@ -59,6 +59,20 @@ test("event roles grant pages only to invited people in the verified household",
     members: [child.id, uninvited.id],
   });
   assert.equal(result.status, 200);
+  const hostMember = f.store
+    .hostFamilyEvent(event, f.a.household.id)
+    .members.find((member) => member.id);
+  assert.ok(hostMember);
+  assert.equal(
+    (
+      await change({
+        version: result.body.version,
+        name: "Host only",
+        members: [hostMember.id],
+      })
+    ).status,
+    400,
+  );
   const [role] = result.body.roles;
   const page = (
     await f.request(base + "/pages", {

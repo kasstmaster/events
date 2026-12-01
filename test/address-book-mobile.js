@@ -155,6 +155,23 @@ try {
     p.on("pageerror", () => errors.push("script-error"));
     await p.getByRole("button", { name: "Address Book", exact: true }).click();
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
+    const searchButton = p.locator('[data-action="contacts-search"]');
+    await searchButton.click();
+    const search = p.getByRole("searchbox", { name: "Search Address Book" });
+    await search.pressSequentially("Casy");
+    assert.equal(await search.inputValue(), "Casy");
+    await search.press("ArrowLeft");
+    await search.press("e");
+    assert.equal(await search.inputValue(), "Casey");
+    assert.equal(await search.evaluate((input) => input.selectionStart), 4);
+    assert.equal(
+      await p
+        .getByRole("button", { name: "Casey Example", exact: true })
+        .count(),
+      1,
+    );
+    await searchButton.click();
+
     const group = p.locator(`[data-address-group="${address.id}"]`);
     assert.ok(
       await group.evaluate((header) => {
@@ -214,6 +231,16 @@ try {
     await contact
       .getByRole("menuitem", { name: "Uninvite", exact: true })
       .click();
+    assert.ok(
+      await p
+        .locator(".contacts-selection-actions")
+        .evaluate(
+          (el) =>
+            getComputedStyle(el).position === "fixed" &&
+            el.getBoundingClientRect().bottom <
+              document.querySelector(".toolbar").getBoundingClientRect().top,
+        ),
+    );
     await p.locator(".contacts-event-picker").waitFor();
     await p.locator(".contacts-event-picker").click();
     await p
@@ -229,14 +256,14 @@ try {
     );
     for (const name of ["Invite", "Uninvite"])
       assert.ok(
-        await p
-          .locator(".toolbar")
+        (await p
+          .locator(".contacts-selection-actions")
           .getByRole("button", { name, exact: true })
-          .isDisabled(),
+          .count()) === 0,
       );
     await p.getByLabel("Select Casey Example", { exact: true }).check();
     await p
-      .locator(".toolbar")
+      .locator(".contacts-selection-actions")
       .getByRole("button", { name: "Uninvite", exact: true })
       .click();
     await p.locator(".contacts-event-picker").waitFor();
@@ -325,7 +352,7 @@ try {
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
     await p.getByLabel("Select Riley", { exact: true }).check();
     await p
-      .locator(".toolbar")
+      .locator(".contacts-selection-actions")
       .getByRole("button", { name: "Invite", exact: true })
       .click();
     await p.locator("button.contacts-event-picker").click();

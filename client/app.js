@@ -1380,23 +1380,14 @@ function render(target = $("#app"), example = false) {
         trigger.classList.add("nav-control", "labeled-tool");
         topActions.append(control);
       };
-      for (const control of target.querySelectorAll(
-        '#top-navigation .browse-menu:has(summary[aria-label="' +
-          H("Create") +
-          '"]), #top-navigation .nav-control[data-icon="search"], #top-navigation .nav-control[data-icon="plus"]',
-      )) {
-        if (control.matches(".browse-menu")) {
-          control.classList.add("toolbar-create");
-          const summary = control.querySelector("summary");
-          summary.classList.add("nav-control");
-          summary.innerHTML = toolContents("Create", "plus");
-        }
-        const action = control.matches(".browse-menu")
-          ? control.querySelector("summary")
-          : control;
-        action.classList.add("labeled-tool");
-        placeTop(control);
-      }
+      for (const search of target.querySelectorAll(
+        '#top-navigation .nav-control[data-icon="search"]',
+      ))
+        placeTop(search);
+      const create =
+        footer.querySelector('[data-icon="plus"]') ||
+        target.querySelector('#top-navigation .nav-control[data-icon="plus"]');
+      if (create && !footer.contains(create)) footer.append(create);
       for (const action of target.querySelectorAll(
         '#top-navigation [data-action^="card-"],#top-navigation [data-action="download-card"],#top-navigation [data-action="download-png"],#top-navigation [data-action="print-card"],#top-navigation [data-action="share-card"],#top-navigation [data-action="email-card"]',
       ))
@@ -1440,32 +1431,18 @@ function render(target = $("#app"), example = false) {
         placeTop(topActions.lastElementChild);
         tasks.remove();
       }
-      for (const control of target.querySelectorAll(
-        ".contacts-invite-tools > .row button",
-      )) {
-        const labels = {
-          "contacts-select": ["Select Contacts", "contacts"],
-          "contacts-invite": ["Invite", "invite"],
-          "contacts-uninvite": ["Uninvite", "uninvite"],
-          "contacts-anylist-sync": [
-            state.data.integrations?.anylistStatus?.state === "running"
-              ? "Syncing…"
-              : "Sync",
-            "sync",
-          ],
-          "contacts-select-event": ["Select Event", "rsvp"],
-          "contacts-invite-cancel": ["Cancel", "back"],
-        };
-        const [label, symbol] = labels[control.dataset.action] || [
-          control.textContent,
-          "contacts",
-        ];
-        control.setAttribute("aria-label", control.textContent.trim());
-        control.classList.add("nav-control");
-        control.innerHTML = toolContents(label, symbol);
-        if (["contacts-anylist-sync"].includes(control.dataset.action))
-          placeTop(control);
-        else footer.append(control);
+      const sync = target.querySelector(
+        '[data-action="contacts-anylist-sync"]',
+      );
+      if (sync) {
+        sync.setAttribute("aria-label", sync.textContent.trim());
+        sync.innerHTML = toolContents(
+          state.data.integrations?.anylistStatus?.state === "running"
+            ? "Syncing…"
+            : "Sync",
+          "sync",
+        );
+        placeTop(sync);
       }
       for (const details of target.querySelectorAll(
         "#top-navigation .browse-menu",
@@ -1481,11 +1458,13 @@ function render(target = $("#app"), example = false) {
         footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
       const home = footer.querySelector(':scope > [data-action="home"]');
       if (home) {
+        const center = Math.floor((footer.children.length - 1) / 2);
         home.remove();
-        footer.insertBefore(
-          home,
-          footer.children[Math.floor(footer.children.length / 2)] ?? null,
-        );
+        create?.remove();
+        const anchor =
+          footer.children[Math.max(0, center - Number(!!create))] ?? null;
+        if (create) footer.insertBefore(create, anchor);
+        footer.insertBefore(home, anchor);
       }
     }
   }
@@ -1932,10 +1911,10 @@ function adoptInvitationSnapshot(snapshot, household) {
 }
 function contactsInviteTools() {
   if (state.eventInviteDraft)
-    return ui`<section class="contacts-invite-tools"><div class="row">${button("event-invite-apply", H("Use selected guests"))}${button("event-invite-cancel", H("Cancel"))}</div><p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
+    return ui`<section class="contacts-invite-tools"><div class="row contacts-selection-actions">${button("event-invite-apply", H("Use selected guests"))}${button("event-invite-cancel", H("Cancel"))}</div><p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
   const disabled =
     !contactInviteSelection.size || contactInviteSaving ? "disabled" : "";
-  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}"><div class="row">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}${contactsSyncTools()}</div>${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${contactSelectionTargets().size} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
+  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${contactInviteSelection.size ? ui`<div class="row contacts-selection-actions">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}</div>` : ""}${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${contactSelectionTargets().size} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
 }
 function anyListStatusMessage(status) {
   return (
@@ -3926,13 +3905,24 @@ async function runAction(target) {
     target.removeAttribute("aria-busy");
   }
 }
-document.addEventListener("input", (event) => {
-  if (event.target.matches("[data-browse-search=contacts]")) {
-    contactSearch = event.target.value;
-    render();
-    document.querySelector("[data-browse-search=contacts]")?.focus();
-  }
-});
+function updateContactSearch(event) {
+  const input = event.target;
+  if (
+    !input.matches("[data-browse-search=contacts]") ||
+    event.isComposing ||
+    contactSearch === input.value
+  )
+    return;
+  const { value, selectionStart, selectionEnd, selectionDirection } = input;
+  contactSearch = value;
+  render();
+  const search = document.querySelector("[data-browse-search=contacts]");
+  search?.focus({ preventScroll: true });
+  if (search && selectionStart !== null && selectionEnd !== null)
+    search.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+}
+document.addEventListener("input", updateContactSearch);
+document.addEventListener("compositionend", updateContactSearch);
 document.addEventListener("change", (event) => {
   if (event.target.matches("[name=tableTemplate]")) {
     const source = (state.data.tableTemplates || []).find(

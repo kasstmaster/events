@@ -52,10 +52,10 @@ export function initialDocument(
       markup = initialHomeHtml(data);
       layout = "hostHome";
     } else if (kind === "family") {
-      navigation = familyHomeTopbar(data.member, data.preferences);
+      navigation = familyHomeTopbar(data.member, data.preferences, false);
       markup = familyHomeContent(data, button);
     } else if (kind === "admin") {
-      navigation = adminTopbar();
+      navigation = adminTopbar(false, false);
       markup = adminHomeContent(config?.layouts.introText);
     } else markup = initialHomeHtml();
     const recipientEntry = /^[A-Za-z0-9_-]{43}$/.test(reference || "")
@@ -65,7 +65,20 @@ export function initialDocument(
       pageHeader({ role, event, navigation }) +
       mainContent(markup, !!kind, layout) +
       (kind
-        ? pageToolbar(event, { ...session, home: kind === "host" }, true)
+        ? pageToolbar(
+            event,
+            {
+              ...session,
+              home: kind === "host",
+              create:
+                kind === "admin"
+                  ? "admin-approvals"
+                  : kind === "family" && data.member.role !== "kid"
+                    ? "family-new-list"
+                    : "",
+            },
+            true,
+          )
         : "") +
       recipientEntry;
     // Script data is inert. Escape HTML delimiters before embedding raw text.

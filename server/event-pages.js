@@ -239,7 +239,7 @@ export async function eventPagesAPI(ctx) {
           members.some(
             (key) =>
               !store.get("guest", key, household) &&
-              !eventPerson(store, event, household, key),
+              !previous?.members.includes(key),
           )
         )
           fail(400, "Choose contacts from your Address Book.");

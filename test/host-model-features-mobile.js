@@ -170,9 +170,7 @@ try {
       const exported = readFileSync(await (await download).path(), "utf8");
       assert.doesNotMatch(exported, /card-qr-example|data-qr-modules/);
       await page.locator('[data-action="card-preview-back"]').click();
-      await page
-        .getByRole("button", { name: "Create card / template", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Create", exact: true }).click();
       const canvasQR = page.locator("#card-canvas image");
       await canvasQR.waitFor({ state: "attached" });
       assert.equal(await canvasQR.getAttribute("href"), "/card-qr-example.svg");
@@ -204,6 +202,24 @@ try {
         .click();
       await cardTool(true, "Variables");
       await cardTool(false, "Add");
+      assert.equal(
+        await page.getByText("Edit Your Card", { exact: true }).count(),
+        0,
+      );
+      assert.ok(
+        await page.locator(".card-variable-list").evaluate((list) => {
+          const [first, second] = [...list.children].map((button) =>
+            button.getBoundingClientRect(),
+          );
+          return (
+            first.top === second.top &&
+            second.left > first.right &&
+            getComputedStyle(list.closest(".card-controls")).overflowY ===
+              "visible"
+          );
+        }),
+      );
+
       await page.getByRole("button", { name: "Image", exact: true }).click();
       await page.getByLabel("Positioned image").setInputFiles({
         name: "fixture.png",
@@ -463,10 +479,34 @@ try {
     );
     assert.equal(await page.locator('[data-action="delete-event"]').count(), 1);
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    assert.ok(
+      await page.locator(".event-management-actions").evaluate((row) => {
+        const [pages, roles] = [...row.children].map((button) =>
+          button.getBoundingClientRect(),
+        );
+        const rsvp = document
+          .querySelector('[data-event-actions] [data-action="rsvp"]')
+          .getBoundingClientRect();
+        return (
+          Math.abs(pages.width - roles.width) < 1 &&
+          roles.left > pages.right &&
+          Math.abs(pages.left - rsvp.left) < 1 &&
+          Math.abs(roles.right - rsvp.right) < 1
+        );
+      }),
+    );
     await page.locator('[data-action="event-pages-manage"]').click();
     await page.locator('[data-action="event-page-new"]').click();
     const form = page.locator('form[data-form="event-page"]');
     await form.waitFor();
+    const members = form.locator('[data-page-audience="members"]');
+    const allowedRoles = form.locator('[data-page-audience="roles"]');
+    assert.equal(await members.isVisible(), false);
+    assert.equal(await allowedRoles.isVisible(), false);
+    await form.locator('[name="audience"]').selectOption("roles");
+    assert.equal(await allowedRoles.isVisible(), true);
+    assert.equal(await members.isVisible(), false);
+    await form.locator('[name="audience"]').selectOption("public");
     assert.equal(await background(page), "#554422");
     await form.locator('[name="title"]').fill("Public details " + width);
     await form
@@ -476,6 +516,8 @@ try {
     await page.locator('[data-action="event-page-new"]').click();
     await form.locator('[name="title"]').fill("Private instructions " + width);
     await form.locator('[name="audience"]').selectOption("members");
+    assert.equal(await members.isVisible(), true);
+    assert.equal(await allowedRoles.isVisible(), false);
     await form.locator(`[name="members"][value="${guest.id}"]`).check();
     await form
       .locator("[data-information-input]")
@@ -494,7 +536,7 @@ try {
     await page
       .getByRole("button", { name: "Manage roles", exact: true })
       .click();
-    await page.getByRole("button", { name: "Add role", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Role name").fill("Attendant " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
     await page

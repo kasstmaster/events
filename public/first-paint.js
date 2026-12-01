@@ -40,12 +40,14 @@ export function homeTopbar(platformAdmin) {
   });
 }
 
-export function adminTopbar(templateEditor = false) {
+export function adminTopbar(templateEditor = false, showCreate = true) {
   return topbar({
     title: "",
-    plus: templateEditor
-      ? [{ action: "new-card", label: "Create shared template" }]
-      : [{ action: "admin-approvals", label: "Approve host" }],
+    plus: !showCreate
+      ? []
+      : templateEditor
+        ? [{ action: "new-card", label: "Create shared template" }]
+        : [{ action: "admin-approvals", label: "Approve host" }],
     labeledCreate: true,
     sort: [{ action: "preview-guest", label: "Preview guest experience" }],
   });
@@ -118,16 +120,27 @@ export function pageToolbarExtras(
 
 export function pageToolbar(
   event,
-  { role, preview, guestNeedsUsername, recipientGrant, home },
+  { role, preview, guestNeedsUsername, recipientGrant, home, create },
   complete = false,
 ) {
   const render = (items) => {
     if (complete && !preview) {
+      if (create) items.push({ action: create, label: "Create", icon: "plus" });
       items.push(
         ...pageToolbarExtras(role, recipientGrant, guestNeedsUsername, !!event),
       );
-      if (items[0]?.action === "home")
-        items.splice(Math.floor((items.length - 1) / 2), 0, items.shift());
+      if (items[0]?.action === "home") {
+        const center = Math.floor((items.length - 1) / 2);
+        const homeControl = items.shift();
+        const createIndex = items.findIndex((item) => item.icon === "plus");
+        const controls = createIndex < 0 ? [] : items.splice(createIndex, 1);
+        items.splice(
+          Math.max(0, center - controls.length),
+          0,
+          ...controls,
+          homeControl,
+        );
+      }
     }
     return bottom(items);
   };

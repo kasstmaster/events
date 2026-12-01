@@ -3189,17 +3189,6 @@ body #notice {
   display: none;
 }
 
-.card-editor-active .appearance-active .card-editor-title {
-  grid-column: 2;
-  grid-row: 1;
-  margin: 0;
-  font-size: clamp(18px, 3vw, 24px);
-}
-.card-editor-active .appearance-active .appearance-categories {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-
 /* Keep the shared event-selection dialog centered, including on phones. */
 dialog.centered-popup {
   width: min(520px, calc(100% - 32px));
@@ -3346,4 +3335,104 @@ label.contact-household-select {
   display: block;
   width: 100%;
   height: auto;
+}
+
+[data-event-actions]:has(> .event-management-actions)
+  .rsvp-stack
+  > [data-action="rsvp"] {
+  width: 100%;
+}
+.event-management-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--action-gap);
+}
+.event-management-actions > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Inline button groups need spacing even outside flex and grid rows. */
+:where(#app, #editor)
+  :where(div, section, article, form, li)
+  > :where(button, .button):has(+ :where(button, .button)) {
+  margin-inline-end: var(--action-gap);
+  margin-block-end: 4px;
+}
+:where(#app, #editor)
+  :where(
+    .row,
+    .stack,
+    .grid,
+    .toolbar,
+    .browse-row-actions,
+    .browse-top-actions,
+    .appearance-categories,
+    .appearance-actions,
+    .appearance-controls,
+    .appearance-content-actions,
+    .card-variable-list,
+    .registry-buttons,
+    .settings-mode-row
+  )
+  > :where(button, .button) {
+  margin: 0;
+}
+
+.contacts-invite-tools > .contacts-selection-actions {
+  display: flex;
+  position: fixed;
+  z-index: 35;
+  inset-inline: 0;
+  bottom: calc(var(--bottom-height, 0px) + var(--action-gap));
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  padding: var(--action-gap);
+  border: var(--toolbar-border-width) var(--toolbar-border-style)
+    var(--toolbar-border-color);
+  border-radius: 12px;
+  background: var(--toolbar-surface);
+}
+#app:has(.contacts-selection-actions) > main {
+  padding-bottom: calc(
+    var(--bottom-height, 100px) + env(safe-area-inset-bottom) + 88px
+  );
+}
+
+.card-editor-active
+  .appearance-active
+  :is(.appearance-categories, .appearance-actions) {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  gap: 4px;
+}
+.card-editor-active
+  .appearance-active
+  .appearance-controls:has(.card-variable-list:not([hidden])),
+.card-editor-active
+  #appearance-toolbar
+  .card-controls:has(.card-variable-list:not([hidden])) {
+  max-height: none;
+  overflow: visible;
+}
+.card-editor-active #appearance-toolbar .card-variable-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+body.card-editor-active
+  #app
+  #appearance-toolbar
+  :is(.appearance-categories, .appearance-actions, .card-variable-list)
+  > button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 8px;
+  font-size: clamp(11px, 0.85em, 14px);
+  white-space: normal;
 }

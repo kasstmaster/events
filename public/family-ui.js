@@ -13,11 +13,14 @@ import {
 } from "./browse-ui.js";
 import { ui, C, H } from "./ui-runtime.js";
 import { localSchedule } from "./reminder-time.js";
-export function familyHomeTopbar(member, preferences) {
+export function familyHomeTopbar(member, preferences, showCreate = true) {
   return topbar({
     title: C("Family Workspace"),
     search: "family-search",
-    plus: member.role === "kid" ? [] : [{ action: "family-new-list" }],
+    plus:
+      !showCreate || member.role === "kid"
+        ? []
+        : [{ action: "family-new-list" }],
     labeledSearch: true,
     labeledCreate: true,
     extra:
