@@ -18,6 +18,9 @@ const escape = (value) =>
 export const button = (action, label, extra = "", className = "secondary") =>
   ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
 
+export const homeSectionTitle = (title, id = "") =>
+  ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="2"` : ""}>${C(title)}</p>`;
+
 export const mainContent = (content, sync = true, layout = "") =>
   ui`<main id="main"${layout ? ` data-layout="${layout}"` : ""}>${content}${sync ? '<p id="sync-status" class="connection" role="status" aria-live="polite"></p>' : ""}</main>`;
 
@@ -262,7 +265,7 @@ export function homeEventCollections(
   const archivedEvents = role === "host" ? events.filter(eventHasPassed) : [];
   const home =
     homeEvents.length || archivedEvents.length
-      ? ui`<section class="home-invitations">${role === "host" ? ui`<p class="eyebrow">${C("Your events")}</p>` : ui`<h2 class="invitations-title">${C("You’re invited to gather")}</h2>`}${homeEvents.length ? ui`<section class="grid home-events ${homeEvents.length > 1 ? "multiple-events" : "single-event"}" aria-label="Events">${homeEvents.map(card).join("")}</section>` : ""}${archivedEvents.length ? ui`<details class="archived-events"><summary class="eyebrow">${C("Archived events")}</summary><section class="grid home-events" aria-label="${H("Archived events")}">${archivedEvents.map(card).join("")}</section></details>` : ""}</section>`
+      ? ui`<section class="home-invitations">${role === "host" ? homeSectionTitle("Your events") : ui`<h2 class="invitations-title">${C("You’re invited to gather")}</h2>`}${homeEvents.length ? ui`<section class="grid home-events ${homeEvents.length > 1 ? "multiple-events" : "single-event"}" aria-label="Events">${homeEvents.map(card).join("")}</section>` : ""}${archivedEvents.length ? ui`<details class="archived-events"><summary class="eyebrow">${C("Archived events")}</summary><section class="grid home-events" aria-label="${H("Archived events")}">${archivedEvents.map(card).join("")}</section></details>` : ""}</section>`
       : ui`<section class="panel empty"><div class="sprig" aria-hidden="true">❧</div><h2>${role === "host" ? C("Your next memory starts here.") : C("Nothing on the calendar yet.")}</h2><p class="muted">${role === "host" ? C("Choose Create event to plan your first gathering.") : C("Your host will add your invitations here.")}</p></section>`;
   const received =
     role === "host" && receivedEvents.length

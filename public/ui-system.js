@@ -25,6 +25,7 @@ export const roleDefaults = {
   container: "#fffdf9",
   innerContainerColor: "#fffdf9",
   innerContainerOpacity: 0,
+  outerContainerImage: "",
   outerContainerColor: "#fffdf9",
   outerContainerOpacity: 0,
   outerContainerBorderColor: "#d2dbd4",
@@ -188,10 +189,10 @@ export function categoryDesign(value = {}) {
 }
 export const appearanceCategories = [
   "Background",
+  "Containers",
   "Titles",
   "Description",
   "Text",
-  "Containers",
   "Toolbars",
   "Buttons",
 ];
@@ -228,6 +229,7 @@ export const appearanceKeys = [
   "container",
   "containerImage",
   "containerImageOpacity",
+  "outerContainerImage",
   "outerContainerColor",
   "outerContainerOpacity",
   "outerContainerBorderColor",

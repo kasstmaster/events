@@ -585,10 +585,12 @@ export function createHandler({
             "container",
             "ui-background",
             "ui-container",
+            "outer-container",
+            "ui-outer-container",
             "logo",
           ].includes(slot) ||
           (scope === "platform" &&
-            !["background", "container"].includes(slot)) ||
+            !["background", "container", "outer-container"].includes(slot)) ||
           (scope === "entry" && !selected)
         )
           fail(404, "Image not found.");

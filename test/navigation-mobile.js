@@ -1552,7 +1552,7 @@ try {
   await click(p, "Settings");
   assert.deepEqual(
     await p.locator(".page-appearance-settings .mode-option").allTextContents(),
-    ["Default Mode", "Custom Colors Mode", "Layout"],
+    ["Default Mode", "Custom Colors Mode", "Layout", "Copy Formatting"],
   );
   assert.equal(await p.locator(".inline-household-details").count(), 0);
   const eventSettings = p.locator(".inline-event-details");
@@ -1936,7 +1936,7 @@ try {
       await p
         .locator(".page-appearance-settings .mode-option")
         .allTextContents(),
-      ["Light Mode", "Dark Mode", "Custom Colors Mode"],
+      ["Light Mode", "Dark Mode", "Custom Colors Mode", "Copy Formatting"],
     );
     assert.equal(
       await p
@@ -2064,7 +2064,7 @@ try {
   await click(p, "Settings");
   assert.equal(
     await p.locator(".page-appearance-settings .mode-option").count(),
-    3,
+    4,
   );
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await click(p, "Home");

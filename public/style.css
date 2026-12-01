@@ -2680,7 +2680,7 @@ body.card-editor-active #app > header.appearance-active {
 }
 .settings-mode-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
   width: 100%;
   gap: var(--action-gap);
   list-style: none;
@@ -2937,14 +2937,25 @@ body
   position: relative;
   isolation: isolate;
 }
-#main[data-layout="event"]::before {
+#main[data-layout="event"]::before,
+#main[data-layout="event"]::after {
   content: "";
   position: absolute;
   z-index: -1;
   pointer-events: none;
   inset: 8px 0;
   border-radius: 22px;
+}
+#main[data-layout="event"]::before {
   background: var(--outer-container, transparent);
+}
+#main[data-layout="event"]::after {
+  inset: calc(8px + var(--outer-container-border-width, 0px))
+    var(--outer-container-border-width, 0px);
+  background: var(--outer-container-image, none) center / cover no-repeat;
+  opacity: var(--outer-container-image-opacity, 0);
+}
+#main[data-layout="event"]::before {
   box-shadow: inset 0 0 0 var(--outer-container-border-width, 0px)
     var(--outer-container-border-color, transparent);
 }
@@ -3536,16 +3547,6 @@ body #app #main :is(button, .button, input, select, textarea) {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 
-body #app #main #page-settings > .eyebrow {
-  margin-block: 0 var(--action-gap);
-  color: var(--eyebrow-color);
-  font-family: var(--eyebrow-font);
-  font-size: var(--eyebrow-size);
-  font-weight: 750;
-  font-style: normal;
-  text-shadow: none;
-  -webkit-text-stroke: 0 transparent;
-}
 #page-settings .browse-rows {
   display: grid;
   gap: var(--action-gap);
@@ -3553,4 +3554,95 @@ body #app #main #page-settings > .eyebrow {
 #page-settings .settings-signout,
 #page-settings .settings-details {
   margin-block-start: var(--action-gap);
+}
+
+body
+  #app
+  :is(.appearance-categories, .appearance-actions):has(
+    > [data-action^="appearance-"]
+  ) {
+  flex-wrap: nowrap;
+  overflow: visible;
+  max-height: none;
+  min-height: 0;
+  gap: clamp(2px, 0.7vw, 8px);
+}
+body
+  #app
+  #appearance-toolbar
+  :is(.appearance-categories, .appearance-actions):has(
+    > [data-action^="appearance-"]
+  )
+  > :is(button, .appearance-options) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-height: 36px;
+  padding: 3px 2px;
+  font-size: clamp(9px, 2.4vw, 15px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body
+  #app
+  #appearance-toolbar
+  .appearance-actions
+  > [data-action="appearance-save"] {
+  background: #166534;
+  color: #fff;
+}
+body
+  #app
+  #appearance-toolbar
+  .appearance-actions
+  > [data-action="appearance-cancel"] {
+  background: #991b1b;
+  color: #fff;
+}
+.browse-menu [role="menuitem"] small {
+  display: block;
+  margin-top: 4px;
+}
+.copy-appearance-settings {
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+#appearance-toolbar
+  .appearance-categories:has(> [data-action="appearance-category"])
+  ~ .appearance-controls {
+  flex-wrap: nowrap;
+  gap: clamp(2px, 0.7vw, 8px);
+}
+#appearance-toolbar
+  .appearance-categories:has(> [data-action="appearance-category"])
+  ~ .appearance-controls
+  > :is(label, button) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding-inline: 2px;
+  font-size: clamp(9px, 2.4vw, 15px);
+  overflow-wrap: anywhere;
+}
+#appearance-toolbar
+  .appearance-categories:has(> [data-action="appearance-category"])
+  ~ .appearance-controls
+  :is(input, select) {
+  width: 100%;
+  min-inline-size: 0;
+  padding-inline: 2px;
+}
+#appearance-toolbar .appearance-actions > .appearance-options[open] {
+  overflow: visible;
+}
+#appearance-toolbar .appearance-actions > .appearance-options > summary {
+  font-size: inherit;
+}
+#appearance-toolbar .appearance-actions > .appearance-options > button {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: 70vw;
+  z-index: 1;
+  background: var(--toolbar-surface);
 }

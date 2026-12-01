@@ -9,6 +9,7 @@ import {
   eventPage,
   eventTopbar,
   homeEventCollections,
+  homeSectionTitle,
   homeTopbar,
   hostHomeContent,
   mainContent,
@@ -128,7 +129,13 @@ async function originalImages(data) {
   async function restore(value, key) {
     if (
       typeof value === "string" &&
-      ["logo", "icon", "backgroundImage", "containerImage"].includes(key) &&
+      [
+        "logo",
+        "icon",
+        "backgroundImage",
+        "containerImage",
+        "outerContainerImage",
+      ].includes(key) &&
       /^\/api\/display-media\/[A-Za-z0-9_/-]+$/.test(value)
     ) {
       if (!reads.has(value))
@@ -246,7 +253,7 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
-  ["event-pages-manage", "event-roles-manage"].includes(state.view) ||
+  state.view === "event-pages-manage" ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
@@ -1218,12 +1225,9 @@ function render(target = $("#app"), example = false) {
       )
       .join("")}</ul></section>`;
   else if (
-    [
-      "event-extra-page",
-      "event-pages-manage",
-      "event-roles-manage",
-      "event-member-home",
-    ].includes(state.view) &&
+    ["event-extra-page", "event-pages-manage", "event-member-home"].includes(
+      state.view,
+    ) &&
     role
   ) {
     event = selectedEvent();
@@ -1418,7 +1422,9 @@ function render(target = $("#app"), example = false) {
         placeTop(search);
       const create =
         footer.querySelector('[data-icon="plus"]') ||
-        target.querySelector('#top-navigation .nav-control[data-icon="plus"]');
+        target.querySelector(
+          '#top-navigation .toolbar-create, #top-navigation .nav-control[data-icon="plus"]',
+        );
       if (create && !footer.contains(create)) footer.append(create);
       for (const action of target.querySelectorAll(
         '#top-navigation [data-action^="card-"],#top-navigation [data-action="download-card"],#top-navigation [data-action="download-png"],#top-navigation [data-action="print-card"],#top-navigation [data-action="share-card"],#top-navigation [data-action="email-card"]',
@@ -1745,10 +1751,11 @@ function embeddedHostSettings(event) {
   if (embeddedSettingsScope !== scope) {
     embeddedSettingsScope = scope;
     state.settingsSection = "";
+    state.copyAppearanceOpen = false;
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1"><h2 class="eyebrow" id="page-settings-title">${C("Settings")}</h2><div class="panel">${family.hostSettingsMarkup()}</div></section>`;
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel">${event ? ui`<h2 id="page-settings-title">${C("Settings")}</h2>` : ""}${family.hostSettingsMarkup()}</div></section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");
@@ -3028,6 +3035,7 @@ async function runAction(target) {
       if (document.querySelector("#editor[open]")) closeModal();
       if (!state.settingsOpen || !state.settingsReturn) {
         state.settingsEvent = visibleAppearanceEvent()?.id || null;
+        state.copyAppearanceOpen = false;
         state.settingsSection = "";
         state.familyMemberEditing = null;
         state.familyMemberDraft = null;
@@ -3597,6 +3605,35 @@ async function runAction(target) {
         }
       }
       render();
+      return;
+    }
+    if (["page-copy-mode", "page-copy-apply"].includes(action)) {
+      if (
+        state.session.role !== "host" ||
+        (!state.settingsOpen && !hasEmbeddedHostSettings())
+      )
+        return;
+      const event = settingsAppearanceEvent();
+      if (action === "page-copy-mode") {
+        state.copyAppearanceOpen = !state.copyAppearanceOpen;
+        render();
+        document.querySelector('[name="appearanceCopySource"]')?.focus();
+        return;
+      }
+      const sourceID = target
+        .closest("li")
+        .querySelector('[name="appearanceCopySource"]').value;
+      const source = appearanceCopySources(event).find(
+        (item) => item.id === sourceID,
+      );
+      if (!source) return;
+      state.copyAppearanceOpen = false;
+      if (state.settingsOpen) await returnFromSettings();
+      await startAppearance(
+        event ? "event" : "household",
+        undefined,
+        source.design,
+      );
       return;
     }
     if (
@@ -4312,7 +4349,18 @@ function appearanceSettingsMarkup() {
         ["page-dark-mode", "Dark Mode", "moon"],
         ["page-custom-mode", "Custom Colors Mode", "palette"],
       ];
-  return ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable, buttonClass: "mode-option" })).join("")}</ul></li>${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
+  const sources = appearanceCopySources(event);
+  modes.push(["page-copy-mode", "Copy Formatting", "copy"]);
+  return ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable || (action === "page-copy-mode" && !sources.length), buttonClass: "mode-option" })).join("")}</ul></li>${
+    state.copyAppearanceOpen && sources.length
+      ? ui`<li class="browse-row copy-appearance-settings">${select(
+          H("Copy formatting from"),
+          "appearanceCopySource",
+          sources.map(({ id, label }) => [id, escape(label)]),
+          sources[0].id,
+        )}${button("page-copy-apply", H("Preview copied formatting"))}</li>`
+      : ""
+  }${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
 }
 function eventLayoutEditor(event) {
   const draft = state.eventLayoutDraft;
@@ -4366,7 +4414,30 @@ async function persistPageAppearance(scope, record, design, mode = "custom") {
     },
   );
 }
-async function startAppearance(scope, globalOptions) {
+function appearanceCopySources(event) {
+  const household = state.data.household;
+  const sources = (state.data.events || [])
+    .filter((candidate) => candidate.id !== event?.id)
+    .map((candidate) => ({
+      id: candidate.id,
+      label: candidate.title,
+      design:
+        candidate.ui?.design ||
+        resolveUI(
+          state.platformUI,
+          { design: household.design },
+          { design: candidate.design },
+        ).design,
+    }));
+  if (event)
+    sources.unshift({
+      id: "household",
+      label: String(C("Household")),
+      design: state.data.ui.design,
+    });
+  return sources;
+}
+async function startAppearance(scope, globalOptions, copiedDesign) {
   if (!["host", "admin"].includes(state.session.role)) return;
   const event = scope === "event" ? selectedEvent() : null;
   if (scope === "event" && !event) return;
@@ -4379,19 +4450,7 @@ async function startAppearance(scope, globalOptions) {
     design: initial,
     contentActions: [],
     defaults: globalOptions?.defaults || state.data.defaults,
-    sources: globalOptions?.sources || [
-      { label: String(C("Household")), design: state.data.ui.design },
-      ...state.data.events.map((e) => ({
-        label: e.title,
-        design:
-          e.ui?.design ||
-          resolveUI(
-            state.platformUI,
-            { design: household.design },
-            { design: e.design },
-          ).design,
-      })),
-    ],
+    copiedDesign,
     preview: globalOptions?.preview,
     cancel: () => {
       document
@@ -4449,15 +4508,9 @@ const family = familyTools({
           (!eventHasPassed(settingsAppearanceEvent())
             ? row({
                 title: C("Manage Event Pages"),
-                meta: C("Add pages and choose who can see them."),
+                meta: C("Manage pages, access rules, and event roles."),
                 action: "event-pages-manage",
                 symbol: "pages",
-              }) +
-              row({
-                title: C("Manage Roles"),
-                meta: C("Create roles and assign them to guests."),
-                action: "event-roles-manage",
-                symbol: "roles",
               })
             : "") +
           row({

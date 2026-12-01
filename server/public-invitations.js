@@ -288,6 +288,8 @@ export function publicDisplayMedia({
       "container",
       "ui-background",
       "ui-container",
+      "outer-container",
+      "ui-outer-container",
     ].includes(slot)
   )
     unavailable();

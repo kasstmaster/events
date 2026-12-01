@@ -157,10 +157,13 @@ The shared Containers appearance category includes an uploaded PNG/JPEG/WebP ima
 Event Settings offers Default Mode and Custom Colors Mode. Default Mode follows the current home design, including custom home colors; Custom Colors Mode opens the complete event-only formatting editor. Switching to Default Mode clears appearance overrides without changing event content or responses.
 
 On the host Home page, Settings is below the event list and its archived events.
-On an owned event, Settings follows Information and includes **Manage Event
-Pages** and **Manage Roles**. The toolbar Settings button scrolls to that section.
+On an owned event, Settings follows Information. **Manage Event Pages** opens
+the pages and roles lists together, with a shared **Create** menu. The toolbar
+Settings button scrolls to the Settings section.
 Event sections use separate panels inside an outer container. Use **Custom Colors
-Mode → Containers → Outer container** to edit its color, opacity, and border.
+Mode → Containers → Outer container** to edit its image, color, opacity, and
+border. **Inner containers** groups the corresponding controls for the panels.
+Use **Copy Formatting** in Settings to choose a source and preview before saving.
 **Titles**, **Description**, and **Text** each offer a shadow and an outline.
 
 Back returns to the actual previous page visited in the current signed-in session, including workspace folders, linked records, settings and search context. Home remains the landing-page action. If history is unavailable or access to the previous record was removed, Back reports that instead of sending the user elsewhere.

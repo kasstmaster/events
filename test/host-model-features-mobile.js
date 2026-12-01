@@ -555,6 +555,40 @@ try {
         exact: true,
       });
       const actions = page.getByLabel("Appearance actions", { exact: true });
+      assert.deepEqual(
+        (await categories.getByRole("button").allTextContents()).slice(0, 2),
+        ["Background", "Containers"],
+      );
+      for (const toolbar of [categories, actions]) {
+        assert.ok(
+          await toolbar.evaluate((element) => {
+            const buttons = [...element.children].filter((child) =>
+              child.matches("button"),
+            );
+            const centers = buttons.map((child) => {
+              const bounds = child.getBoundingClientRect();
+              return bounds.top + bounds.height / 2;
+            });
+            return (
+              Math.max(...centers) - Math.min(...centers) < 2 &&
+              element.scrollWidth <= element.clientWidth + 1
+            );
+          }),
+        );
+      }
+      assert.equal(
+        await actions
+          .getByRole("button", { name: "Save", exact: true })
+          .evaluate((button) => getComputedStyle(button).backgroundColor),
+        "rgb(22, 101, 52)",
+      );
+      assert.equal(
+        await actions
+          .getByRole("button", { name: "Cancel", exact: true })
+          .evaluate((button) => getComputedStyle(button).backgroundColor),
+        "rgb(153, 27, 27)",
+      );
+
       await categories
         .getByRole("button", { name: "Containers", exact: true })
         .click();
@@ -567,6 +601,18 @@ try {
       await page
         .getByLabel("Outer container border width", { exact: true })
         .fill("2");
+      await page
+        .getByLabel("Outer container image (up to 2 MB)", { exact: true })
+        .setInputFiles({
+          name: "outer.png",
+          mimeType: "image/png",
+          buffer: readFileSync(
+            new URL("../public/gather-192.png", import.meta.url),
+          ),
+        });
+      await page
+        .getByRole("button", { name: "Remove container image", exact: true })
+        .waitFor();
       await categories
         .getByRole("button", { name: "Text", exact: true })
         .click();
@@ -584,6 +630,19 @@ try {
       assert.equal(saved.outerContainerColor, "#b1c2d3");
       assert.equal(saved.outerContainerOpacity, 100);
       assert.equal(saved.outerContainerBorderWidth, 2);
+      assert.match(saved.outerContainerImage, /^data:image\/png;base64,/);
+      const photo = await page
+        .locator('#main[data-layout="event"]')
+        .evaluate(
+          (element) => getComputedStyle(element, "::after").backgroundImage,
+        );
+      const url = photo.match(/^url\("(.+)"\)$/)?.[1];
+      assert.match(url, /\/api\/display-media\/host\/.*\/outer-container\//);
+      assert.equal(
+        (await context.request.get(new URL(url, origin).href)).status(),
+        200,
+      );
+
       assert.equal(saved.textShadowSize, 2);
       assert.equal(saved.textOutlineSize, 1);
       assert.equal(
@@ -607,7 +666,6 @@ try {
       ['[data-action="event-settings-section"][data-id="photos"]', "camera"],
       ['[data-action="delete-event"]', "trash"],
       ['[data-action="event-pages-manage"]', "pages"],
-      ['[data-action="event-roles-manage"]', "roles"],
     ]) {
       assert.equal(
         await page
@@ -634,28 +692,29 @@ try {
         .count(),
       0,
     );
-    const managementRows = eventSettings.locator(".browse-row").filter({
-      has: page.getByRole("button", { name: /^Manage (Event Pages|Roles)$/ }),
-    });
-    assert.deepEqual(
-      await managementRows.locator(".browse-row-content > p").allTextContents(),
-      [
-        "Add pages and choose who can see them.",
-        "Create roles and assign them to guests.",
-      ],
+    assert.equal(
+      await eventSettings
+        .getByRole("button", { name: "Manage Roles", exact: true })
+        .count(),
+      0,
     );
-    assert.ok(
-      await managementRows.evaluateAll(
-        ([pages, roles]) =>
-          roles.getBoundingClientRect().top >
-          pages.getBoundingClientRect().bottom,
-      ),
-    );
-    await page.locator('[data-action="event-pages-manage"]').click();
-    if (width === 390)
+    await eventSettings
+      .getByRole("button", { name: "Manage Event Pages", exact: true })
+      .click();
+    if (width === 390) {
       await page.getByText("No event pages yet.", { exact: true }).waitFor();
-
-    await page.locator('[data-action="event-page-new"]').click();
+      await page.getByText("No roles yet.", { exact: true }).waitFor();
+    }
+    const create = page.locator(".toolbar .toolbar-create summary");
+    async function chooseCreate(label) {
+      await create.click();
+      assert.equal(
+        await page.locator(".toolbar [role=menuitem] small:visible").count(),
+        2,
+      );
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+    await chooseCreate("Create Event Page");
     const form = page.locator('form[data-form="event-page"]');
     await form.waitFor();
     const members = form.locator('[data-page-audience="members"]');
@@ -672,7 +731,7 @@ try {
       .locator("[data-information-input]")
       .fill("Public instructions " + width);
     await form.getByRole("button", { name: "Save page", exact: true }).click();
-    await page.locator('[data-action="event-page-new"]').click();
+    await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Private instructions " + width);
     await form.locator('[name="audience"]').selectOption("members");
     assert.equal(await members.isVisible(), true);
@@ -691,13 +750,7 @@ try {
     await currentPage
       .getByRole("button", { name: "Remove page", exact: true })
       .waitFor();
-    await page.getByRole("button", { name: "Back", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Manage Roles", exact: true })
-      .click();
-    if (width === 390)
-      await page.getByText("No roles yet.", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await chooseCreate("Create Event Role");
     await page.getByLabel("Role name").fill("Attendant " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
     await page

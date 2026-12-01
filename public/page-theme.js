@@ -36,6 +36,8 @@ export function designProperties(design = {}, defaults = {}) {
     "--outer-container",
     `color-mix(in srgb, ${d.outerContainerColor} ${d.outerContainerOpacity}%, transparent)`,
   );
+  props["--outer-container-image"] = image(d.outerContainerImage);
+  set("--outer-container-image-opacity", String(d.outerContainerOpacity / 100));
   set("--outer-container-border-color", d.outerContainerBorderColor);
   set("--outer-container-border-width", d.outerContainerBorderWidth + "px");
   for (const prefix of ["toolbar", "button"]) {

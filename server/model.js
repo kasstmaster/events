@@ -97,7 +97,9 @@ export function design(value = {}) {
   const result = {};
   for (const [key, val] of Object.entries(value)) {
     if (!(key in defaults)) fail(400, "Unknown appearance setting.");
-    if (["backgroundImage", "containerImage"].includes(key))
+    if (
+      ["backgroundImage", "containerImage", "outerContainerImage"].includes(key)
+    )
       result[key] = image(val);
     else if (
       key.endsWith("Color") ||
