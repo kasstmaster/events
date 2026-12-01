@@ -1222,7 +1222,9 @@ test("initial household event and Home controls follow the authenticated role", 
       );
       assert.deepEqual(
         before.footer.map(([action]) => action),
-        ["home", "settings"],
+        member === child
+          ? ["home", "settings"]
+          : ["family-new-list", "home", "settings"],
       );
       assert.equal(
         await page.locator("#top-navigation details[open]").count(),

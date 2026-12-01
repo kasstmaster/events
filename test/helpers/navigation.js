@@ -322,11 +322,9 @@ export async function clickNavigation(page, label) {
     if (name === "Cards & templates") name = "Cards & Templates";
     if (
       create &&
-      (await page
-        .locator('#top-navigation button[aria-label="Create"]')
-        .count())
+      (await page.locator('.toolbar button[aria-label="Create"]').count())
     ) {
-      await page.locator('#top-navigation button[aria-label="Create"]').click();
+      await page.locator('.toolbar button[aria-label="Create"]').click();
       const kind = {
         "Create list": "list",
         "Create task": "task",

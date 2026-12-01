@@ -448,7 +448,7 @@ try {
     await card
       .getByRole("button", { name: "Invitation Cards", exact: true })
       .click();
-    await click(p, "Create card / template");
+    await click(p, "Create");
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
     await click(p, "Close");
@@ -690,21 +690,14 @@ try {
   assert.equal(
     await p
       .locator(
-        '#top-navigation [data-action="contacts-search"],#top-navigation button[aria-label="Create"]',
+        '#top-navigation [data-action="contacts-search"],.toolbar button[aria-label="Create"]',
       )
       .count(),
     2,
   );
-  await p.locator('#top-navigation [data-action="contacts-search"]').waitFor();
-  await p.locator('#top-navigation button[aria-label="Create"]').waitFor();
-  assert.equal(
-    await p
-      .locator(
-        '.toolbar [data-action="contacts-search"],.toolbar button[aria-label="Create"]',
-      )
-      .count(),
-    0,
-  );
+  await p
+    .locator('.toolbar button[aria-label="Create"] + [data-action="home"]')
+    .waitFor();
   const titleCenter = await p
     .locator(".top-shell .browse-heading")
     .evaluate((el) => {
@@ -867,24 +860,10 @@ try {
       .count(),
     0,
   );
-  assert.equal(
-    await p
-      .locator(
-        '.toolbar [data-action="contacts-invite"],.toolbar [data-action="contacts-uninvite"]',
-      )
-      .count(),
-    2,
-  );
-  assert.equal(
-    await p.getByRole("button", { name: "Uninvite", exact: true }).isDisabled(),
-    true,
-  );
+  assert.equal(await p.locator(".contacts-selection-actions").count(), 0);
   assert.equal(
     await p.getByRole("button", { name: "Casey Example", exact: true }).count(),
     1,
-  );
-  assert.ok(
-    await p.getByRole("button", { name: "Invite", exact: true }).isDisabled(),
   );
   await p.getByLabel("Select Riley", { exact: true }).check();
   assert.equal(
@@ -932,7 +911,7 @@ try {
     );
     assert.ok(
       await p
-        .locator('.toolbar [data-action="contacts-invite"]')
+        .locator('.contacts-selection-actions [data-action="contacts-invite"]')
         .evaluate((el) => {
           const r = el.getBoundingClientRect();
           return r.top >= 0 && r.bottom <= innerHeight;
@@ -2100,9 +2079,7 @@ try {
   await p
     .getByRole("button", { name: "Open Cards & Invites", exact: true })
     .click();
-  await p
-    .getByRole("button", { name: "Create card / template", exact: true })
-    .click();
+  await p.getByRole("button", { name: "Create", exact: true }).click();
   await p.locator("#card-editor-form").waitFor();
   await offered();
   if (await p.getByRole("button", { name: "Tools", exact: true }).count())

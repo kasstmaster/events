@@ -214,6 +214,16 @@ try {
     await contact
       .getByRole("menuitem", { name: "Uninvite", exact: true })
       .click();
+    assert.ok(
+      await p
+        .locator(".contacts-selection-actions")
+        .evaluate(
+          (el) =>
+            getComputedStyle(el).position === "fixed" &&
+            el.getBoundingClientRect().bottom <
+              document.querySelector(".toolbar").getBoundingClientRect().top,
+        ),
+    );
     await p.locator(".contacts-event-picker").waitFor();
     await p.locator(".contacts-event-picker").click();
     await p
@@ -229,14 +239,14 @@ try {
     );
     for (const name of ["Invite", "Uninvite"])
       assert.ok(
-        await p
-          .locator(".toolbar")
+        (await p
+          .locator(".contacts-selection-actions")
           .getByRole("button", { name, exact: true })
-          .isDisabled(),
+          .count()) === 0,
       );
     await p.getByLabel("Select Casey Example", { exact: true }).check();
     await p
-      .locator(".toolbar")
+      .locator(".contacts-selection-actions")
       .getByRole("button", { name: "Uninvite", exact: true })
       .click();
     await p.locator(".contacts-event-picker").waitFor();
@@ -325,7 +335,7 @@ try {
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
     await p.getByLabel("Select Riley", { exact: true }).check();
     await p
-      .locator(".toolbar")
+      .locator(".contacts-selection-actions")
       .getByRole("button", { name: "Invite", exact: true })
       .click();
     await p.locator("button.contacts-event-picker").click();
