@@ -140,7 +140,7 @@ export function eventPagesUI({
               method: "POST",
               data: { householdGrant, member: person?.id },
             });
-          const { members } = await request();
+          const members = data.events[0].pageMembers || [];
           const person = member;
           const inMemberView =
             person &&
@@ -183,13 +183,17 @@ export function eventPagesUI({
         }
       }
       const grant = visitor.privateGrant;
+      if (data.hostOnly && !visitor.grant) return adoptHousehold;
       if (!grant) return adoptHousehold;
       try {
         const result = await api(
           `/api/public/events/${visitor.reference}/pages`,
           {
             method: "POST",
-            data: { grant },
+            data: {
+              grant,
+              ...(data.hostOnly ? { householdGrant: visitor.grant } : {}),
+            },
           },
         );
         return () => {
@@ -268,7 +272,14 @@ export function eventPagesUI({
               H("Who can open this page?"),
               "audience",
               [
-                ["public", C("Everyone with the event link")],
+                [
+                  "public",
+                  C(
+                    state.hostOnly
+                      ? "Any invited household after verification"
+                      : "Everyone with the event link",
+                  ),
+                ],
                 ["roles", C("Assigned event roles")],
                 ["members", C("Selected individual members")],
               ],
@@ -381,7 +392,12 @@ export function eventPagesUI({
               `/api/public/events/${state.visitor.reference}/pages/${target.dataset.id}`,
               {
                 method: "POST",
-                data: { grant: state.visitor.privateGrant || undefined },
+                data: {
+                  grant: state.visitor.privateGrant || undefined,
+                  ...(state.hostOnly
+                    ? { householdGrant: state.visitor.grant }
+                    : {}),
+                },
               },
             )
           ).page;

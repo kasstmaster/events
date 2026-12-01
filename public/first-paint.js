@@ -353,14 +353,30 @@ export function memberName(member, hostOnly) {
   );
 }
 
+export const recipientHasRSVP = (event) =>
+  Boolean(
+    event.response?.version ||
+    Object.values(event.partyVersions || {}).some(Boolean),
+  );
+export const recipientRSVPOpen = (event) =>
+  !eventHasPassed(event) &&
+  (!event.deadline || event.deadline >= new Date().toISOString().slice(0, 10));
+
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
   const actionItems = {
-    rsvp: archived
-      ? role === "visitor" && hostOnly && !event.pageMembers?.length
-        ? button("recipient-pages-access", H("View household pages"))
-        : ""
-      : button("rsvp", C("RSVP"), "", ""),
+    rsvp:
+      role === "visitor" && hostOnly
+        ? event.recipientVerified
+          ? recipientRSVPOpen(event)
+            ? button("rsvp", C(recipientHasRSVP(event) ? "Edit RSVP" : "RSVP"))
+            : ""
+          : recipientRSVPOpen(event)
+            ? button("rsvp", C("RSVP"))
+            : button("recipient-pages-access", C("View household pages"))
+        : archived
+          ? ""
+          : button("rsvp", C("RSVP"), "", ""),
     "event-member-pages":
       role === "visitor"
         ? (event.pageMembers || [])
@@ -413,7 +429,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
 
 export function eventPage(
   event,
-  { role, hostOnly, layouts = event.ui?.layouts || {} },
+  { role, hostOnly, layouts = event.ui?.layouts || {}, recipientForm = "" },
 ) {
   const archived = eventHasPassed(event);
   const own = event.response || { version: 0, attendance: {}, claims: {} };
@@ -421,22 +437,26 @@ export function eventPage(
     !archived && event.menu.length
       ? ui`<section class="panel" data-event-section="menus"><p class="eyebrow">Something to share</p><h2>At the table</h2>${event.menu.map((item) => ui`<div class="menu-item" data-event-edit="table" data-menu-item="${escape(item.id)}"><div><strong>${escape(item.name)}</strong><div class="muted small">${item.kind === "drink" ? C("Drinks") : C("Potluck")}</div></div><span class="pill">${Math.max(0, item.quantity - (item.claimed || 0))} needed</span></div>`).join("")}</section>`
       : "";
-  const personal = archived
-    ? ""
-    : ui`<section class="panel" data-event-section="personal"><p class="eyebrow">Your plans</p><h2>Your RSVP & items</h2>${
-        own.version && !own.uninvited
-          ? ui`<ul>${event.members.map((m) => ui`<li>${escape(memberName(m, hostOnly))}: ${(event.partyAttendance || own.attendance)[m.id] === "yes" ? C("Attending") : (event.partyAttendance || own.attendance)[m.id] === "no" ? C("Not attending") : C("No response")}</li>`).join("")}</ul><h3>You’re bringing</h3>${
-              Object.entries(own.claims).length
-                ? ui`<ul>${Object.entries(own.claims)
-                    .map(
-                      ([key, n]) =>
-                        ui`<li>${escape(event.menu.find((m) => m.id === key)?.name || "Item")} × ${n}</li>`,
-                    )
-                    .join("")}</ul>`
-                : M('<p class="muted">No items selected.</p>')
-            }`
-          : M('<p class="muted">We’d love to know if you can join us.</p>')
-      }</section>`;
+  const modernVisitor = role === "visitor" && hostOnly;
+  const answered = modernVisitor ? recipientHasRSVP(event) : own.version;
+  const personal =
+    recipientForm ||
+    (archived || (modernVisitor && (!event.recipientVerified || !answered))
+      ? ""
+      : ui`<section class="panel" data-event-section="personal">${modernVisitor ? ui`<h2>Your Plans</h2>` : M('<p class="eyebrow">Your plans</p><h2>Your RSVP & items</h2>')}${
+          answered && !own.uninvited
+            ? ui`<ul>${event.members.map((m) => ui`<li>${escape(memberName(m, hostOnly))}: ${(event.partyAttendance || own.attendance)[m.id] === "yes" ? C("Attending") : (event.partyAttendance || own.attendance)[m.id] === "no" ? C("Not attending") : C("No response")}</li>`).join("")}</ul><h3>You’re bringing</h3>${
+                Object.entries(own.claims).length
+                  ? ui`<ul>${Object.entries(own.claims)
+                      .map(
+                        ([key, n]) =>
+                          ui`<li>${escape(event.menu.find((m) => m.id === key)?.name || "Item")} × ${n}</li>`,
+                      )
+                      .join("")}</ul>`
+                  : M('<p class="muted">No items selected.</p>')
+              }`
+            : M('<p class="muted">We’d love to know if you can join us.</p>')
+        }</section>`);
   const additional = (event.information || []).some((run) => run.text.trim())
     ? ui`<section class="panel" data-event-section="additional-information"><h2>Information</h2><div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
     : "";

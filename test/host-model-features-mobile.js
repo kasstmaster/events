@@ -66,7 +66,7 @@ const event = store.put("event", "test-event", host.household, {
   date: "2027-02-01",
   time: "Two o'clock",
   deadline: "",
-  address: "Synthetic venue",
+  address: "19 Private Lane, Santa Rosa, CA 95401",
   invited: [guest.id],
   menu: [],
   registries: [],
@@ -556,16 +556,16 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
-    await q
-      .getByRole("button", { name: "Public details " + width, exact: true })
-      .waitFor();
+    await q.getByText("Santa Rosa, CA", { exact: true }).waitFor();
+    assert.equal(await q.getByText(/19 Private Lane/).count(), 0);
     assert.equal(
       await q
-        .getByRole("button", {
-          name: "Private instructions " + width,
-          exact: true,
-        })
+        .getByRole("button", { name: "Public details " + width, exact: true })
         .count(),
+      0,
+    );
+    assert.equal(
+      await q.getByRole("heading", { name: "Will you join us?" }).count(),
       0,
     );
     const { shortCode } = recipientHouseholdID(
@@ -581,9 +581,33 @@ try {
     assert.equal(await background(q), "#554422");
     await input.fill(shortCode);
     await entry.getByRole("button", { name: "Continue", exact: true }).click();
+    await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
     await q
-      .locator(`form[data-form="rsvp"] [name="attendance:${guest.id}"]`)
+      .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
       .waitFor();
+    await q
+      .getByRole("button", { name: "Public details " + width, exact: true })
+      .waitFor();
+    if (width === 390) {
+      await q.getByRole("heading", { name: "Will you join us?" }).waitFor();
+      await q
+        .locator(`#recipient-rsvp [name="attendance:${guest.id}"]`)
+        .selectOption("yes");
+      await q
+        .locator("#recipient-rsvp form")
+        .getByRole("button", { name: "RSVP", exact: true })
+        .click();
+    }
+    await q.getByText("Your Plans", { exact: true }).waitFor();
+    await q.getByRole("button", { name: "Edit RSVP", exact: true }).click();
+    await q
+      .locator(`#recipient-rsvp [name="attendance:${guest.id}"]`)
+      .waitFor();
+    await q
+      .locator("#recipient-rsvp form")
+      .getByRole("button", { name: "Save RSVP", exact: true })
+      .click();
+    await q.getByText("Your Plans", { exact: true }).waitFor();
     await q
       .locator(`[data-action="event-member-pages"][data-id="${guest.id}"]`)
       .click();

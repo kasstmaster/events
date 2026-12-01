@@ -77,7 +77,7 @@ export function householdPageMembers(store, event, household, members) {
     (member) => memberPages(pages, roles, member.id).length,
   );
 }
-function visiblePages(store, event, household, raw) {
+function visiblePages(store, event, household, raw, members) {
   const all = eventPages(store, event, household);
   if (!raw) return all.filter((p) => p.audience === "public");
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
@@ -89,7 +89,8 @@ function visiblePages(store, event, household, raw) {
     grant.revoked ||
     grant.event !== event.id ||
     grant.expires <= Date.now() ||
-    !guest
+    !guest ||
+    (members && !members.some((member) => member.id === grant.guest))
   )
     unavailable();
   const { roles } = roleCatalog(store, event, household, all);
@@ -168,17 +169,35 @@ export async function eventPagesAPI(ctx) {
         input.householdGrant,
       );
       const { members } = addressEvent(store, event, subject);
-      if (!input.member && !visitor[2]) {
+      if (!input.member && !visitor[2] && !input.grant) {
         json(res, {
           members: householdPageMembers(store, event, link.household, members),
         });
         return true;
       }
-      if (!members.some((member) => member.id === input.member)) unavailable();
-      const all = eventPages(store, event, link.household);
-      const { roles } = roleCatalog(store, event, link.household, all);
-      pages = memberPages(all, roles, input.member);
+      if (!input.member) {
+        const ordinary =
+          input.grant &&
+          visitor[2] &&
+          publicEventPages(store, event, link.household).some(
+            (page) => page.id === visitor[2],
+          );
+        pages = visiblePages(
+          store,
+          event,
+          link.household,
+          ordinary ? undefined : input.grant,
+          members,
+        );
+      } else {
+        if (!members.some((member) => member.id === input.member))
+          unavailable();
+        const all = eventPages(store, event, link.household);
+        const { roles } = roleCatalog(store, event, link.household, all);
+        pages = memberPages(all, roles, input.member);
+      }
     } else {
+      if (hostOnlyMode(env)) unavailable();
       pages = visiblePages(store, event, link.household, input.grant);
     }
     if (!visitor[2]) json(res, { pages: pages.map(pageMetadata) });

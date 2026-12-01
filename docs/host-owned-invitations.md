@@ -107,6 +107,9 @@ reenable cross-host propagation. No reverse schema migration is needed.
 - `/event/:reference` and existing preserved invitation references open the shared
   event renderer directly without guest sign-in, cookies or a Home page. Public
   projections contain only allowed event content, appearance and aggregate totals.
+  In the four-digit Household ID flow, the initial location is limited to an
+  identifiable city and state. Full addresses and added event pages require the
+  event-scoped household capability, including when using an older private link.
 - Guests use the same event link and enter the four-digit Household ID printed
   on their RSVP card. The ID is assigned per inviting host and recipient household
   when the host adds the contact or first views or issues its ID. New numbers are
@@ -118,9 +121,10 @@ reenable cross-host propagation. No reverse schema migration is needed.
   lookups return only that household's invited adults/children and +1 indicators.
   Previously printed long IDs continue to work until revoked or rotated.
 - A 30-minute in-memory bearer capability is host/event/recipient bound. The shared
-  full-page transactional RSVP engine retains deadlines, versions, partial answers,
-  menu capacity, uninvite checks and per-person answers. Submission returns to the
-  event; refreshing requires ID entry again, never an account or SMS.
+  transactional RSVP engine retains deadlines, versions, partial answers, menu
+  capacity, uninvite checks and per-person answers. Verification returns the guest
+  to the event’s inline RSVP form or saved plans. A saved response can be edited
+  from the event while RSVPs are open. Browser reload requires ID entry again.
 - Host-family attending responses still count only toward attendance. Guests cannot
   use recipient IDs to obtain host permissions, notes or unrelated responses.
 - Hosts can inspect, revoke or rotate a recipient ID. Rotation invalidates old
