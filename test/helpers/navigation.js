@@ -24,7 +24,7 @@ export async function clickNavigation(page, label) {
     ].includes(label)
       ? label
       : "Custom Mode";
-    const design = settings.locator('summary[aria-label="Design"]');
+    const design = settings.locator('button[popovertarget="settings-design"]');
     if (await design.count()) {
       await design.click();
       await settings.getByRole("menuitem", { name, exact: true }).click();

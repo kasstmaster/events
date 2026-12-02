@@ -21,14 +21,11 @@ export function tool(
 ) {
   return ui`<button type="button" class="nav-control${className}" data-icon="${symbol}" data-action="${action}" data-id="${key}" aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</button>`;
 }
-export function menu(
-  label,
-  symbol,
-  items,
-  visibleLabel = "",
-  settings = false,
-) {
-  return ui`<details class="browse-menu${settings ? " settings-popup" : visibleLabel ? " toolbar-create" : ""}"><summary${settings ? ' class="browse-open"' : visibleLabel ? ' class="nav-control labeled-tool"' : ""} aria-label="${H(label)}">${visibleLabel ? toolContents(visibleLabel, symbol) : icon(symbol)}</summary><div role="menu" aria-label="${H(label)} menu">${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" data-id="${i.id || ""}" ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}</div></details>`;
+function menuItems(items) {
+  return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" data-id="${i.id || ""}" ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
+}
+export function menu(label, symbol, items, visibleLabel = "") {
+  return ui`<details class="browse-menu${visibleLabel ? " toolbar-create" : ""}"><summary${visibleLabel ? ' class="nav-control labeled-tool"' : ""} aria-label="${H(label)}">${visibleLabel ? toolContents(visibleLabel, symbol) : icon(symbol)}</summary><div role="menu" aria-label="${H(label)} menu">${menuItems(items)}</div></details>`;
 }
 export function sorting(prefix, mode = "manual") {
   return [
@@ -74,9 +71,9 @@ export function row({
   attributes = "",
   disabled = false,
   buttonClass = "",
-  richTitle = false,
+  popup,
 }) {
-  return ui`<li class="browse-row" ${attributes}><span class="browse-row-icon">${icon(symbol)}</span><div class="browse-row-content">${action ? ui`<button type="button" class="browse-open ${buttonClass}" data-action="${action}" data-id="${id}" ${disabled ? "disabled" : ""}>${title}</button>` : richTitle ? title : ui`<strong>${title}</strong>`}${meta ? ui`<p>${meta}</p>` : ""}</div><div class="browse-row-actions">${controls}</div></li>`;
+  return ui`<li class="browse-row" ${attributes}><span class="browse-row-icon">${icon(symbol)}</span><div class="browse-row-content">${action || popup ? ui`<button type="button" class="browse-open ${buttonClass}" ${popup ? ui`popovertarget="${popup.id}"` : ui`data-action="${action}" data-id="${id}"`} ${disabled ? "disabled" : ""}>${title}</button>` : ui`<strong>${title}</strong>`}${popup ? ui`<div class="browse-menu settings-popup"><div id="${popup.id}" popover role="menu" aria-label="${title} menu">${menuItems(popup.items)}</div></div>` : ""}${meta ? ui`<p>${meta}</p>` : ""}</div><div class="browse-row-actions">${controls}</div></li>`;
 }
 export function searchBox(prefix, value, escape, label = "Search") {
   return ui`<label class="browse-search">${C(label)}<input type="search" name="${prefix}Search" data-browse-search="${prefix}" value="${escape(value)}" autocomplete="off"></label>`;
@@ -114,11 +111,7 @@ export function bindBrowseMenus() {
       for (const other of document.querySelectorAll(".browse-menu[open]"))
         if (other !== details) other.open = false;
       const panel = details.querySelector("[role=menu]");
-      if (
-        details.classList.contains("settings-popup") ||
-        panel.querySelector('[data-action="event-role-new"]')
-      )
-        return;
+      if (panel.querySelector('[data-action="event-role-new"]')) return;
       const summary = details.querySelector("summary"),
         rect = summary.getBoundingClientRect();
       const topbar = details

@@ -2918,7 +2918,9 @@ async function runAction(target) {
   if (inlineDraft) inlineDraft.dataset.dirty = "true";
   pendingActions++;
   loadGeneration++;
-  target.closest('[role="menu"]')?.closest("details")?.removeAttribute("open");
+  const actionMenu = target.closest('[role="menu"]');
+  actionMenu?.closest("details")?.removeAttribute("open");
+  if (actionMenu?.hasAttribute("popover")) actionMenu.hidePopover?.();
   try {
     if (state.eventInviteDraft && action === "page-back") {
       restoreEventInviteDraft(false);
@@ -4358,15 +4360,12 @@ function appearanceSettingsMarkup() {
   return ui`${
     event
       ? row({
-          title: menu(
-            "Design",
-            "palette",
-            modes.map(([action, label]) => ({ action, label })),
-            "Design",
-            true,
-          ),
+          title: C("Design"),
           symbol: "palette",
-          richTitle: true,
+          popup: {
+            id: "settings-design",
+            items: modes.map(([action, label]) => ({ action, label })),
+          },
           attributes: "data-event-design-settings",
         })
       : ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable || (action === "page-copy-mode" && !sources.length), buttonClass: "mode-option" })).join("")}</ul></li>`
