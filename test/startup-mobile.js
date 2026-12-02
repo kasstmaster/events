@@ -33,7 +33,7 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
       const selectors = [
         ".top-shell",
         ".toolbar",
-        "#main h1",
+        "#main h1:not(.event-print-summary h1)",
         "#main :is([data-event-actions], .home-workspace-cards)",
       ];
       const theme = getComputedStyle(document.documentElement);
@@ -632,7 +632,10 @@ test(
           () =>
             !document.querySelector("#app").hasAttribute("data-gather-initial"),
         );
-        assert.equal(await home.page.locator("#main h1").innerText(), title);
+        assert.equal(
+          await home.page.locator(".event-hero h1").innerText(),
+          title,
+        );
         const privateEvent = await firstFrame(
           context,
           appOrigin + privatePath,
@@ -931,7 +934,10 @@ test(
         await slowPage
           .getByRole("heading", { name: title, exact: true })
           .waitFor();
-        await slowPage.getByText("May 7, 2030", { exact: true }).waitFor();
+        await slowPage
+          .locator(".event-hero")
+          .getByText("May 7, 2030", { exact: true })
+          .waitFor();
         assert.equal(await slowPage.locator("#unescaped-event").count(), 0);
         assert.equal(await slowPage.locator('[data-action="rsvp"]').count(), 1);
         let redundantStartup = 0;

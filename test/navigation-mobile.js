@@ -1427,7 +1427,7 @@ try {
     "https://example.test/upload",
   );
   await click(p, "Cancel");
-  await p.locator("#main").getByText("When", { exact: true }).dblclick();
+  await p.locator(".event-hero").getByText("When", { exact: true }).dblclick();
   assert.equal(
     await p.locator("#editor[open]").count(),
     0,
@@ -1452,7 +1452,7 @@ try {
     await g.locator(".event-summary").innerText(),
     /Not attending|No response/,
   );
-  await g.getByText("Where", { exact: true }).waitFor();
+  await g.locator(".event-hero").getByText("Where", { exact: true }).waitFor();
   await g.locator("main [data-action=rsvp]").click();
   await g.getByLabel("Casey Example", { exact: true }).selectOption("yes");
   await g.getByLabel("Quantity for Salad").fill("1");

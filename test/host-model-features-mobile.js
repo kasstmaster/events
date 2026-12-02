@@ -1132,7 +1132,10 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
-    await q.getByText("Santa Rosa, CA", { exact: true }).waitFor();
+    await q
+      .locator(".event-hero")
+      .getByText("Santa Rosa, CA", { exact: true })
+      .waitFor();
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
@@ -1166,6 +1169,7 @@ try {
     await entry.getByRole("button", { name: "Continue", exact: true }).click();
     await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
     await q
+      .locator(".event-hero")
       .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
       .waitFor();
     await q

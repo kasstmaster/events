@@ -37,14 +37,15 @@ const event = store.put("event", "synthetic-event", host.household, {
   date: "2027-01-12",
   time: "14:00",
   address: "Synthetic venue",
-  deadline: "",
+  deadline: "2027-01-10",
+  informationLayout: "invitation",
   invited: [guest.id],
   menu: [],
   registries: [],
   rsvpConfirmation: [
     { text: "Please check your plans before responding.", bold: true },
   ],
-  information: [],
+  information: [{ text: "Printed parking and arrival information." }],
   notes: "Never public",
   design: {},
 });
@@ -106,6 +107,64 @@ try {
       await page.getByText("Never public", { exact: true }).count(),
       0,
     );
+    if (width === 768) {
+      const summary = page.locator(".event-print-summary");
+      await summary.waitFor({ state: "hidden" });
+      await page.emulateMedia({ media: "print" });
+      await summary.waitFor();
+      await page.locator(".event-hero").waitFor({ state: "hidden" });
+      assert.deepEqual(await summary.locator("h2").allTextContents(), [
+        "When",
+        "Where",
+        "RSVP By",
+      ]);
+      assert.match(await summary.innerText(), /January 10, 2027/);
+      const information = page.locator(
+        '[data-event-section="additional-information"]',
+      );
+      assert.deepEqual(
+        await information.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [
+            getComputedStyle(element.querySelector("h2")).color,
+            style.borderTopWidth,
+            style.breakInside,
+          ];
+        }),
+        ["rgb(0, 0, 0)", "0px", "auto"],
+      );
+      const pdf = await page.pdf({ format: "Letter", printBackground: true });
+      assert.equal(
+        Buffer.from(pdf)
+          .toString("latin1")
+          .match(/\/Type \/Page\b/g)?.length,
+        1,
+      );
+      const content = information.locator(".event-additional-content");
+      await content.evaluate((element) => {
+        element.style.color = "red";
+        element.textContent = Array.from(
+          { length: 65 },
+          (_, index) => "Printed arrival note " + (index + 1),
+        ).join("\n");
+      });
+      assert.equal(
+        await content.evaluate((element) => getComputedStyle(element).color),
+        "rgb(0, 0, 0)",
+      );
+      const longPrint = await page.pdf({ format: "Letter" });
+      assert.equal(
+        Buffer.from(longPrint)
+          .toString("latin1")
+          .match(/\/Type \/Page\b/g)?.length,
+        2,
+      );
+      await content.evaluate((element) => {
+        element.textContent = "Printed parking and arrival information.";
+        element.style.removeProperty("color");
+      });
+      await page.emulateMedia({ media: "screen" });
+    }
     const launch = page.getByRole("button", { name: "RSVP", exact: true });
     const confirmation = page.getByRole("dialog", {
       name: "RSVP",

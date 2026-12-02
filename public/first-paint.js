@@ -2,6 +2,7 @@ import { addressBookHome, bottom, topbar } from "./browse-ui.js";
 import {
   dateLabel,
   eventIntroduction,
+  eventPrintSummary,
   popupRuns,
   renderInformation,
 } from "./event-information.js";
@@ -476,6 +477,7 @@ export function eventPage(
     hostOnly,
     layouts = event.ui?.layouts || {},
     recipientForm = "",
+    includePrintSummary = true,
     eventInformationOverride = "",
   },
 ) {
@@ -555,7 +557,10 @@ export function eventPage(
     parts.splice(parts.indexOf(plans), 1);
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
-  return parts.map(({ markup }) => markup).join("");
+  return (
+    (includePrintSummary ? eventPrintSummary(event) : "") +
+    parts.map(({ markup }) => markup).join("")
+  );
 }
 
 export const recipientAccessTopbar = () =>

@@ -1346,6 +1346,7 @@ function render(target = $("#app"), example = false) {
         hostOnly: state.hostOnly,
         layouts: state.activeUI.layouts,
         eventInformationOverride: extraPages.information(),
+        includePrintSummary: !example,
         recipientForm:
           role === "visitor" &&
           state.hostOnly &&
