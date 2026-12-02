@@ -282,9 +282,8 @@ await test(
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await clickNavigation(page, "Settings");
-      await clickNavigation(page, "Family Members");
       await page
-        .getByRole("heading", { name: "Family", exact: true })
+        .getByRole("heading", { name: "Family Members", exact: true })
         .waitFor();
       assert.equal(
         await page.locator('form[data-form="personal-family"]').count(),

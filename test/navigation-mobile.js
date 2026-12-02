@@ -1093,7 +1093,7 @@ try {
   await click(p, "Family");
   await click(p, "Settings");
   await p
-    .getByRole("button", { name: "Family Members", exact: true })
+    .getByRole("heading", { name: "Family Members", exact: true })
     .waitFor();
   await p
     .getByRole("button", { name: "Change Password", exact: true })

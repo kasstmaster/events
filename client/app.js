@@ -642,6 +642,17 @@ async function load({ background = false, routeHome = false } = {}) {
         if (Object.hasOwn(state.data, key)) data[key] = state.data[key];
       templates = state.templates;
     }
+    if (
+      data &&
+      !settingsAppearanceEvent() &&
+      (state.settingsSection === "household" ||
+        (state.settingsOpen && !state.hostOnly)) &&
+      canManageHouseholdMembers(session) &&
+      state.session?.user === session.user &&
+      state.session?.household?.id === session.household?.id &&
+      state.data?.personal
+    )
+      data.personal ??= state.data.personal;
     const familyData =
       session.role === "family"
         ? data
@@ -1579,7 +1590,7 @@ function render(target = $("#app"), example = false) {
     }
     target
       .querySelectorAll(
-        '.inline-event-details > button:not([type="button"]),.inline-household-details > button:not([type="button"])',
+        '.inline-event-details > button:not([type="button"]),.inline-household-details button:not([type="button"])',
       )
       .forEach((button) => button.remove());
     target
@@ -1730,9 +1741,20 @@ const selectedEvent = () =>
 function familyLogoChoice() {
   return ui`<fieldset><legend>Family logo / icon</legend><label class="check"><input type="radio" name="logoChoice" value="request" checked>Ask Kassandra to create an icon for me</label><label class="check"><input type="radio" name="logoChoice" value="upload">Upload my own icon</label><div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
 }
-function householdDetailsFields() {
+function householdDetailsFields(inline = false) {
   const household = state.data.household;
-  return ui`${field(H("Family household name"), "householdName", household.name, "text", 'readonly maxlength="100"')}<p class="small muted">Only the administrator can change the household name.</p>${field(H("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}${state.hostOnly ? "" : field(H("Household IANA timezone"), "householdTimezone", household.timezone || "UTC")}`;
+  const name = ui`${field(H("Family household name"), "householdName", household.name, "text", 'readonly maxlength="100"')}<p class="small muted">Only the administrator can change the household name.</p>`;
+  const timezone = state.hostOnly
+    ? ""
+    : field(
+        H("Household IANA timezone"),
+        "householdTimezone",
+        household.timezone || "UTC",
+      );
+  const icon = ui`${field(H("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
+  return inline
+    ? ui`<div class="panel" data-household-name>${name}</div>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div>`
+    : ui`${name}${icon}${timezone}`;
 }
 function householdDetails() {
   modal(C("Details"), householdDetailsFields(), "household");
@@ -1759,7 +1781,7 @@ function embeddedHostSettings(event) {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel">${event ? eventContainerTitle("Settings", 'id="page-settings-title"') : ""}${family.hostSettingsMarkup()}</div></section>`;
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : homeSectionTitle("Settings", "page-settings-title")}<div class="panel" data-settings-buttons>${event ? eventContainerTitle("Settings", 'id="page-settings-title"') : ""}${family.hostSettingsMarkup()}</div>${settingsAppearanceContent()}${inlineHouseholdDetails()}</section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");
@@ -1798,18 +1820,33 @@ function inlineHostSettings() {
     (state.settingsOpen || hasEmbeddedHostSettings())
   );
 }
+function canManageHouseholdMembers(session = state.session) {
+  return (
+    session?.role === "host" &&
+    ["owner", "administrator"].includes(session.householdRole)
+  );
+}
+async function loadHouseholdFamily() {
+  const navigation = loadGeneration;
+  const [profile, membership] = await Promise.all([
+    api("/api/personal"),
+    api("/api/central/family"),
+  ]);
+  if (navigation !== loadGeneration) return false;
+  state.data.personal = profile;
+  state.centralFamily = membership;
+  state.familyMemberEditing = null;
+  state.familyMemberDraft = null;
+  return true;
+}
 function selectSettingsSection(section) {
-  if (state.settingsSection === "members" && section !== "members") {
+  if (state.settingsSection === "household" && section !== "household") {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
   state.settingsSection = section;
   render();
-  const content = document.querySelector(
-    section === "members"
-      ? "#settings-family-members"
-      : "#main .settings-details",
-  );
+  const content = document.querySelector("#main .settings-details");
   content?.focus({ preventScroll: true });
   content?.scrollIntoView({ block: "start" });
 }
@@ -1819,6 +1856,7 @@ function hostSettingsContent() {
     return {
       title: "Workspace Notification Settings",
       content: family.notificationSettings(),
+      panel: true,
     };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
@@ -1826,7 +1864,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul>`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -1844,21 +1882,18 @@ function inlineHouseholdDetails() {
     return "";
   const selected = inlineHostSettings() && hostSettingsContent();
   if (selected)
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${selected.title}</h2>${selected.content}</section>`;
+    return ui`<section class="settings-details${selected.panel ? " panel" : ""}" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${selected.title}</h2>${selected.content}</section>`;
   const event = settingsAppearanceEvent();
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle("Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
+    return ui`<section class="settings-details panel" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle("Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
   }
-  const canManageMembers = ["owner", "administrator"].includes(
-    state.session.householdRole ??
-      (state.familyData || state.data)?.member?.role,
-  );
-  const members = canManageMembers
-    ? ui`<ul class="browse-rows">${row({ title: C("Family Members"), action: "family-members", symbol: "contacts" })}</ul>${state.settingsSection === "members" && state.data.personal ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title" tabindex="-1"><h3 id="settings-family-members-title">${C("Family Members")}</h3>${personal.familyPage(true)}</section>` : ""}`
-    : "";
-  return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${inlineHostSettings() ? "Household Details" : C("Details")}</h2><form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields()}<p class="form-error" role="alert"></p><button>${C("Save")}</button></form>${members}</section>`;
+  const members =
+    canManageHouseholdMembers() && state.data.personal
+      ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title"><h3 id="settings-family-members-title">${C("Family Members")}</h3>${personal.familyPage(true)}</section>`
+      : "";
+  return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${inlineHostSettings() ? "Household Details" : C("Details")}</h2><form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form>${members}</section>`;
 }
 let guestMatchTimer,
   guestMatchSequence = 0;
@@ -3070,6 +3105,13 @@ async function runAction(target) {
       resetContactInvites();
       state.settingsOpen = true;
       if (["host", "family"].includes(state.session.role)) {
+        if (
+          !state.hostOnly &&
+          !state.settingsEvent &&
+          canManageHouseholdMembers() &&
+          !(await loadHouseholdFamily())
+        )
+          return;
         await family.action("family-settings", target);
       } else {
         state.event = null;
@@ -3151,6 +3193,12 @@ async function runAction(target) {
       return;
     }
     if (action === "event-settings-section" && inlineHostSettings()) {
+      if (
+        key === "household" &&
+        canManageHouseholdMembers() &&
+        !(await loadHouseholdFamily())
+      )
+        return;
       selectSettingsSection(key);
       return;
     }
@@ -3637,7 +3685,7 @@ async function runAction(target) {
         return;
       }
       const sourceID = target
-        .closest("li")
+        .closest(".copy-appearance-settings")
         .querySelector('[name="appearanceCopySource"]').value;
       const source = appearanceCopySources(event).find(
         (item) => item.id === sourceID,
@@ -4374,20 +4422,26 @@ function appearanceSettingsMarkup() {
       })),
     },
     attributes: "data-design-settings",
-  })}${
+  })}`;
+}
+function settingsAppearanceContent() {
+  if (state.session.role !== "host") return "";
+  const event = settingsAppearanceEvent();
+  const sources = state.copyAppearanceOpen ? appearanceCopySources(event) : [];
+  return ui`${
     state.copyAppearanceOpen && sources.length
-      ? ui`<li class="browse-row copy-appearance-settings">${select(
+      ? ui`<section class="panel row copy-appearance-settings">${select(
           H("Copy formatting from"),
           "appearanceCopySource",
           sources.map(({ id, label }) => [id, escape(label)]),
           sources[0].id,
-        )}${button("page-copy-apply", H("Preview copied formatting"))}</li>`
+        )}${button("page-copy-apply", H("Preview copied formatting"))}</section>`
       : ""
   }${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
 }
 function eventLayoutEditor(event) {
   const draft = state.eventLayoutDraft;
-  return ui`<li class="event-layout-editor" aria-busy="${!!state.eventLayoutSaving}"><h2>Layout</h2><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Event information</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event information layout")}">${[
+  return ui`<section class="panel event-layout-editor" aria-busy="${!!state.eventLayoutSaving}"><h2>Layout</h2><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Event information</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event information layout")}">${[
     ["default", "Default"],
     ["invitation", "Invitation style"],
   ]
@@ -4397,7 +4451,7 @@ function eventLayoutEditor(event) {
     )
     .join(
       "",
-    )}</div></fieldset><div class="row">${button("event-layout-save", H("Save Layout"), state.eventLayoutSaving ? "disabled" : "")}${button("event-layout-cancel", H("Cancel"), state.eventLayoutSaving ? "disabled" : "")}</div><p role="alert">${escape(state.eventLayoutError || "")}</p></li>`;
+    )}</div></fieldset><div class="row">${button("event-layout-save", H("Save Layout"), state.eventLayoutSaving ? "disabled" : "")}${button("event-layout-cancel", H("Cancel"), state.eventLayoutSaving ? "disabled" : "")}</div><p role="alert">${escape(state.eventLayoutError || "")}</p></section>`;
 }
 function leaveEventLayout(target) {
   if (
@@ -4505,6 +4559,7 @@ async function startAppearance(scope, globalOptions, copiedDesign) {
 }
 const family = familyTools({
   appearanceSettings: appearanceSettingsMarkup,
+  appearanceContent: settingsAppearanceContent,
   householdDetails: inlineHouseholdDetails,
   inlineSettings: inlineHostSettings,
   selectSettingsSection,
@@ -4544,19 +4599,9 @@ const family = familyTools({
             })
           : "",
   openFamilyProfile: async () => {
-    const [profile, membership] = await Promise.all([
-      api("/api/personal"),
-      api("/api/central/family"),
-    ]);
-    state.data.personal = profile;
-    state.centralFamily = membership;
-    state.familyMemberEditing = null;
-    state.familyMemberDraft = null;
-    if (inlineHostSettings()) selectSettingsSection("members");
-    else {
-      state.view = "personal-family";
-      render();
-    }
+    if (!(await loadHouseholdFamily())) return;
+    state.view = "personal-family";
+    render();
   },
   back: previousPage,
   state,

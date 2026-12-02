@@ -500,16 +500,42 @@ try {
         );
         assert.ok(await page.evaluate(() => scrollY > 0), label);
         assert.equal(await page.locator("dialog[open]").count(), 0);
+        assert.ok(
+          await details.evaluate(
+            (section) =>
+              section.previousElementSibling.matches(
+                "[data-settings-buttons]",
+              ) && !section.closest("[data-settings-buttons]"),
+          ),
+        );
         if (label === "Household Details") {
-          await details
-            .getByRole("button", { name: "Family Members", exact: true })
-            .click();
           await details
             .getByRole("heading", { name: "Family Members", exact: true })
             .waitFor();
           await details
+            .locator("[data-household-name].panel")
             .getByLabel("Family household name", { exact: true })
             .waitFor();
+          await details
+            .locator("[data-household-icon].panel")
+            .getByLabel("Family logo / icon", { exact: true })
+            .waitFor();
+          await details
+            .locator("#settings-family-members > .panel")
+            .getByRole("button", { name: "Add adult", exact: true })
+            .waitFor();
+          assert.ok(
+            await details.evaluate(
+              (section) =>
+                !!(
+                  section
+                    .querySelector("[data-household-icon]")
+                    .compareDocumentPosition(
+                      section.querySelector("#settings-family-members"),
+                    ) & Node.DOCUMENT_POSITION_FOLLOWING
+                ),
+            ),
+          );
 
           const logo = details.getByRole("img", {
             name: "Current family logo",
@@ -559,6 +585,11 @@ try {
         }
         if (label === "Workspace Notification Settings") {
           const start = String(width === 390 ? 9 : 10);
+          assert.ok(
+            await details.evaluate((section) =>
+              section.classList.contains("panel"),
+            ),
+          );
           await details.locator("[name=quietStart]").fill(start);
           await details
             .getByRole("button", { name: "Save", exact: true })
@@ -583,9 +614,6 @@ try {
       }
       await settings
         .getByRole("button", { name: "Household Details", exact: true })
-        .click();
-      await details
-        .getByRole("button", { name: "Family Members", exact: true })
         .click();
       await details
         .getByRole("button", { name: "Add adult", exact: true })

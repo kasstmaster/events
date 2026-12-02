@@ -145,9 +145,8 @@ try {
       "Settings ignores custom household colors",
     );
   }
-  await click(owner.page, "Family Members");
   await owner.page
-    .getByRole("heading", { name: "Family", exact: true })
+    .getByRole("heading", { name: "Family Members", exact: true })
     .waitFor();
   await click(owner.page, "Add child");
   const rosterForm = owner.page.locator('form[data-form="personal-family"]');
