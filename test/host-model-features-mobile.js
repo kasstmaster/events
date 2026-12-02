@@ -707,6 +707,51 @@ try {
     }
 
     const eventSettings = page.locator("#page-settings");
+    for (const title of [
+      "Event Details",
+      "Food & Drinks",
+      "Registries",
+      "Photo & Video Sharing",
+    ]) {
+      await eventSettings
+        .getByRole("button", { name: title, exact: true })
+        .click();
+      const section = eventSettings.locator(".settings-details");
+      await section
+        .getByRole("heading", { name: title, exact: true })
+        .waitFor();
+      assert.ok(
+        await section.evaluate(
+          (element) =>
+            element.previousElementSibling.matches("[data-settings-buttons]") &&
+            element.firstElementChild.matches(".event-container-title") &&
+            element.querySelector(".panel"),
+        ),
+      );
+      const groups =
+        title === "Event Details"
+          ? [
+              "Event title and description",
+              "Information",
+              "Date and location",
+              "RSVP settings",
+              "Event artwork and invitation",
+            ]
+          : title === "Food & Drinks"
+            ? ["Potluck & drinks", "Table templates"]
+            : [];
+      for (const group of groups) {
+        assert.ok(
+          await section
+            .getByRole("heading", { name: group, exact: true })
+            .evaluate(
+              (heading) =>
+                heading.matches(".event-container-title") &&
+                heading.nextElementSibling.matches(".panel"),
+            ),
+        );
+      }
+    }
     assert.equal(
       await eventSettings.evaluate(
         (section) => section.previousElementSibling?.dataset.eventSection,

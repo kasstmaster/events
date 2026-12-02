@@ -2818,9 +2818,9 @@ body #app .event-information-invitation .invitation-rsvp {
   margin-top: 24px;
   --invitation-tracking-default: 0.06em;
 }
-.event-layout-editor {
-  list-style: none;
-  padding: 16px;
+.event-settings-panels:not([hidden]) {
+  display: grid;
+  gap: var(--action-gap);
 }
 .event-layout-options {
   display: grid;
