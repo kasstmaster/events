@@ -176,6 +176,79 @@ try {
       .getByText("Please check your plans before responding.")
       .waitFor();
     assert.equal(await page.locator('[name="householdID"]').count(), 0);
+    if (width <= 768) {
+      const body = confirmation.locator(".dialog-body");
+      const footer = confirmation.locator(".dialog-foot");
+      await page.evaluate(() => {
+        const spacer = document.createElement("div");
+        spacer.id = "scroll-fixture";
+        spacer.style.height = "200vh";
+        document.querySelector("#main").append(spacer);
+      });
+      const backgroundScroll = await page.evaluate(() => window.scrollY);
+      await page.mouse.move(5, 5);
+      await page.mouse.wheel(0, 500);
+      const short = await body.evaluate((element) => ({
+        canScroll: element.scrollHeight > element.clientHeight,
+        locked:
+          getComputedStyle(document.documentElement).overflowY === "hidden",
+      }));
+      assert.deepEqual(short, { canScroll: false, locked: true });
+      assert.ok((await confirmation.boundingBox()).height < 300);
+      assert.equal(await page.evaluate(() => window.scrollY), backgroundScroll);
+      const message = body.locator(".information-popup-content");
+      await message.evaluate((element) => {
+        element.id = "long-confirmation-fixture";
+        for (let line = 0; line < 100; line++)
+          element.append(document.createElement("br"), "Additional details");
+      });
+      await page.locator("dialog.event-popup-page-scroll[open]").waitFor();
+      const startingTop = await confirmation.evaluate(
+        (element) => element.getBoundingClientRect().top,
+      );
+      await page.mouse.move(width / 2, 300);
+      await page.mouse.wheel(0, 600);
+      await page.waitForFunction(
+        (initial) => window.scrollY > initial,
+        backgroundScroll,
+      );
+      assert.equal(await body.evaluate((element) => element.scrollTop), 0);
+      assert.equal(
+        await body.evaluate((element) => getComputedStyle(element).overflowY),
+        "visible",
+      );
+      assert.ok(
+        (await confirmation.evaluate(
+          (element) => element.getBoundingClientRect().top,
+        )) < startingTop,
+      );
+      assert.equal(
+        await footer.evaluate(
+          (element) =>
+            Math.abs(
+              element.getBoundingClientRect().bottom -
+                element.closest("dialog").getBoundingClientRect().bottom,
+            ) <= 1,
+        ),
+        true,
+      );
+      await confirmation
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      await confirmation.waitFor({ state: "hidden" });
+      await page.waitForFunction(
+        (initial) => window.scrollY === initial,
+        backgroundScroll,
+      );
+      await page.locator("#long-confirmation-fixture").evaluate((element) => {
+        element.replaceChildren(element.querySelector("strong"));
+        element.removeAttribute("id");
+      });
+      await page
+        .locator("#scroll-fixture")
+        .evaluate((element) => element.remove());
+      await launch.click();
+    }
     await confirmation
       .getByRole("button", { name: "Cancel", exact: true })
       .click();

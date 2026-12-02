@@ -1584,17 +1584,14 @@ try {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await p.getByText("Event saved.", { exact: true }).waitFor();
-  await p.waitForFunction(
-    () =>
-      document.querySelector(".inline-event-details")?.dataset.saving !==
-      "true",
-  );
+  await p.locator(".inline-event-details").waitFor({ state: "hidden" });
   assert.equal(
     (await api(owner, "/api/host")).body.events.find((e) => e.id === e1.id)
       .description,
     "Inline event Settings description",
   );
 
+  await click(p, "Settings");
   const layoutBefore = store.get("event", e1.id, host.household);
   await p
     .locator('[data-design-settings] button[popovertarget="settings-design"]')
@@ -1799,7 +1796,7 @@ try {
     .getByRole("button", { name: "Add link", exact: true })
     .click();
   await richField
-    .getByLabel("Link URL or email", { exact: true })
+    .getByRole("textbox", { name: "Link URL or email", exact: true })
     .fill("javascript:alert(1)");
   await richField
     .getByRole("button", { name: "Apply link", exact: true })
@@ -1808,7 +1805,7 @@ try {
     .getByText("Enter a valid website URL or email address.", { exact: true })
     .waitFor();
   await richField
-    .getByLabel("Link URL or email", { exact: true })
+    .getByRole("textbox", { name: "Link URL or email", exact: true })
     .fill("host@example.test");
   await richField
     .getByRole("button", { name: "Apply link", exact: true })
@@ -1818,12 +1815,7 @@ try {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await p.getByText("Event saved.", { exact: true }).waitFor();
-  await p.waitForFunction(
-    () =>
-      document.querySelector(".inline-event-details")?.dataset.saving !==
-      "true",
-  );
-  await p.getByRole("button", { name: "Back", exact: true }).click();
+  await p.locator(".inline-event-details").waitFor({ state: "hidden" });
   const extra = p.locator('[data-event-section="additional-information"]');
   await extra.waitFor();
   assert.equal(await extra.locator("strong").innerText(), "Bring a jacket.");
@@ -1871,12 +1863,7 @@ try {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await p.getByText("Event saved.", { exact: true }).waitFor();
-  await p.waitForFunction(
-    () =>
-      document.querySelector(".inline-event-details")?.dataset.saving !==
-      "true",
-  );
-  await p.getByRole("button", { name: "Back", exact: true }).click();
+  await p.locator(".inline-event-details").waitFor({ state: "hidden" });
   await p.locator(".event-hero").waitFor();
   assert.equal(await extra.count(), 0);
   assert.equal(await p.locator('[data-event-section="menus"]').count(), 1);
@@ -2040,7 +2027,7 @@ try {
     .click();
   await p.getByText("Details saved.", { exact: true }).waitFor();
   assert.equal((await api(owner, "/api/host")).body.household.name, savedName);
-  await p.getByRole("button", { name: "Back", exact: true }).click();
+  await p.locator(".inline-household-details").waitFor({ state: "hidden" });
   await option(p, "Dark Mode");
   await p.waitForFunction(
     () => getComputedStyle(document.body).backgroundColor === "rgb(21, 23, 25)",

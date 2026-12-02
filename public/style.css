@@ -3719,3 +3719,101 @@ body
     break-after: avoid;
   }
 }
+
+.information-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+  margin-block: 0.65em;
+}
+.information-columns[data-information-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.information-column {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.information-input .information-column {
+  border: 1px dashed var(--border-color);
+  padding: 0.5em;
+}
+.information-image {
+  max-width: 100%;
+  margin: 0.4em 0;
+}
+.information-image[data-position="center"] {
+  margin-inline: auto;
+}
+.information-image[data-position="right"] {
+  margin-inline-start: auto;
+}
+.information-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.information-input .information-image {
+  cursor: pointer;
+}
+.information-input [data-selected-image],
+.information-input .information-image:focus-visible {
+  outline: 2px solid var(--accent-color);
+}
+@media screen {
+  .information-input,
+  .information-popup-content,
+  .event-additional-content {
+    container-type: inline-size;
+  }
+  @container (max-width: 420px) {
+    .information-columns[data-information-columns] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+@media print {
+  .information-image {
+    break-inside: avoid;
+  }
+}
+
+@media screen {
+  html:has(dialog[open] .information-popup-content):not(
+      :has(dialog[open].event-popup-page-scroll)
+    ),
+  body:has(dialog[open] .information-popup-content):not(
+      :has(dialog[open].event-popup-page-scroll)
+    ) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body:has(dialog[open].event-popup-page-scroll) {
+    min-height: var(--popup-page-height, 100dvh);
+  }
+  dialog[open]:has(.information-popup-content) {
+    display: flex;
+    flex-direction: column;
+    height: max-content;
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+  }
+  dialog[open]:has(.information-popup-content) > .dialog-body {
+    min-height: 0;
+    overflow: hidden;
+  }
+  dialog[open]:has(.information-popup-content)
+    > :is(.dialog-head, .dialog-foot) {
+    position: static;
+    flex-shrink: 0;
+  }
+  dialog[open].event-popup-page-scroll {
+    position: absolute;
+    inset: var(--popup-top) 0 auto;
+    margin: 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+  dialog[open].event-popup-page-scroll > .dialog-body {
+    overflow: visible;
+  }
+}

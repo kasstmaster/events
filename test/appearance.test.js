@@ -656,7 +656,7 @@ test("Information pop-ups support bounded formatted text, escape user content, a
     [{ text: "Rules", size: 999 }],
     [{ text: "Rules", align: "fixed" }],
     [{ text: "Rules", popup: "Nested" }],
-    [{ text: "Rules", href: "https://example.test" }],
+    [{ text: "Rules", href: "javascript:alert(1)" }],
   ])
     assert.throws(() => informationInput([{ text: "Game", popup }]));
   assert.throws(() =>
@@ -672,4 +672,43 @@ test("Information pop-ups support bounded formatted text, escape user content, a
       })),
     ),
   );
+});
+
+test("rich content preserves linked images and text in columns and rejects unsafe inputs", async () => {
+  const { informationInput, renderInformation, popupContentInput } =
+    await import("../public/event-information.js");
+  const image = {
+    source: "data:image/png;base64,AAAA",
+    alt: 'Map "of" the venue',
+    width: 45,
+    position: "right",
+    href: "https://example.test/map",
+  };
+  const content = [
+    {
+      columns: [
+        [{ image }],
+        [{ text: "Venue", href: "https://example.test/venue" }],
+      ],
+    },
+  ];
+  assert.deepEqual(popupContentInput(content), content);
+  assert.deepEqual(informationInput(content), content);
+  const markup = renderInformation(content);
+  assert.match(markup, /data-information-columns="2"/);
+  assert.match(markup, /data-position="right" style="width:45%"/);
+  assert.match(markup, /href="https:\/\/example.test\/map"/);
+  assert.match(markup, /alt="Map &quot;of&quot; the venue"/);
+  assert.match(markup, /href="https:\/\/example.test\/venue"/);
+  for (const change of [
+    { source: "https://example.test/image.png" },
+    { source: "data:image/svg+xml;base64,AAAA" },
+    { source: "data:image/png;base64," + "A".repeat(400_004) },
+    { href: "javascript:alert(1)" },
+    { width: 101 },
+    { position: "absolute" },
+  ])
+    assert.throws(() => informationInput([{ image: { ...image, ...change } }]));
+  assert.throws(() => informationInput([{ columns: [content, []] }]));
+  assert.throws(() => informationInput([{ columns: [[], null] }]));
 });

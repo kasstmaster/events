@@ -3,6 +3,7 @@ import {
   dateLabel,
   eventIntroduction,
   eventPrintSummary,
+  hasInformation,
   popupRuns,
   renderInformation,
 } from "./event-information.js";
@@ -388,7 +389,7 @@ function confirmEventAction(label, message, action, triggerClass = "") {
 
 function registryAction(registry) {
   const { title, url, confirmation } = registry;
-  if (!popupRuns(confirmation).some((run) => run.text.trim()))
+  if (!hasInformation(popupRuns(confirmation)))
     return ui`<a class="button registry-button" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a>`;
   return confirmEventAction(
     escape(title),
@@ -409,7 +410,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
   const rsvpClass = publicRSVP ? "secondary" : "button";
   const actionItems = {
     rsvp: (publicRSVP ? recipientRSVPOpen(event) : !archived)
-      ? popupRuns(event.rsvpConfirmation).some((run) => run.text.trim())
+      ? hasInformation(popupRuns(event.rsvpConfirmation))
         ? confirmEventAction(
             rsvpLabel,
             event.rsvpConfirmation,
@@ -509,7 +510,7 @@ export function eventPage(
         }</section>`);
   const additional =
     eventInformationOverride ||
-    ((event.information || []).some((run) => run.text.trim())
+    (hasInformation(event.information)
       ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
       : "");
   const plans = {
