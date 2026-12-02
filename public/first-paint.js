@@ -2,6 +2,7 @@ import { addressBookHome, bottom, topbar } from "./browse-ui.js";
 import {
   dateLabel,
   eventIntroduction,
+  popupRuns,
   renderInformation,
 } from "./event-information.js";
 import { C, H, M, ui } from "./ui-runtime.js";
@@ -380,21 +381,44 @@ export const eventHouseholdID = (code) =>
     ? ui`<small class="rsvp-household-id">${C("Household ID")} · <code>${escape(code)}</code></small>`
     : "";
 
+function confirmEventAction(label, message, action, triggerClass = "") {
+  return ui`<button type="button" class="${triggerClass}" aria-haspopup="dialog" data-open-event-confirmation>${label}</button><dialog class="centered-popup" aria-label="${label}" data-event-confirmation><div class="dialog-body"><div class="information-popup-content">${renderInformation(popupRuns(message))}</div></div><div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
+}
+
+function registryAction(registry) {
+  const { title, url, confirmation } = registry;
+  if (!popupRuns(confirmation).some((run) => run.text.trim()))
+    return ui`<a class="button registry-button" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a>`;
+  return confirmEventAction(
+    escape(title),
+    confirmation,
+    ui`<a class="button" href="${escape(url)}" target="_blank" rel="noopener noreferrer" data-confirm-event-action>${C("OK")}</a>`,
+    "registry-button",
+  );
+}
+
 export function eventActions(event, { role, hostOnly, layouts }) {
   const archived = eventHasPassed(event);
+  const publicRSVP = role === "visitor" && hostOnly;
+  const rsvpLabel = C(
+    publicRSVP && event.recipientVerified && recipientHasRSVP(event)
+      ? "Edit RSVP"
+      : "RSVP",
+  );
+  const rsvpClass = publicRSVP ? "secondary" : "button";
   const actionItems = {
-    rsvp:
-      role === "visitor" && hostOnly
-        ? event.recipientVerified
-          ? recipientRSVPOpen(event)
-            ? button("rsvp", C(recipientHasRSVP(event) ? "Edit RSVP" : "RSVP"))
-            : ""
-          : recipientRSVPOpen(event)
-            ? button("rsvp", C("RSVP"))
-            : button("recipient-pages-access", C("View household pages"))
-        : archived
-          ? ""
-          : button("rsvp", C("RSVP"), "", ""),
+    rsvp: (publicRSVP ? recipientRSVPOpen(event) : !archived)
+      ? popupRuns(event.rsvpConfirmation).some((run) => run.text.trim())
+        ? confirmEventAction(
+            rsvpLabel,
+            event.rsvpConfirmation,
+            button("rsvp", C("OK"), "data-confirm-event-action", ""),
+            rsvpClass,
+          )
+        : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
+      : publicRSVP && !event.recipientVerified
+        ? button("recipient-pages-access", C("View household pages"))
+        : "",
     "event-member-pages":
       role === "visitor"
         ? (event.pageMembers || [])
@@ -417,7 +441,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       )
       .join(""),
     registries: (event.registries || []).length
-      ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((r) => ui`<a class="button registry-button" href="${escape(r.url)}" target="_blank" rel="noopener noreferrer">${escape(r.title)}</a>`).join("")}</div>`
+      ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map(registryAction).join("")}</div>`
       : "",
     uploads: event.uploadURL
       ? ui`<a class="button" data-event-edit="uploadURL" href="${escape(event.uploadURL)}" target="_blank" rel="noopener noreferrer">Upload Photos & Videos</a>`

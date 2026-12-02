@@ -12,10 +12,36 @@ export async function requestRecipientAccess(reference, householdID) {
   return data;
 }
 
+// Shared by first paint and hydrated event pages.
+export function bindEventConfirmations() {
+  if (document.gatherEventConfirmationsBound) return;
+  document.gatherEventConfirmationsBound = true;
+  document.addEventListener(
+    "click",
+    (event) => {
+      const trigger = event.target.closest?.("[data-open-event-confirmation]");
+      if (trigger) {
+        trigger.nextElementSibling.showModal();
+        return;
+      }
+      event.target
+        .closest?.("[data-confirm-event-action]")
+        ?.closest("dialog")
+        .close();
+    },
+    true,
+  );
+}
+
 // Runs before the first controls are parsed, even when the module download is
 // slow. Full editors still use their existing handlers and authorization.
-export function startEarlyInteractions(bindMenus, requestAccess) {
+export function startEarlyInteractions(
+  bindMenus,
+  requestAccess,
+  bindConfirmations,
+) {
   bindMenus();
+  bindConfirmations();
   let ready = false;
   let intent, recipient, submission;
   const reads = new Map();
@@ -47,7 +73,10 @@ export function startEarlyInteractions(bindMenus, requestAccess) {
     const [header, main] = [...template.content.cloneNode(true).children];
     const oldHeader = document.querySelector("#app > header");
     const oldMain = document.querySelector("#main");
-    recipient = { oldHeader, oldMain, header, main, target };
+    const returnFocus =
+      target.closest("dialog[data-event-confirmation]")
+        ?.previousElementSibling || target;
+    recipient = { oldHeader, oldMain, header, main, target: returnFocus };
     oldHeader.replaceWith(header);
     oldMain.replaceWith(main);
     main.querySelector("input").focus({ preventScroll: true });
@@ -59,10 +88,12 @@ export function startEarlyInteractions(bindMenus, requestAccess) {
     if (!dialog || dialog.open) return;
     dialog.classList.add("centered-popup");
     dialog.innerHTML =
-      '<div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" class="quiet" data-action="close" aria-label="Close editor">✕</button></div><div class="dialog-body"><p class="information-popup-content"></p></div>';
+      '<div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" class="quiet" data-action="close" aria-label="Close editor">✕</button></div><div class="dialog-body"><div class="information-popup-content"></div></div>';
     dialog.querySelector("h2").textContent = trigger.textContent;
-    dialog.querySelector(".information-popup-content").textContent =
-      trigger.dataset.informationPopup;
+    const content = dialog.querySelector(".information-popup-content");
+    const rich = trigger.querySelector("template");
+    if (rich) content.append(rich.content.cloneNode(true));
+    else content.textContent = trigger.dataset.informationPopup;
     dialog.addEventListener(
       "close",
       () => {

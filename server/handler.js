@@ -75,7 +75,10 @@ import {
   renamePersonalHousehold,
   savePersonalProfile,
 } from "./personal-accounts.js";
-import { informationInput } from "../public/event-information.js";
+import {
+  informationInput,
+  popupContentInput,
+} from "../public/event-information.js";
 import {
   platformAdministrator,
   verifyPlatformLogin,
@@ -382,6 +385,9 @@ function eventInput(input, store, household, existing) {
     }
   }
   const registries = input.registries ?? [];
+  const previousRegistries = new Map(
+    existing?.registries?.map((r) => [r.id, r]),
+  );
   if (!Array.isArray(registries) || registries.length > 50)
     fail(400, "Use up to 50 registries per event.");
   const savedRegistries = registries.map((registry) => {
@@ -407,7 +413,17 @@ function eventInput(input, store, household, existing) {
     const key = text(registry.id || id(), 100, true);
     if (!/^[a-zA-Z0-9-]{1,100}$/.test(key))
       fail(400, "Invalid registry identifier.");
-    return { id: key, title, url: link.href };
+    const confirmation = eventConfirmation(
+      registry.confirmation === undefined
+        ? (previousRegistries.get(key)?.confirmation ?? "")
+        : registry.confirmation,
+    );
+    return {
+      id: key,
+      title,
+      url: link.href,
+      ...(confirmation ? { confirmation } : {}),
+    };
   });
   if (new Set(savedRegistries.map((r) => r.id)).size !== savedRegistries.length)
     fail(400, "Registry identifiers must be unique.");
@@ -487,9 +503,22 @@ function eventInput(input, store, household, existing) {
         JSON.stringify(existing?.reminders || [])
         ? fail(410, "Reminder scheduling is no longer available.")
         : existing?.reminders || [],
+    rsvpConfirmation: eventConfirmation(
+      input.rsvpConfirmation === undefined
+        ? (existing?.rsvpConfirmation ?? "")
+        : input.rsvpConfirmation,
+    ),
     registries: savedRegistries,
   };
 }
+function eventConfirmation(value) {
+  try {
+    return popupContentInput(value);
+  } catch (problem) {
+    fail(400, problem.message);
+  }
+}
+
 export function createHandler({
   store,
   readAsset,

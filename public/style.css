@@ -2947,10 +2947,20 @@ body #app .event-information-invitation .invitation-rsvp span {
 .information-formatting button {
   padding: 8px 10px;
 }
-:is(.information-input, .event-additional-content) strong {
+/* Let nested formatting inherit its enclosing text run instead of restyling
+   each tag with the page's default font and emphasis. */
+:is(.information-input, .event-additional-content, .information-popup-content)
+  :is(span, b, strong, i, em, u, a) {
+  font-family: inherit;
+  font-style: inherit;
+  font-weight: inherit;
+}
+:is(.information-input, .event-additional-content, .information-popup-content)
+  :is(b, strong) {
   font-weight: 700;
 }
-:is(.information-input, .event-additional-content) em {
+:is(.information-input, .event-additional-content, .information-popup-content)
+  :is(i, em) {
   font-style: italic;
 }
 :is(.information-input, .event-additional-content) a {

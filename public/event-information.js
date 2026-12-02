@@ -1,4 +1,4 @@
-import { order } from "./ui-system.js";
+import { fontOptions, order } from "./ui-system.js";
 import { C, ui } from "./ui-runtime.js";
 // Store bounded text runs, never arbitrary HTML. Shared by server and browser.
 const escape = (value) =>
@@ -36,7 +36,26 @@ export function informationLink(value) {
     throw new Error("Enter a valid website URL or email address.");
   return url.href;
 }
-export function informationInput(value = []) {
+export const informationSizes = [10, 13, 16, 18, 24, 32, 48];
+const alignments = ["left", "center", "right", "justify"];
+
+export function popupContentInput(value) {
+  if (typeof value === "string") {
+    if (value.length > 3000 || value.includes("\u0000"))
+      throw new Error("Pop-up text must be 3,000 characters or fewer.");
+    return value.trim() ? value : "";
+  }
+  const runs = informationInput(value, true);
+  if (runs.every((run) => Object.keys(run).length === 1))
+    return runs.map((run) => run.text).join("");
+  return runs;
+}
+
+export function popupRuns(value) {
+  return typeof value === "string" ? [{ text: value }] : value || [];
+}
+
+export function informationInput(value = [], popup = false) {
   if (!Array.isArray(value) || value.length > 500)
     throw new Error("Information must contain at most 500 text sections.");
   let length = 0,
@@ -50,7 +69,16 @@ export function informationInput(value = []) {
       typeof run.text !== "string" ||
       Object.keys(run).some(
         (k) =>
-          !["text", "bold", "italic", "underline", "href", "popup"].includes(k),
+          ![
+            "text",
+            "bold",
+            "italic",
+            "underline",
+            "font",
+            "size",
+            "align",
+            ...(popup ? [] : ["href", "popup"]),
+          ].includes(k),
       ) ||
       ["bold", "italic", "underline"].some(
         (k) => run[k] !== undefined && typeof run[k] !== "boolean",
@@ -58,53 +86,100 @@ export function informationInput(value = []) {
     )
       throw new Error("Choose supported Information text formatting.");
     length += run.text.length;
-    if (length > 10000 || run.text.includes("\u0000"))
-      throw new Error("Information must be 10,000 characters or fewer.");
+    if (length > (popup ? 3000 : 10000) || run.text.includes("\u0000"))
+      throw new Error(
+        popup
+          ? "Pop-up text must be 3,000 characters or fewer."
+          : "Information must be 10,000 characters or fewer.",
+      );
     const next = { text: run.text };
     for (const key of ["bold", "italic", "underline"])
       if (run[key]) next[key] = true;
+    for (const [key, options] of Object.entries({
+      font: fontOptions,
+      size: informationSizes,
+      align: alignments,
+    })) {
+      if (run[key] === undefined) continue;
+      if (!options.includes(run[key]))
+        throw new Error("Choose supported Information text formatting.");
+      next[key] = run[key];
+    }
     if (run.href !== undefined && run.href !== "") {
       if (typeof run.href !== "string")
         throw new Error("Enter a valid website URL or email address.");
       next.href = informationLink(run.href);
     }
     if (run.popup !== undefined && run.popup !== "") {
-      if (
-        typeof run.popup !== "string" ||
-        !run.popup.trim() ||
-        run.popup.length > 3000 ||
-        run.popup.includes("\u0000")
-      )
-        throw new Error("Pop-up text must be 1–3,000 characters.");
-      popupLength += run.popup.length;
+      const content = popupContentInput(run.popup);
+      if (!content) throw new Error("Pop-up text must be 1–3,000 characters.");
+      popupLength += popupRuns(content).reduce(
+        (length, run) => length + run.text.length,
+        0,
+      );
       if (popupLength > 50000)
         throw new Error("Pop-up text is too long across all sections.");
       if (next.href)
         throw new Error(
           "Choose either a link or pop-up text for the same words.",
         );
-      next.popup = run.popup;
+      next.popup = content;
     }
     if (next.text) result.push(next);
   }
   return result.some((run) => run.text.trim()) ? result : [];
 }
 export function renderInformation(value) {
-  return informationInput(value)
-    .map((run) => {
-      let text = escape(run.text);
-      if (run.bold) text = `<strong>${text}</strong>`;
-      if (run.italic) text = `<em>${text}</em>`;
-      if (run.underline) text = `<u>${text}</u>`;
-      if (run.href)
-        text = `<a href="${escape(run.href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-      if (run.popup)
-        text = `<span class="information-popup" role="button" tabindex="0" aria-haspopup="dialog" data-information-popup="${escape(run.popup)}">${text}</span>`;
-      return text;
+  const runs = informationInput(value);
+  const renderRun = (run) => {
+    let text = escape(run.text);
+    if (run.bold) text = `<strong>${text}</strong>`;
+    if (run.italic) text = `<em>${text}</em>`;
+    if (run.underline) text = `<u>${text}</u>`;
+    const style = [
+      run.font && `font-family:${run.font}`,
+      run.size && `font-size:${run.size}px`,
+    ]
+      .filter(Boolean)
+      .join(";");
+    if (style) text = `<span style="${escape(style)}">${text}</span>`;
+    if (run.href)
+      text = `<a href="${escape(run.href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    if (run.popup) {
+      const rich = Array.isArray(run.popup);
+      const data = rich ? JSON.stringify(run.popup) : run.popup;
+      const template = rich
+        ? `<template>${renderInformation(run.popup)}</template>`
+        : "";
+      text = `<span class="information-popup" role="button" tabindex="0" aria-haspopup="dialog" data-information-popup="${escape(data)}"${rich ? " data-rich-popup" : ""}>${text}${template}</span>`;
+    }
+    return text;
+  };
+  if (!runs.some((run) => run.align)) return runs.map(renderRun).join("");
+
+  const lines = [[]];
+  for (const run of runs) {
+    run.text.split("\n").forEach((text, index) => {
+      if (index) lines.push([]);
+      if (text) lines.at(-1).push({ ...run, text });
+    });
+  }
+  return lines
+    .map((line) => {
+      const align = line.find((run) => run.align)?.align;
+      return `<div${align ? ` style="text-align:${align}"` : ""}>${line.map(renderRun).join("") || "<br>"}</div>`;
     })
     .join("");
 }
-export function readInformation(editor) {
+
+function popupFromTrigger(trigger) {
+  if (!trigger) return "";
+  return trigger.hasAttribute("data-rich-popup")
+    ? JSON.parse(trigger.dataset.informationPopup)
+    : trigger.dataset.informationPopup;
+}
+
+export function readInformation(editor, popup = false) {
   const runs = [];
   const emptyLine = (element) =>
     ["DIV", "P"].includes(element?.tagName) &&
@@ -117,7 +192,7 @@ export function readInformation(editor) {
     }
     if (
       node.nodeType !== 1 ||
-      /^(SCRIPT|STYLE|IMG|SVG|IFRAME|OBJECT)$/.test(node.tagName)
+      /^(SCRIPT|STYLE|IMG|SVG|IFRAME|OBJECT|TEMPLATE)$/.test(node.tagName)
     )
       return;
     if (node.tagName === "BR") {
@@ -138,14 +213,26 @@ export function readInformation(editor) {
     if (tag === "U" || node.style.textDecoration.includes("underline"))
       next.underline = true;
     if (node.style.textDecoration === "none") delete next.underline;
-    if (tag === "A") {
+    const font = (
+      node.style.fontFamily || (tag === "FONT" ? node.face : "")
+    ).replace(/["']/g, "");
+    const size = node.style.fontSize.endsWith("px")
+      ? Number.parseFloat(node.style.fontSize)
+      : tag === "FONT"
+        ? informationSizes[Number(node.size) - 1]
+        : undefined;
+    const align = node.style.textAlign || node.getAttribute("align");
+    if (fontOptions.includes(font)) next.font = font;
+    if (informationSizes.includes(size)) next.size = size;
+    if (alignments.includes(align)) next.align = align;
+    if (!popup && tag === "A") {
       try {
         next.href = informationLink(node.getAttribute("href"));
         delete next.popup;
       } catch {}
     }
-    if (node.hasAttribute("data-information-popup")) {
-      next.popup = node.getAttribute("data-information-popup");
+    if (!popup && node.hasAttribute("data-information-popup")) {
+      next.popup = popupFromTrigger(node);
       delete next.href;
     }
     const block = ["DIV", "P"].includes(tag);
@@ -169,14 +256,14 @@ export function readInformation(editor) {
       runs.push({ text: "\n" });
   }
   for (const child of editor.childNodes) walk(child);
-  return informationInput(runs);
+  return informationInput(runs, popup);
 }
 export function bindInformationEditor(doc = document, { showPopup } = {}) {
   const ranges = new WeakMap();
   const viewPopup = (target) => {
     const popup = target.closest?.("[data-information-popup]");
-    if (!popup || popup.closest("[data-information-input]")) return false;
-    showPopup?.(popup.textContent, popup.dataset.informationPopup);
+    if (!popup || popup.closest("[data-rich-text-input]")) return false;
+    showPopup?.(popup.textContent, popupFromTrigger(popup));
     return true;
   };
   doc.addEventListener("click", (event) => viewPopup(event.target));
@@ -192,7 +279,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
   doc.addEventListener("selectionchange", () => {
     const selection = doc.getSelection();
     const editor = selection?.anchorNode?.parentElement?.closest(
-      "[data-information-input]",
+      "[data-rich-text-input]",
     );
     if (editor && selection.rangeCount && editor.contains(selection.focusNode))
       ranges.set(editor, selection.getRangeAt(0).cloneRange());
@@ -202,7 +289,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
       event.preventDefault();
   });
   doc.addEventListener("paste", (event) => {
-    const editor = event.target.closest("[data-information-input]");
+    const editor = event.target.closest("[data-rich-text-input]");
     if (!editor) return;
     event.preventDefault();
     doc.execCommand(
@@ -223,26 +310,29 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
       .click();
   });
   doc.addEventListener("drop", (event) => {
-    if (event.target.closest("[data-information-input]"))
-      event.preventDefault();
+    if (event.target.closest("[data-rich-text-input]")) event.preventDefault();
   });
   doc.addEventListener("click", (event) => {
     const button = event.target.closest("[data-information-action]");
     if (!button) return;
     event.preventDefault();
     const field = button.closest("[data-information-editor]"),
-      editor = field.querySelector("[data-information-input]"),
-      controls = field.querySelector("[data-information-links]"),
-      input = controls.querySelector("input"),
-      error = field.querySelector("[data-information-error]"),
-      popupControls = field.querySelector("[data-information-popups]"),
-      popupInput = popupControls?.querySelector("textarea");
+      editor = field.querySelector(":scope > [data-rich-text-input]"),
+      controls = field.querySelector(":scope > [data-information-links]"),
+      input = controls?.querySelector("input"),
+      error = field.querySelector(":scope > [data-information-error]"),
+      popupControls = field.querySelector(":scope > [data-information-popups]"),
+      popupInput = popupControls?.querySelector("[data-rich-text-input]");
     const action = button.dataset.informationAction;
     if (
       ![
         "bold",
         "italic",
         "underline",
+        "justifyLeft",
+        "justifyCenter",
+        "justifyRight",
+        "justifyFull",
         "link",
         "unlink",
         "apply-link",
@@ -266,9 +356,9 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
         range.startContainer.nodeType === 1
           ? range.startContainer
           : range.startContainer.parentElement;
-      popupInput.value =
-        node.closest?.("[data-information-popup]")?.dataset.informationPopup ||
-        "";
+      popupInput.innerHTML = renderInformation(
+        popupRuns(popupFromTrigger(node.closest("[data-information-popup]"))),
+      );
       controls.hidden = true;
       popupControls.hidden = false;
       popupInput.focus();
@@ -279,16 +369,20 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
       editor.focus();
       return;
     }
-    if (
-      action === "apply-popup" &&
-      (!popupInput.value.trim() || popupInput.value.length > 3000)
-    ) {
-      error.textContent = "Pop-up text must be 1–3,000 characters.";
-      popupInput.focus();
-      return;
+    let popupContent;
+    if (action === "apply-popup") {
+      try {
+        popupContent = popupContentInput(readInformation(popupInput, true));
+        if (!popupContent)
+          throw new Error("Pop-up text must be 1–3,000 characters.");
+      } catch (problem) {
+        error.textContent = problem.message;
+        popupInput.focus();
+        return;
+      }
     }
     if (action === "link") {
-      popupControls.hidden = true;
+      if (popupControls) popupControls.hidden = true;
       controls.hidden = false;
       input.value = "";
       input.focus();
@@ -333,15 +427,30 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
         error.textContent = "Highlight the words to format first.";
         return;
       }
+      if (action === "apply-popup" || action === "remove-popup") {
+        const container = range.commonAncestorContainer;
+        const trigger = (
+          container.nodeType === 1 ? container : container.parentElement
+        ).closest("[data-information-popup]");
+        if (trigger && range.toString() === trigger.textContent)
+          range.selectNode(trigger);
+      }
       const fragment = range.extractContents();
+      for (const template of fragment.querySelectorAll("template"))
+        template.remove();
       for (const node of [
         ...fragment.querySelectorAll("a,[data-information-popup]"),
       ])
         node.replaceWith(...node.childNodes);
       const wrapper = doc.createElement(action === "apply-link" ? "a" : "span");
       if (action === "apply-link") wrapper.setAttribute("href", href);
-      if (action === "apply-popup")
-        wrapper.dataset.informationPopup = popupInput.value;
+      if (action === "apply-popup") {
+        wrapper.className = "information-popup";
+        if (Array.isArray(popupContent)) {
+          wrapper.dataset.richPopup = "";
+          wrapper.dataset.informationPopup = JSON.stringify(popupContent);
+        } else wrapper.dataset.informationPopup = popupContent;
+      }
       if (action === "remove-popup") wrapper.dataset.informationPopup = "";
       wrapper.append(fragment);
       range.insertNode(wrapper);
@@ -352,8 +461,29 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
       selection.addRange(updated);
       ranges.set(editor, updated.cloneRange());
       controls.hidden = true;
-      popupControls.hidden = true;
-    } else doc.execCommand(action, false);
+      if (popupControls) popupControls.hidden = true;
+    } else {
+      doc.execCommand("styleWithCSS", false, false);
+      doc.execCommand(action, false);
+    }
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  doc.addEventListener("change", (event) => {
+    const control = event.target.closest("[data-information-format]");
+    if (!control?.value) return;
+    const editor = control
+      .closest("[data-information-editor]")
+      .querySelector(":scope > [data-rich-text-input]");
+    const range = ranges.get(editor);
+    editor.focus();
+    if (range && editor.contains(range.commonAncestorContainer)) {
+      const selection = doc.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    doc.execCommand("styleWithCSS", false, false);
+    doc.execCommand(control.dataset.informationFormat, false, control.value);
+    control.selectedIndex = 0;
     editor.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }

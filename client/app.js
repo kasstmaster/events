@@ -1,4 +1,7 @@
-import { requestRecipientAccess } from "/early-interactions.js";
+import {
+  bindEventConfirmations,
+  requestRecipientAccess,
+} from "/early-interactions.js";
 import {
   adminHomeContent,
   adminTopbar,
@@ -39,6 +42,8 @@ import {
   dateLabel,
   eventInformation,
   renderInformation,
+  informationSizes,
+  popupRuns,
   readInformation,
   bindInformationEditor,
 } from "/event-information.js";
@@ -70,13 +75,18 @@ import {
   appearanceKeys,
   independentAppearanceKeys,
   appearancePreset,
+  fontOptions,
 } from "/ui-system.js";
 import { icon } from "/icons.js";
 import { suggestLabel } from "/household-address.js";
 bindBrowseMenus();
+bindEventConfirmations();
 bindInformationEditor(document, {
   showPopup: (title, text) =>
-    modal(title, `<p class="information-popup-content">${escape(text)}</p>`),
+    modal(
+      title,
+      `<div class="information-popup-content">${renderInformation(popupRuns(text))}</div>`,
+    ),
 });
 const $ = (selector) => document.querySelector(selector);
 const escape = (value) =>
@@ -2279,16 +2289,28 @@ function readMenuRows(form) {
   }));
 }
 function registryRow(registry = {}) {
-  return ui`<div class="registry-row" data-registry-id="${registry.id || crypto.randomUUID()}">${field(H("Registry title"), "registryTitle", registry.title || "", "text", 'required maxlength="100" placeholder="Wedding Registry"')}${field(H("Registry URL"), "registryUrl", registry.url || "", "url", 'required maxlength="2048" placeholder="https://…"')}<div class="row">${button("registry-up", H("↑ Move up"), 'aria-label="Move registry up"', "quiet")}${button("registry-down", H("↓ Move down"), 'aria-label="Move registry down"', "quiet")}${button("remove-registry", H("Remove registry"), "", "quiet")}</div></div>`;
+  return ui`<div class="registry-row" data-registry-id="${registry.id || crypto.randomUUID()}">${field(H("Registry title"), "registryTitle", registry.title || "", "text", 'required maxlength="100" placeholder="Wedding Registry"')}${field(H("Registry URL"), "registryUrl", registry.url || "", "url", 'required maxlength="2048" placeholder="https://…"')}${informationEditor(popupRuns(registry.confirmation), "Registry confirmation message (optional)", true)}<div class="row">${button("registry-up", H("↑ Move up"), 'aria-label="Move registry up"', "quiet")}${button("registry-down", H("↓ Move down"), 'aria-label="Move registry down"', "quiet")}${button("remove-registry", H("Remove registry"), "", "quiet")}</div></div>`;
 }
-function informationEditor(value = []) {
-  return ui`<fieldset data-information-editor><legend>Information · optional</legend><div class="row information-formatting" role="toolbar" aria-label="${H("Information formatting")}">${[
+function informationEditor(
+  value = [],
+  label = "Information text",
+  popup = false,
+) {
+  return ui`<fieldset data-information-editor><legend>${C(popup ? label : "Information · optional")}</legend><div class="row information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : "Information formatting")}">${[
     ["bold", "Bold"],
     ["italic", "Italic"],
     ["underline", "Underline"],
-    ["popup", "Pop-up text"],
-    ["link", "Add link"],
-    ["unlink", "Remove link"],
+    ["justifyLeft", "Left"],
+    ["justifyCenter", "Center"],
+    ["justifyRight", "Right"],
+    ["justifyFull", "Justify"],
+    ...(!popup
+      ? [
+          ["popup", "Pop-up text"],
+          ["link", "Add link"],
+          ["unlink", "Remove link"],
+        ]
+      : []),
   ]
     .map(
       ([action, label]) =>
@@ -2296,7 +2318,7 @@ function informationEditor(value = []) {
     )
     .join(
       "",
-    )}</div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div><div data-information-popups hidden><label>${C("Pop-up text")}<textarea maxlength="3000" rows="5" aria-label="${H("Pop-up text")}"></textarea></label><div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div><div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H("Information text")}" data-information-input data-host-content>${renderInformation(value)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size, index) => `<option value="${index + 1}">${size} px</option>`).join("")}</select></div>${!popup ? ui`<div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div><div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : "data-information-input"} data-host-content>${renderInformation(value)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -2313,7 +2335,7 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const information = ui`${informationEditor(e.information)}`;
   const deadline = field(H("RSVP deadline"), "deadline", e.deadline, "date");
   const dateAndLocation = ui`<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${grouped ? "" : deadline}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}`;
-  const rsvp = ui`<label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
+  const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div><label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
   const photos = ui`${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}`;
   const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
@@ -2742,12 +2764,22 @@ async function submit(form) {
         hideGuestTotals: data.has("hideGuestTotals"),
         customItemsEnabled: data.has("customItemsEnabled"),
         saveCustomItems: data.has("saveCustomItems"),
+        rsvpConfirmation: readInformation(
+          form.querySelector(
+            "[data-rsvp-confirmation] [data-confirmation-input]",
+          ),
+          true,
+        ),
         uploadURL: value.uploadURL,
         viewURL: value.viewURL,
         registries: [...form.querySelectorAll(".registry-row")].map((row) => ({
           id: row.dataset.registryId,
           title: row.querySelector("[name=registryTitle]").value,
           url: row.querySelector("[name=registryUrl]").value,
+          confirmation: readInformation(
+            row.querySelector("[data-confirmation-input]"),
+            true,
+          ),
         })),
         design: e.design || {},
         invited: data.getAll("invited"),

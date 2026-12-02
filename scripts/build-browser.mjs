@@ -2,6 +2,7 @@
 import { build, transform } from "esbuild";
 import { bindBrowseMenus } from "../public/browse-ui.js";
 import {
+  bindEventConfirmations,
   requestRecipientAccess,
   startEarlyInteractions,
 } from "../public/early-interactions.js";
@@ -87,7 +88,7 @@ for (const entry of ["auth-bootstrap", "app"]) {
 // Compile the inline entry at build time so Worker bundling cannot insert
 // references to server-only helpers into the executable browser source.
 const { code: earlyScript } = await transform(
-  `(${startEarlyInteractions.toString()})(${bindBrowseMenus.toString()},${requestRecipientAccess.toString()});`,
+  `(${startEarlyInteractions.toString()})(${bindBrowseMenus.toString()},${requestRecipientAccess.toString()},${bindEventConfirmations.toString()});`,
   { target: "es2022", minify: true },
 );
 if (Buffer.byteLength(earlyScript) > 10000 || /<\/script/i.test(earlyScript))

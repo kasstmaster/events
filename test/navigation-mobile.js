@@ -1764,7 +1764,9 @@ try {
     "optional Information, selected-text formatting, email links and empty sections",
   );
   await click(p, "Settings");
-  const richField = p.locator("[data-information-editor]"),
+  const richField = p.locator("[data-information-editor]").filter({
+      has: p.locator("[data-information-input]"),
+    }),
     richInput = richField.getByRole("textbox", {
       name: "Information text",
       exact: true,

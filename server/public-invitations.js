@@ -144,6 +144,7 @@ export function publicEventView(
     "icon",
     "information",
     "registries",
+    "rsvpConfirmation",
     "uploadURL",
     "viewURL",
     "informationLayout",
