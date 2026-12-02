@@ -33,7 +33,7 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
       const selectors = [
         ".top-shell",
         ".toolbar",
-        "#main h1",
+        "#main h1:not(.event-print-summary h1)",
         "#main :is([data-event-actions], .home-workspace-cards)",
       ];
       const theme = getComputedStyle(document.documentElement);
