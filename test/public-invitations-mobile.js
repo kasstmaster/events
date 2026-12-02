@@ -43,7 +43,11 @@ const event = store.put("event", "synthetic-event", host.household, {
   menu: [],
   registries: [],
   rsvpConfirmation: [
-    { text: "Please check your plans before responding.", bold: true },
+    {
+      text: "Please check your plans before responding.",
+      bold: true,
+      size: 41,
+    },
   ],
   information: [{ text: "Printed parking and arrival information." }],
   notes: "Never public",
@@ -175,6 +179,14 @@ try {
       .locator("strong")
       .getByText("Please check your plans before responding.")
       .waitFor();
+    const confirmationTextSize = await confirmation
+      .locator("strong")
+      .evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).fontSize),
+      );
+    if (width === 390)
+      assert.ok(confirmationTextSize >= 30 && confirmationTextSize < 41);
+    else assert.equal(confirmationTextSize, 41);
     assert.equal(await page.locator('[name="householdID"]').count(), 0);
     if (width <= 768) {
       const body = confirmation.locator(".dialog-body");
@@ -194,7 +206,7 @@ try {
           getComputedStyle(document.documentElement).overflowY === "hidden",
       }));
       assert.deepEqual(short, { canScroll: false, locked: true });
-      assert.ok((await confirmation.boundingBox()).height < 300);
+      assert.ok((await confirmation.boundingBox()).height < 900 - 32);
       assert.equal(await page.evaluate(() => window.scrollY), backgroundScroll);
       const message = body.locator(".information-popup-content");
       await message.evaluate((element) => {

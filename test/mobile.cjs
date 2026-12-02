@@ -211,9 +211,12 @@ const { existsSync, mkdirSync } = require("node:fs");
     await formatting
       .getByRole("combobox", { name: "Text font" })
       .selectOption("Georgia");
-    await formatting
-      .getByRole("combobox", { name: "Text size" })
-      .selectOption("5");
+    const textSize = formatting.getByRole("combobox", { name: "Text size" });
+    assert.deepEqual(await textSize.locator("option").allTextContents(), [
+      "Text size",
+      ...Array.from({ length: 39 }, (_, index) => 10 + index + " px"),
+    ]);
+    await textSize.selectOption("11");
     await formatting
       .getByRole("button", { name: "Center", exact: true })
       .click();
@@ -237,7 +240,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       "700",
       "italic",
       "Georgia",
-      "24px",
+      "11px",
       "center",
       true,
     ]);
@@ -355,7 +358,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       "700",
       "italic",
       "Georgia",
-      "24px",
+      "11px",
       "center",
       true,
     ]);
