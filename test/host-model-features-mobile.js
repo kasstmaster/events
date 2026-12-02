@@ -16,6 +16,29 @@ import {
   publicEventReference,
   recipientHouseholdID,
 } from "../server/public-invitations.js";
+async function assertSettingsButtonStyle(section, popupID, action) {
+  const styles = await section
+    .locator(
+      `button[popovertarget="${popupID}"], button[data-action="${action}"]`,
+    )
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        return [
+          style.backgroundColor,
+          style.border,
+          style.borderRadius,
+          style.color,
+          style.font,
+          style.padding,
+          style.textAlign,
+        ];
+      }),
+    );
+  assert.equal(styles.length, 2);
+  assert.deepEqual(styles[0], styles[1]);
+}
+
 const origin = "http://127.0.0.1:3246",
   password = "Synthetic-native-feature-password",
   store = new Store();
@@ -431,7 +454,14 @@ try {
           .then((items) => items.filter((item) => labels.includes(item))),
         labels,
       );
-      await settings.locator('summary[aria-label="Sign Out"]').click();
+      await assertSettingsButtonStyle(
+        settings,
+        "settings-sign-out",
+        "host-account",
+      );
+      await settings
+        .locator('button[popovertarget="settings-sign-out"]')
+        .click();
       const signOut = settings.getByRole("menu", { name: "Sign Out menu" });
       assert.deepEqual(await signOut.getByRole("menuitem").allTextContents(), [
         "Sign Out",
@@ -614,6 +644,16 @@ try {
           panel.nextElementSibling.getBoundingClientRect().top,
       ),
     );
+    await assertSettingsButtonStyle(
+      eventSettings,
+      "settings-design",
+      "delete-event",
+    );
+    await assertSettingsButtonStyle(
+      eventSettings,
+      "settings-sign-out",
+      "delete-event",
+    );
     if (width === 390) {
       assert.equal(
         await eventSettings
@@ -629,7 +669,9 @@ try {
           .count(),
         1,
       );
-      await eventSettings.locator('summary[aria-label="Design"]').click();
+      await eventSettings
+        .locator('button[popovertarget="settings-design"]')
+        .click();
       const design = eventSettings.getByRole("menu", { name: "Design menu" });
       assert.deepEqual(await design.getByRole("menuitem").allTextContents(), [
         "Default Mode",

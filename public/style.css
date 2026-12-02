@@ -3653,15 +3653,9 @@ body
   overflow: visible;
 }
 
-.browse-row-content .settings-popup {
-  width: 100%;
-}
-.browse-row-content .settings-popup > summary {
-  width: 100%;
-  justify-content: flex-start;
-}
-.browse-row-content .settings-popup > summary svg {
-  display: none;
+.settings-popup > [popover] {
+  margin: 0;
+  color: inherit;
 }
 .event-page-button-fields > div {
   margin-block: var(--action-gap);

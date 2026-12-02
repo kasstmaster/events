@@ -1554,7 +1554,7 @@ try {
     .click();
   await click(p, "Settings");
   const designMenu = p.locator(
-    '[data-event-design-settings] summary[aria-label="Design"]',
+    '[data-event-design-settings] button[popovertarget="settings-design"]',
   );
   await designMenu.click();
   assert.deepEqual(
@@ -1593,7 +1593,9 @@ try {
 
   const layoutBefore = store.get("event", e1.id, host.household);
   await p
-    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .locator(
+      '[data-event-design-settings] button[popovertarget="settings-design"]',
+    )
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   const layoutEditor = p.locator(".event-layout-editor");
@@ -1612,7 +1614,9 @@ try {
     .click();
   assert.deepEqual(store.get("event", e1.id, host.household), layoutBefore);
   await p
-    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .locator(
+      '[data-event-design-settings] button[popovertarget="settings-design"]',
+    )
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions
@@ -1720,7 +1724,9 @@ try {
   await click(p, "Cancel");
   await click(p, "Settings");
   await p
-    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .locator(
+      '[data-event-design-settings] button[popovertarget="settings-design"]',
+    )
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
