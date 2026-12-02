@@ -174,6 +174,15 @@ try {
       name: "RSVP",
       exact: true,
     });
+    if (width <= 768) {
+      await page.evaluate(() => {
+        const spacer = document.createElement("div");
+        spacer.id = "scroll-fixture";
+        spacer.style.height = "1000vh";
+        document.querySelector("#main").append(spacer);
+        window.scrollTo(0, 48);
+      });
+    }
     await launch.click();
     await confirmation
       .locator("strong")
@@ -191,13 +200,8 @@ try {
     if (width <= 768) {
       const body = confirmation.locator(".dialog-body");
       const footer = confirmation.locator(".dialog-foot");
-      await page.evaluate(() => {
-        const spacer = document.createElement("div");
-        spacer.id = "scroll-fixture";
-        spacer.style.height = "200vh";
-        document.querySelector("#main").append(spacer);
-      });
       const backgroundScroll = await page.evaluate(() => window.scrollY);
+      assert.ok(backgroundScroll > 0);
       await page.mouse.move(5, 5);
       await page.mouse.wheel(0, 500);
       const short = await body.evaluate((element) => ({
@@ -220,10 +224,7 @@ try {
       );
       await page.mouse.move(width / 2, 300);
       await page.mouse.wheel(0, 600);
-      await page.waitForFunction(
-        (initial) => window.scrollY > initial,
-        backgroundScroll,
-      );
+      await page.waitForFunction(() => window.scrollY > 0);
       assert.equal(await body.evaluate((element) => element.scrollTop), 0);
       assert.equal(
         await body.evaluate((element) => getComputedStyle(element).overflowY),
@@ -234,6 +235,20 @@ try {
           (element) => element.getBoundingClientRect().top,
         )) < startingTop,
       );
+      assert.ok(Math.abs(startingTop - 16) <= 1);
+      await page.mouse.wheel(0, 20000);
+      await page.waitForFunction(
+        () =>
+          window.scrollY ===
+          document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const endGap = await confirmation.evaluate(
+        (element) =>
+          window.innerHeight - element.getBoundingClientRect().bottom,
+      );
+      assert.ok(Math.abs(endGap - 16) <= 1, `Bottom gap: ${endGap}px`);
+      await page.mouse.wheel(0, -20000);
+      await page.waitForFunction(() => window.scrollY === 0);
       assert.equal(
         await footer.evaluate(
           (element) =>

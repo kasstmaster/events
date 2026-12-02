@@ -29,7 +29,7 @@ export function bindEventConfirmations() {
     window.removeEventListener("resize", update.layout);
     const usedPageScroll = dialog.classList.contains("event-popup-page-scroll");
     dialog.classList.remove("event-popup-page-scroll");
-    dialog.style.removeProperty("--popup-top");
+    root.style.removeProperty("--popup-background-top");
     root.style.removeProperty("--popup-page-height");
     if (usedPageScroll && dialog.isConnected) window.scrollTo(0, update.start);
   }
@@ -68,13 +68,14 @@ export function bindEventConfirmations() {
         const wasTall = dialog.classList.contains("event-popup-page-scroll");
         dialog.classList.toggle("event-popup-page-scroll", tall);
         if (tall) {
-          dialog.style.setProperty("--popup-top", start + 16 + "px");
+          root.style.setProperty("--popup-background-top", -start + "px");
           root.style.setProperty(
             "--popup-page-height",
-            start + height + 32 + "px",
+            Math.ceil(dialog.getBoundingClientRect().height) + 32 + "px",
           );
+          if (!wasTall) window.scrollTo(0, 0);
         } else if (wasTall) {
-          dialog.style.removeProperty("--popup-top");
+          root.style.removeProperty("--popup-background-top");
           root.style.removeProperty("--popup-page-height");
           window.scrollTo(0, start);
         }
