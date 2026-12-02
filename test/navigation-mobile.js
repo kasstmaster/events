@@ -1799,7 +1799,7 @@ try {
     .getByRole("button", { name: "Add link", exact: true })
     .click();
   await richField
-    .getByLabel("Link URL or email", { exact: true })
+    .getByRole("textbox", { name: "Link URL or email", exact: true })
     .fill("javascript:alert(1)");
   await richField
     .getByRole("button", { name: "Apply link", exact: true })
@@ -1808,7 +1808,7 @@ try {
     .getByText("Enter a valid website URL or email address.", { exact: true })
     .waitFor();
   await richField
-    .getByLabel("Link URL or email", { exact: true })
+    .getByRole("textbox", { name: "Link URL or email", exact: true })
     .fill("host@example.test");
   await richField
     .getByRole("button", { name: "Apply link", exact: true })
