@@ -3639,3 +3639,83 @@ body
 .event-page-button-fields > div {
   margin-block: var(--action-gap);
 }
+
+.event-print-summary {
+  display: none;
+}
+
+@media print {
+  body:has(.event-print-summary) {
+    background: white !important;
+  }
+  #main:has(> .event-print-summary) {
+    display: block;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  #main:has(> .event-print-summary),
+  #main:has(> .event-print-summary) * {
+    color: black !important;
+    -webkit-text-fill-color: black !important;
+    -webkit-text-stroke: 0 !important;
+    text-shadow: none !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 11pt !important;
+    line-height: 1.35 !important;
+  }
+  #main:has(> .event-print-summary)::before,
+  #main:has(> .event-print-summary)::after,
+  #main:has(> .event-print-summary) *::before,
+  #main:has(> .event-print-summary) *::after {
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  #main:has(> .event-print-summary) > .event-hero,
+  #main:has(> .event-print-summary) #page-settings {
+    display: none !important;
+  }
+  #main:has(> .event-print-summary)
+    > :is(.event-print-summary, [data-event-section]) {
+    display: block;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0 0 12pt;
+    padding: 0;
+    overflow: visible;
+    break-inside: auto;
+    break-before: auto;
+    break-after: auto;
+  }
+  #main .event-print-summary {
+    text-align: left;
+  }
+  #main .event-print-summary :is(h1, h2, p) {
+    margin: 0 0 4pt;
+    padding: 0;
+    font-style: normal !important;
+    font-weight: normal !important;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #main .event-print-summary h1 {
+    font-size: 15pt !important;
+    font-weight: bold !important;
+  }
+  #main .event-print-summary h2 {
+    margin-top: 8pt;
+    font-weight: bold !important;
+  }
+  #main:has(> .event-print-summary) :is(h1, h2, h3) {
+    break-after: avoid;
+  }
+}

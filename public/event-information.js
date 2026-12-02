@@ -525,6 +525,10 @@ export function eventIntroduction(event, layout = [], item = "") {
     .join("")}</section>`;
 }
 
+export function eventPrintSummary(event) {
+  return ui`<section class="event-print-summary"><h1>${escape(event.title)}</h1>${event.description ? `<p>${escape(event.description)}</p>` : ""}<h2>When</h2><p>${escape(dateLabel(event.date))}${event.time ? `<br>${escape(event.time)}` : ""}</p>${event.address ? ui`<h2>Where</h2><p>${escape(event.address)}</p>` : ""}${event.deadline ? ui`<h2>RSVP By</h2><p>${escape(dateLabel(event.deadline))}</p>` : ""}</section>`;
+}
+
 export const dateLabel = (value) =>
   value
     ? new Intl.DateTimeFormat(undefined, {
