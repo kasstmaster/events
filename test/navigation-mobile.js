@@ -1554,7 +1554,7 @@ try {
     .click();
   await click(p, "Settings");
   const designMenu = p.locator(
-    '[data-event-design-settings] button[popovertarget="settings-design"]',
+    '[data-design-settings] button[popovertarget="settings-design"]',
   );
   await designMenu.click();
   assert.deepEqual(
@@ -1593,9 +1593,7 @@ try {
 
   const layoutBefore = store.get("event", e1.id, host.household);
   await p
-    .locator(
-      '[data-event-design-settings] button[popovertarget="settings-design"]',
-    )
+    .locator('[data-design-settings] button[popovertarget="settings-design"]')
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   const layoutEditor = p.locator(".event-layout-editor");
@@ -1614,9 +1612,7 @@ try {
     .click();
   assert.deepEqual(store.get("event", e1.id, host.household), layoutBefore);
   await p
-    .locator(
-      '[data-event-design-settings] button[popovertarget="settings-design"]',
-    )
+    .locator('[data-design-settings] button[popovertarget="settings-design"]')
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions
@@ -1724,9 +1720,7 @@ try {
   await click(p, "Cancel");
   await click(p, "Settings");
   await p
-    .locator(
-      '[data-event-design-settings] button[popovertarget="settings-design"]',
-    )
+    .locator('[data-design-settings] button[popovertarget="settings-design"]')
     .click();
   await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
@@ -1943,7 +1937,10 @@ try {
       0,
       "Pages with no unique options omit the three-dot menu",
     );
-    assert.equal(await p.locator("#top-navigation .mode-option").count(), 0);
+    assert.equal(
+      await p.locator("#top-navigation [data-design-settings]").count(),
+      0,
+    );
     assert.equal(await p.locator('.toolbar [data-action="share"]').count(), 0);
     assert.equal(
       await p.locator('.toolbar [data-action="share-details"]').count(),
@@ -1951,48 +1948,21 @@ try {
     );
     await p.locator('.toolbar [data-action="settings"]').waitFor();
     await click(p, "Settings");
-    assert.deepEqual(
-      await p
-        .locator(".page-appearance-settings .mode-option")
-        .allTextContents(),
-      ["Light Mode", "Dark Mode", "Custom Mode", "Copy Formatting"],
+    const design = p.locator(
+      '[data-design-settings] button[popovertarget="settings-design"]',
     );
-    assert.equal(
-      await p
-        .locator(".page-appearance-settings.panel,.settings-details.panel")
-        .count(),
-      0,
-    );
-    const modeRow = p.locator(".page-appearance-settings");
-    assert.equal(await modeRow.locator("button svg").count(), 0);
-    assert.equal(await modeRow.locator(".browse-row-icon svg").count(), 4);
-    assert.equal(
-      await modeRow.evaluate(
-        (el) =>
-          el.previousElementSibling.querySelector(
-            "[data-action=family-members]",
-          ) !== null,
-      ),
-      true,
-    );
+    const menu = p.getByRole("menu", { name: "Design menu" });
     const originalWidth = p.viewportSize().width;
     for (const width of [390, 1440]) {
       await p.setViewportSize({ width, height: 900 });
-      assert.equal(
-        await modeRow
-          .locator(".settings-mode-row")
-          .evaluate(
-            (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
-          ),
-        4,
-      );
-      assert.ok(
-        await modeRow.evaluate((el) => el.scrollWidth <= el.clientWidth),
-      );
-      await p.screenshot({
-        path: `test-results/settings-mode-row-${width}.png`,
-        fullPage: true,
-      });
+      await design.click();
+      assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
+        "Light Mode",
+        "Dark Mode",
+        "Custom Mode",
+        "Copy Formatting",
+      ]);
+      await design.click();
     }
     await p.setViewportSize({ width: originalWidth, height: 900 });
     assert.ok(
@@ -2081,10 +2051,7 @@ try {
   await click(p, "Family Workspace");
   await offered();
   await click(p, "Settings");
-  assert.equal(
-    await p.locator(".page-appearance-settings .mode-option").count(),
-    4,
-  );
+  await p.getByRole("button", { name: "Design", exact: true }).waitFor();
   await p.getByRole("button", { name: "Back", exact: true }).click();
   await click(p, "Home");
   await p

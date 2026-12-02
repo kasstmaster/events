@@ -445,7 +445,6 @@ try {
         "Household Details",
         "Workspace Notification Settings",
         "Change Password",
-        "Family Members",
       ];
       assert.deepEqual(
         await page
@@ -453,6 +452,28 @@ try {
           .allTextContents()
           .then((items) => items.filter((item) => labels.includes(item))),
         labels,
+      );
+      await assertSettingsButtonStyle(
+        settings,
+        "settings-design",
+        "host-account",
+      );
+      await settings
+        .getByRole("button", { name: "Design", exact: true })
+        .click();
+      const homeDesign = settings.getByRole("menu", { name: "Design menu" });
+      assert.deepEqual(
+        await homeDesign.getByRole("menuitem").allTextContents(),
+        ["Light Mode", "Dark Mode", "Custom Mode", "Copy Formatting"],
+      );
+      await settings
+        .getByRole("button", { name: "Design", exact: true })
+        .click();
+      assert.equal(
+        await settings
+          .getByRole("button", { name: "Family Members", exact: true })
+          .count(),
+        0,
       );
       await assertSettingsButtonStyle(
         settings,
@@ -468,7 +489,7 @@ try {
         "Sign Out of Other Devices",
       ]);
       await signOut.getByRole("menuitem").first().press("Escape");
-      for (const label of labels.slice(0, 4)) {
+      for (const label of labels) {
         await page.getByRole("button", { name: label, exact: true }).click();
         await details
           .getByRole("heading", { name: label, exact: true })
@@ -480,6 +501,16 @@ try {
         assert.ok(await page.evaluate(() => scrollY > 0), label);
         assert.equal(await page.locator("dialog[open]").count(), 0);
         if (label === "Household Details") {
+          await details
+            .getByRole("button", { name: "Family Members", exact: true })
+            .click();
+          await details
+            .getByRole("heading", { name: "Family Members", exact: true })
+            .waitFor();
+          await details
+            .getByLabel("Family household name", { exact: true })
+            .waitFor();
+
           const logo = details.getByRole("img", {
             name: "Current family logo",
           });
@@ -550,6 +581,12 @@ try {
             /M5 10h14v11/,
           );
       }
+      await settings
+        .getByRole("button", { name: "Household Details", exact: true })
+        .click();
+      await details
+        .getByRole("button", { name: "Family Members", exact: true })
+        .click();
       await details
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
@@ -669,6 +706,9 @@ try {
           .count(),
         1,
       );
+      await eventSettings
+        .getByRole("button", { name: "Delete", exact: true })
+        .waitFor();
       await eventSettings
         .locator('button[popovertarget="settings-design"]')
         .click();

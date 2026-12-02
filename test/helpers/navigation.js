@@ -12,9 +12,7 @@ export async function clickNavigation(page, label) {
       "Copy Formatting",
     ].includes(label)
   ) {
-    const settings = page.locator(
-      ".page-appearance-settings, [data-event-design-settings]",
-    );
+    const settings = page.locator("[data-design-settings]");
     if (!(await settings.count())) await clickNavigation(page, "Settings");
     const name = [
       "Light Mode",
@@ -24,13 +22,8 @@ export async function clickNavigation(page, label) {
     ].includes(label)
       ? label
       : "Custom Mode";
-    const design = settings.locator('button[popovertarget="settings-design"]');
-    if (await design.count()) {
-      await design.click();
-      await settings.getByRole("menuitem", { name, exact: true }).click();
-    } else {
-      await settings.getByRole("button", { name, exact: true }).click();
-    }
+    await settings.getByRole("button", { name: "Design", exact: true }).click();
+    await settings.getByRole("menuitem", { name, exact: true }).click();
     if (["Light Mode", "Dark Mode", "Default Mode"].includes(label))
       await settings.waitFor({ state: "hidden" });
     else if (label !== "Copy Formatting")

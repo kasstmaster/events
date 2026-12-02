@@ -2629,38 +2629,6 @@ body.card-editor-active #app > header.appearance-active {
   );
 }
 
-/* Settings modes share the management rows, without separate panels. */
-.page-appearance-settings {
-  display: block;
-}
-.settings-mode-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: 100%;
-  gap: var(--action-gap);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.settings-mode-row > .browse-row {
-  padding: 0;
-  border: 0;
-  gap: 8px;
-  min-width: 0;
-}
-.settings-mode-row .browse-row-content {
-  min-width: 0;
-  width: 100%;
-}
-.settings-mode-row .browse-row-actions:empty {
-  display: none;
-}
-.settings-mode-row .mode-option {
-  min-width: 0;
-  width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .settings-signout:has(> :nth-child(2)) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2677,16 +2645,6 @@ body.card-editor-active #app > header.appearance-active {
   margin-top: 20px;
   padding: 0 16px;
 }
-@media (max-width: 480px) {
-  .settings-mode-row > .browse-row {
-    flex-direction: column;
-    text-align: center;
-  }
-  .settings-mode-row .mode-option {
-    text-align: center;
-  }
-}
-
 /* Bottom actions retain the scope of their originating page. */
 .toolbar > :is(.nav-control, .browse-menu) {
   flex: 1 1 0;
@@ -2741,7 +2699,6 @@ body.card-editor-active #app > header.appearance-active {
 :is(
   .row,
   .stack,
-  .settings-mode-row,
   .event-home-actions,
   .admin-home-actions,
   .browse-row-actions,
@@ -3361,8 +3318,7 @@ label.contact-household-select {
     .appearance-controls,
     .appearance-content-actions,
     .card-variable-list,
-    .registry-buttons,
-    .settings-mode-row
+    .registry-buttons
   )
   > :where(button, .button) {
   margin: 0;
@@ -3538,7 +3494,8 @@ body #app #main :is(button, .button, input, select, textarea) {
   -webkit-text-stroke: 0 transparent;
 }
 #page-settings,
-#page-settings .settings-details {
+#page-settings .settings-details,
+#settings-family-members {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 

@@ -22,7 +22,7 @@ export function tool(
   return ui`<button type="button" class="nav-control${className}" data-icon="${symbol}" data-action="${action}" data-id="${key}" aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</button>`;
 }
 function menuItems(items) {
-  return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" data-id="${i.id || ""}" ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
+  return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" data-id="${i.id || ""}" ${i.disabled ? "disabled" : ""} ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
 }
 export function menu(label, symbol, items, visibleLabel = "") {
   return ui`<details class="browse-menu${visibleLabel ? " toolbar-create" : ""}"><summary${visibleLabel ? ' class="nav-control labeled-tool"' : ""} aria-label="${H(label)}">${visibleLabel ? toolContents(visibleLabel, symbol) : icon(symbol)}</summary><div role="menu" aria-label="${H(label)} menu">${menuItems(items)}</div></details>`;

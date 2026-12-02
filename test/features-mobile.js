@@ -541,7 +541,7 @@ try {
   await click(h.page, "Cancel");
   await click(h.page, "Settings");
   h.page.once("dialog", (d) => d.dismiss());
-  await click(h.page, "Delete event");
+  await click(h.page, "Delete");
   assert.equal(await h.page.locator(".inline-event-details").isVisible(), true);
   assert.equal(store.list("event", host.household).length, 1);
   h.page.once("dialog", (d) => d.accept());
