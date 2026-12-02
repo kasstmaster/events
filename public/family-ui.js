@@ -177,13 +177,20 @@ export function familyTools(ctx) {
     }<p>These settings apply to in-app notifications. Browser push, email and SMS are not enabled.</p>`;
   }
   function hostSettingsMarkup() {
-    return ui`<ul class="browse-rows">${ctx.appearanceSettings()}${ctx.eventSettings()}${row({ title: "Notifications Settings", action: "family-preferences", symbol: "bell" })}${row({ title: "Change Password", action: "host-account", symbol: "lock" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: "Family Members", action: "family-members", symbol: "contacts" }) : ""}${state.session.adminStepUpAvailable || state.session.platformAdmin ? row({ title: "Administrator Tools", action: "passwordless-admin-open", symbol: "settings" }) : ""}</ul><ul class="browse-rows settings-signout">${row({ title: "Sign Out", action: "logout", symbol: "logout" })}${state.session.passwordless ? row({ title: "Sign Out of Other Devices", action: "passwordless-revoke", symbol: "logout" }) : ""}</ul>${ctx.householdDetails()}`;
+    const event = ctx.isEventSettings();
+    const signOut = [{ action: "logout", label: "Sign Out" }];
+    if (state.session.passwordless)
+      signOut.push({
+        action: "passwordless-revoke",
+        label: "Sign Out of Other Devices",
+      });
+    return ui`<ul class="browse-rows">${ctx.appearanceSettings()}${ctx.eventSettings()}${event ? "" : ui`${row({ title: "Workspace Notification Settings", action: "family-preferences", symbol: "bell" })}${row({ title: "Change Password", action: "host-account", symbol: "lock" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: "Family Members", action: "family-members", symbol: "contacts" }) : ""}${state.session.adminStepUpAvailable || state.session.platformAdmin ? row({ title: "Administrator Tools", action: "passwordless-admin-open", symbol: "settings" }) : ""}`}</ul><ul class="browse-rows settings-signout">${row({ title: menu("Sign Out", "logout", signOut, "Sign Out", true), symbol: "logout", richTitle: true })}${event ? row({ title: C("Delete Event"), action: "delete-event", symbol: "trash" }) : ""}</ul>${ctx.householdDetails()}`;
   }
   function renderWorkspace() {
     if (selected === "__settings__" && ctx.inlineSettings())
       return ui`${topbar({ title: C("Settings"), back: "family-back" })}${hostSettingsMarkup()}`;
     if (selected === "__settings__")
-      return ui`${topbar({ title: C("Settings"), back: "family-back" })}<ul class="browse-rows">${state.hostOnly ? ctx.appearanceSettings?.() || "" : ""}${ctx.eventSettings?.() || ""}${row({ title: C("Notification settings"), action: "family-preferences", symbol: "settings" })}${row({ title: C("Change Password"), action: state.hostOnly && state.session.role === "host" ? "host-account" : "family-password", symbol: "edit" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: C("Family Members"), action: "family-members", symbol: "contacts" }) : ""}${state.hostOnly ? "" : ctx.appearanceSettings?.() || ""}${row({ title: C("Sign Out"), action: "logout", symbol: "logout" })}</ul>${ctx.householdDetails?.() || ""}`;
+      return ui`${topbar({ title: C("Settings"), back: "family-back" })}<ul class="browse-rows">${state.hostOnly ? ctx.appearanceSettings?.() || "" : ""}${ctx.eventSettings?.() || ""}${row({ title: C("Workspace Notification Settings"), action: "family-preferences", symbol: "settings" })}${row({ title: C("Change Password"), action: state.hostOnly && state.session.role === "host" ? "host-account" : "family-password", symbol: "edit" })}${["owner", "administrator"].includes(state.session.householdRole ?? data()?.member?.role) ? row({ title: C("Family Members"), action: "family-members", symbol: "contacts" }) : ""}${state.hostOnly ? "" : ctx.appearanceSettings?.() || ""}${row({ title: C("Sign Out"), action: "logout", symbol: "logout" })}</ul>${ctx.householdDetails?.() || ""}`;
     const d = data(),
       r = record();
     const selectedSection =
@@ -1070,7 +1077,7 @@ export function familyTools(ctx) {
         if (ctx.inlineSettings()) ctx.selectSettingsSection("notifications");
         else
           modal(
-            C("Notification settings"),
+            C("Workspace Notification Settings"),
             notificationFields(),
             "family-preferences",
           );

@@ -420,11 +420,9 @@ try {
       const details = settings.locator(".settings-details");
       const labels = [
         "Household Details",
-        "Notifications Settings",
+        "Workspace Notification Settings",
         "Change Password",
         "Family Members",
-        "Sign Out",
-        "Sign Out of Other Devices",
       ];
       assert.deepEqual(
         await page
@@ -433,13 +431,13 @@ try {
           .then((items) => items.filter((item) => labels.includes(item))),
         labels,
       );
-      const signOut = await page
-        .locator(".settings-signout > li")
-        .evaluateAll((rows) =>
-          rows.map((row) => ({ top: row.offsetTop, left: row.offsetLeft })),
-        );
-      assert.equal(signOut[0].top, signOut[1].top);
-      assert.ok(signOut[0].left < signOut[1].left);
+      await settings.locator('summary[aria-label="Sign Out"]').click();
+      const signOut = settings.getByRole("menu", { name: "Sign Out menu" });
+      assert.deepEqual(await signOut.getByRole("menuitem").allTextContents(), [
+        "Sign Out",
+        "Sign Out of Other Devices",
+      ]);
+      await signOut.getByRole("menuitem").first().press("Escape");
       for (const label of labels.slice(0, 4)) {
         await page.getByRole("button", { name: label, exact: true }).click();
         await details
@@ -498,7 +496,7 @@ try {
             await details.locator("[name=removeLogo]").waitFor();
           }
         }
-        if (label === "Notifications Settings") {
+        if (label === "Workspace Notification Settings") {
           const start = String(width === 390 ? 9 : 10);
           await details.locator("[name=quietStart]").fill(start);
           await details
@@ -617,8 +615,30 @@ try {
       ),
     );
     if (width === 390) {
-      await eventSettings
-        .getByRole("button", { name: "Custom Mode", exact: true })
+      assert.equal(
+        await eventSettings
+          .locator(
+            '[data-action="family-preferences"],[data-action="host-account"],[data-action="family-members"],[data-action="passwordless-admin-open"]',
+          )
+          .count(),
+        0,
+      );
+      assert.equal(
+        await eventSettings
+          .locator('.settings-signout [data-action="delete-event"]')
+          .count(),
+        1,
+      );
+      await eventSettings.locator('summary[aria-label="Design"]').click();
+      const design = eventSettings.getByRole("menu", { name: "Design menu" });
+      assert.deepEqual(await design.getByRole("menuitem").allTextContents(), [
+        "Default Mode",
+        "Custom Mode",
+        "Layout",
+        "Copy Formatting",
+      ]);
+      await design
+        .getByRole("menuitem", { name: "Custom Mode", exact: true })
         .click();
       const categories = page.getByLabel("Appearance categories", {
         exact: true,
@@ -882,6 +902,18 @@ try {
     await note.press("ControlOrMeta+a");
     await form.getByRole("button", { name: "Bold", exact: true }).click();
     assert.ok(await note.locator("b, strong").count());
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
+    await form
+      .getByLabel("Button label", { exact: true })
+      .fill("Open directions");
+    await form
+      .getByLabel("Button link", { exact: true })
+      .fill("https://example.com/directions");
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
+    await form
+      .getByRole("button", { name: "Remove button", exact: true })
+      .last()
+      .click();
     await form.getByRole("button", { name: "Save page", exact: true }).click();
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Private instructions " + width);
@@ -974,6 +1006,12 @@ try {
     assert.equal(
       await inline.locator(".event-additional-content").textContent(),
       "  First  line\n\nSecond   line",
+    );
+    assert.equal(
+      await q
+        .getByRole("link", { name: "Open directions" })
+        .getAttribute("href"),
+      "https://example.com/directions",
     );
     assert.ok(await inline.locator(".event-additional-content strong").count());
     await inline.getByRole("button", { name: "Back", exact: true }).click();

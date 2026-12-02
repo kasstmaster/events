@@ -1813,7 +1813,7 @@ function hostSettingsContent() {
   const section = state.settingsSection;
   if (section === "notifications")
     return {
-      title: "Notifications Settings",
+      title: "Workspace Notification Settings",
       content: family.notificationSettings(),
     };
   if (section === "password")
@@ -3666,7 +3666,9 @@ async function runAction(target) {
       }
       appearanceModeSaving = true;
       document
-        .querySelectorAll(".page-appearance-settings button")
+        .querySelectorAll(
+          ".page-appearance-settings button, [data-event-design-settings] [role=menuitem]",
+        )
         .forEach((b) => (b.disabled = true));
       try {
         if (action === "page-default-mode") {
@@ -3688,7 +3690,9 @@ async function runAction(target) {
       } finally {
         appearanceModeSaving = false;
         document
-          .querySelectorAll(".page-appearance-settings button")
+          .querySelectorAll(
+            ".page-appearance-settings button, [data-event-design-settings] [role=menuitem]",
+          )
           .forEach((b) => (b.disabled = false));
       }
       return;
@@ -4351,7 +4355,22 @@ function appearanceSettingsMarkup() {
       ];
   const sources = appearanceCopySources(event);
   modes.push(["page-copy-mode", "Copy Formatting", "copy"]);
-  return ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable || (action === "page-copy-mode" && !sources.length), buttonClass: "mode-option" })).join("")}</ul></li>${
+  return ui`${
+    event
+      ? row({
+          title: menu(
+            "Design",
+            "palette",
+            modes.map(([action, label]) => ({ action, label })),
+            "Design",
+            true,
+          ),
+          symbol: "palette",
+          richTitle: true,
+          attributes: "data-event-design-settings",
+        })
+      : ui`<li class="browse-row page-appearance-settings"><ul class="settings-mode-row" role="group" aria-label="${H("Appearance")}">${modes.map(([action, label, symbol]) => row({ title: C(label), symbol, action, disabled: unavailable || (action === "page-copy-mode" && !sources.length), buttonClass: "mode-option" })).join("")}</ul></li>`
+  }${
     state.copyAppearanceOpen && sources.length
       ? ui`<li class="browse-row copy-appearance-settings">${select(
           H("Copy formatting from"),
@@ -4485,6 +4504,7 @@ const family = familyTools({
   householdDetails: inlineHouseholdDetails,
   inlineSettings: inlineHostSettings,
   selectSettingsSection,
+  isEventSettings: () => !!settingsAppearanceEvent(),
   eventSettings: () =>
     !state.hostOnly
       ? ""
@@ -4507,16 +4527,10 @@ const family = familyTools({
           (!eventHasPassed(settingsAppearanceEvent())
             ? row({
                 title: C("Manage Event Pages"),
-                meta: C("Manage pages, access rules, and event roles."),
                 action: "event-pages-manage",
                 symbol: "pages",
               })
-            : "") +
-          row({
-            title: C("Delete Event"),
-            action: "delete-event",
-            symbol: "trash",
-          })
+            : "")
         : state.session.role === "host"
           ? row({
               title: "Household Details",
