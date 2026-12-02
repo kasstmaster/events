@@ -9,13 +9,19 @@ export async function clickNavigation(page, label) {
       "Dark Mode",
       "Default Mode",
       "Custom Mode",
+      "Copy Formatting",
     ].includes(label)
   ) {
     const settings = page.locator(
       ".page-appearance-settings, [data-event-design-settings]",
     );
     if (!(await settings.count())) await clickNavigation(page, "Settings");
-    const name = ["Light Mode", "Dark Mode", "Default Mode"].includes(label)
+    const name = [
+      "Light Mode",
+      "Dark Mode",
+      "Default Mode",
+      "Copy Formatting",
+    ].includes(label)
       ? label
       : "Custom Mode";
     const design = settings.locator('summary[aria-label="Design"]');
@@ -27,7 +33,7 @@ export async function clickNavigation(page, label) {
     }
     if (["Light Mode", "Dark Mode", "Default Mode"].includes(label))
       await settings.waitFor({ state: "hidden" });
-    else
+    else if (label !== "Copy Formatting")
       await page.getByLabel("Appearance categories", { exact: true }).waitFor();
     return;
   }

@@ -242,14 +242,6 @@ async function click(p, name) {
 }
 async function option(p, name) {
   if (
-    ["Default Mode", "Custom Mode"].includes(name) &&
-    (await design.isVisible())
-  ) {
-    await design.click();
-    await p.getByRole("menuitem", { name, exact: true }).click();
-    return;
-  }
-  if (
     [
       "Edit House",
       "Edit Event",
