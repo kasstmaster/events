@@ -36,7 +36,11 @@ export function informationLink(value) {
     throw new Error("Enter a valid website URL or email address.");
   return url.href;
 }
-export const informationSizes = [10, 13, 16, 18, 24, 32, 48];
+const legacyFontSizes = [10, 13, 16, 18, 24, 32, 48];
+export const informationSizes = Array.from(
+  { length: 39 },
+  (_, index) => index + 10,
+);
 const alignments = ["left", "center", "right", "justify"];
 
 const imagePositions = ["left", "center", "right"];
@@ -249,6 +253,14 @@ function renderRuns(runs, editing = false) {
   return output.join("");
 }
 
+function textSizeStyle(size) {
+  if (!size) return "";
+  const fontSize = `font-size:${size}px`;
+  return size <= 30
+    ? fontSize
+    : `${fontSize};--information-size:${size}px;--information-size-scale:${(size - 30) / 320}`;
+}
+
 function renderText(runs) {
   const renderRun = (run) => {
     let text = escape(run.text);
@@ -257,11 +269,12 @@ function renderText(runs) {
     if (run.underline) text = `<u>${text}</u>`;
     const style = [
       run.font && `font-family:${run.font}`,
-      run.size && `font-size:${run.size}px`,
+      textSizeStyle(run.size),
     ]
       .filter(Boolean)
       .join(";");
-    if (style) text = `<span style="${escape(style)}">${text}</span>`;
+    if (style)
+      text = `<span ${run.size > 30 ? "data-responsive-information-size " : ""}style="${escape(style)}">${text}</span>`;
     if (run.href)
       text = `<a href="${escape(run.href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     if (run.popup) {
@@ -309,7 +322,10 @@ function readRuns(editor, popup) {
     element.firstChild.tagName === "BR";
   function walk(node, marks = {}) {
     if (node.nodeType === 3) {
-      if (node.nodeValue) runs.push({ text: node.nodeValue, ...marks });
+      const text = node.parentElement?.closest("[data-information-size-caret]")
+        ? node.nodeValue.replaceAll("\u200b", "")
+        : node.nodeValue;
+      if (text) runs.push({ text, ...marks });
       return;
     }
     if (
@@ -363,7 +379,7 @@ function readRuns(editor, popup) {
     const size = node.style.fontSize.endsWith("px")
       ? Number.parseFloat(node.style.fontSize)
       : tag === "FONT"
-        ? informationSizes[Number(node.size) - 1]
+        ? legacyFontSizes[Number(node.size) - 1]
         : undefined;
     const align = node.style.textAlign || node.getAttribute("align");
     if (fontOptions.includes(font)) next.font = font;
@@ -404,6 +420,50 @@ function readRuns(editor, popup) {
   for (const child of editor.childNodes) walk(child);
   return runs;
 }
+function applyTextSize(editor, range, size) {
+  const doc = editor.ownerDocument;
+  const span = () => {
+    const element = doc.createElement("span");
+    element.style.cssText = textSizeStyle(size);
+    if (size > 30) element.dataset.responsiveInformationSize = "";
+    return element;
+  };
+  const selection = doc.getSelection();
+  const updated = doc.createRange();
+  if (range.collapsed) {
+    const cursor = span();
+    cursor.dataset.informationSizeCaret = "";
+    cursor.textContent = "\u200b";
+    range.insertNode(cursor);
+    updated.setStart(cursor.firstChild, 0);
+  } else {
+    const walker = doc.createTreeWalker(
+      editor,
+      doc.defaultView.NodeFilter.SHOW_TEXT,
+    );
+    const sections = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!range.intersectsNode(node)) continue;
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : node.length;
+      if (start < end) sections.push({ node, start, end });
+    }
+    const formatted = sections.map(({ node, start, end }) => {
+      if (end < node.length) node.splitText(end);
+      const selected = start ? node.splitText(start) : node;
+      const element = span();
+      selected.replaceWith(element);
+      element.append(selected);
+      return element;
+    });
+    if (!formatted.length) return;
+    updated.setStartBefore(formatted[0]);
+    updated.setEndAfter(formatted.at(-1));
+  }
+  selection.removeAllRanges();
+  selection.addRange(updated);
+}
+
 export function bindInformationEditor(
   doc = document,
   { showPopup, readImage } = {},
@@ -909,8 +969,15 @@ export function bindInformationEditor(
       selection.removeAllRanges();
       selection.addRange(range);
     }
-    doc.execCommand("styleWithCSS", false, false);
-    doc.execCommand(control.dataset.informationFormat, false, control.value);
+    if (control.dataset.informationFormat === "fontSize") {
+      const active = selectedRange(editor);
+      const size = Number(control.value);
+      if (active && informationSizes.includes(size))
+        applyTextSize(editor, active, size);
+    } else {
+      doc.execCommand("styleWithCSS", false, false);
+      doc.execCommand(control.dataset.informationFormat, false, control.value);
+    }
     rememberSelection(editor);
     control.selectedIndex = 0;
     editor.dispatchEvent(new Event("input", { bubbles: true }));

@@ -3817,3 +3817,16 @@ body
     overflow: visible;
   }
 }
+
+@media screen and (max-width: 640px) {
+  .information-column {
+    container-type: inline-size;
+  }
+  [data-responsive-information-size] {
+    font-size: clamp(
+      30px,
+      calc(30px + (100cqi - 320px) * var(--information-size-scale)),
+      var(--information-size)
+    ) !important;
+  }
+}
