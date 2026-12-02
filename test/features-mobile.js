@@ -655,7 +655,9 @@ try {
     for (const style of styles.slice(1)) assert.deepEqual(style, styles[0]);
   }
   assert.equal(
-    await guest.page.locator("h1").evaluate((el) => getComputedStyle(el).color),
+    await guest.page
+      .locator(".event-hero h1")
+      .evaluate((el) => getComputedStyle(el).color),
     "rgb(119, 51, 34)",
   );
   assert.doesNotMatch(

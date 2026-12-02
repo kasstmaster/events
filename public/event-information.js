@@ -260,6 +260,20 @@ export function readInformation(editor, popup = false) {
 }
 export function bindInformationEditor(doc = document, { showPopup } = {}) {
   const ranges = new WeakMap();
+  const selectedRange = (editor) => {
+    const selection = doc.getSelection();
+    if (
+      !selection?.rangeCount ||
+      !editor.contains(selection.anchorNode) ||
+      !editor.contains(selection.focusNode)
+    )
+      return null;
+    return selection.getRangeAt(0).cloneRange();
+  };
+  const rememberSelection = (editor) => {
+    const range = selectedRange(editor);
+    if (range) ranges.set(editor, range);
+  };
   const viewPopup = (target) => {
     const popup = target.closest?.("[data-information-popup]");
     if (!popup || popup.closest("[data-rich-text-input]")) return false;
@@ -281,8 +295,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     const editor = selection?.anchorNode?.parentElement?.closest(
       "[data-rich-text-input]",
     );
-    if (editor && selection.rangeCount && editor.contains(selection.focusNode))
-      ranges.set(editor, selection.getRangeAt(0).cloneRange());
+    if (editor) rememberSelection(editor);
   });
   doc.addEventListener("pointerdown", (event) => {
     if (event.target.closest("[data-information-action]"))
@@ -398,16 +411,9 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
         return;
       }
     }
-    const selectionBeforeFocus = doc.getSelection();
-    const liveRange = selectionBeforeFocus?.rangeCount
-      ? selectionBeforeFocus.getRangeAt(0)
-      : null;
+    const liveRange = selectedRange(editor);
     const range =
-      liveRange &&
-      editor.contains(liveRange.commonAncestorContainer) &&
-      !liveRange.collapsed
-        ? liveRange.cloneRange()
-        : ranges.get(editor);
+      liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);
     editor.focus();
     if (range && editor.contains(range.commonAncestorContainer)) {
       const selection = doc.getSelection();
@@ -465,6 +471,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     } else {
       doc.execCommand("styleWithCSS", false, false);
       doc.execCommand(action, false);
+      rememberSelection(editor);
     }
     editor.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -474,7 +481,9 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     const editor = control
       .closest("[data-information-editor]")
       .querySelector(":scope > [data-rich-text-input]");
-    const range = ranges.get(editor);
+    const liveRange = selectedRange(editor);
+    const range =
+      liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);
     editor.focus();
     if (range && editor.contains(range.commonAncestorContainer)) {
       const selection = doc.getSelection();
@@ -483,6 +492,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     }
     doc.execCommand("styleWithCSS", false, false);
     doc.execCommand(control.dataset.informationFormat, false, control.value);
+    rememberSelection(editor);
     control.selectedIndex = 0;
     editor.dispatchEvent(new Event("input", { bubbles: true }));
   });

@@ -632,7 +632,10 @@ test(
           () =>
             !document.querySelector("#app").hasAttribute("data-gather-initial"),
         );
-        assert.equal(await home.page.locator("#main h1").innerText(), title);
+        assert.equal(
+          await home.page.locator(".event-hero h1").innerText(),
+          title,
+        );
         const privateEvent = await firstFrame(
           context,
           appOrigin + privatePath,
