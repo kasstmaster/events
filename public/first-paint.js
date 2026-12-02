@@ -18,8 +18,8 @@ const escape = (value) =>
 export const button = (action, label, extra = "", className = "secondary") =>
   ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
 
-export const homeSectionTitle = (title, id = "") =>
-  ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="2"` : ""}>${C(title)}</p>`;
+export const homeSectionTitle = (title, id = "", level = 2) =>
+  ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="${level}"` : ""}>${C(title)}</p>`;
 
 export const mainContent = (content, sync = true, layout = "") =>
   ui`<main id="main"${layout ? ` data-layout="${layout}"` : ""}>${content}${sync ? '<p id="sync-status" class="connection" role="status" aria-live="polite"></p>' : ""}</main>`;

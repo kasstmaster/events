@@ -3566,7 +3566,7 @@ body
   display: block;
   margin-top: 4px;
 }
-.copy-appearance-settings {
+.copy-appearance-settings > .panel {
   align-items: end;
   flex-wrap: wrap;
 }
