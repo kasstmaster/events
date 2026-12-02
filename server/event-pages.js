@@ -2,6 +2,7 @@ import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { randomBytes, createHash } from "node:crypto";
 import { fail, id, text, image } from "./model.js";
+import { webURL } from "./features.js";
 import { addressEvent } from "./address-rsvp.js";
 import { informationInput } from "../public/event-information.js";
 import {
@@ -116,8 +117,24 @@ export function pageInput(input, event, store, household, previous = {}) {
   } catch {
     fail(400, "Check the page content.");
   }
+  const buttons =
+    input.buttons === undefined ? previous.buttons || [] : input.buttons;
+  if (!Array.isArray(buttons) || buttons.length > 10)
+    fail(400, "Use at most 10 page buttons.");
   return {
     event: event.id,
+    buttons: buttons.map((button) => {
+      if (
+        !button ||
+        typeof button.label !== "string" ||
+        typeof button.url !== "string"
+      )
+        fail(400, "Enter a label and URL for each page button.");
+      return {
+        label: text(button.label, 80, true),
+        url: webURL(text(button.url, 2048, true)),
+      };
+    }),
     title: text(input.title ?? previous.title, 160, true),
     content,
     image: image(input.image ?? previous.image ?? ""),
@@ -208,6 +225,7 @@ export async function eventPagesAPI(ctx) {
         page: {
           ...pageMetadata(page),
           content: page.content,
+          buttons: page.buttons || [],
           image: page.image,
         },
       });

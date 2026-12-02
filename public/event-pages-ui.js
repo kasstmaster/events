@@ -133,11 +133,14 @@ export function eventPagesUI({
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: "start" });
   }
+  function pageButtonFields(link = {}) {
+    return ui`<div data-page-button>${field(H("Button label"), "buttonLabel", link.label || "", "text", 'required maxlength="80"')}${field(H("Button link"), "buttonURL", link.url || "", "url", 'required maxlength="2048"')}${button("event-page-button-remove", H("Remove button"))}</div>`;
+  }
   function rolesSection() {
     const assigned = new Map(
       [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
     );
-    return ui`<section class="panel">${eventContainerTitle("Event roles")}${
+    return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role, search your Address Book, and select the guests to assign. Choose those roles in a page’s access settings to share it with that group.</p>${
       editingRole
         ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
             .filter((key) => assigned.has(key))
@@ -271,7 +274,7 @@ export function eventPagesUI({
         (member && memberGrant !== state.visitor?.grant)
       )
         return "";
-      return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(active.title, 'tabindex="-1"', true)}${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(active.content)}</div>${button("page-back", H("Back"))}</section>`;
+      return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(active.title, 'tabindex="-1"', true)}${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(active.content)}</div>${active.buttons?.length ? ui`<div class="row" data-event-actions>${active.buttons.map((link) => ui`<a class="button" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join("")}</div>` : ""}${button("page-back", H("Back"))}</section>`;
     },
     page() {
       if (state.view === "event-pages-manage" && eventID !== state.event)
@@ -303,7 +306,7 @@ export function eventPagesUI({
       })}${
         editingRole
           ? ""
-          : ui`<section class="panel">${eventContainerTitle("Event pages")}${
+          : ui`<section class="panel">${eventContainerTitle("Event pages")}<p>Add pages for details like directions, dress code, or a weekend schedule. Use Create to add a page, then choose who can open it from the event.</p>${
               editing
                 ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
                     H("Who can open this page?"),
@@ -328,12 +331,30 @@ export function eventPagesUI({
                     )
                     .join(
                       "",
-                    )}</fieldset>${informationEditor(editing.content || [])}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+                    )}</fieldset>${informationEditor(editing.content || [])}<fieldset><legend>Page buttons</legend><div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div>${button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : "")}</fieldset>${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
                 : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
     },
     async action(action, target) {
+      if (
+        action === "event-page-button-add" ||
+        action === "event-page-button-remove"
+      ) {
+        const form = target.closest('form[data-form="event-page"]');
+        if (!form) return true;
+        const fields = form.querySelector("[data-event-page-buttons]");
+        if (action === "event-page-button-remove") {
+          target.closest("[data-page-button]")?.remove();
+        } else if (fields.childElementCount < 10) {
+          fields.insertAdjacentHTML("beforeend", pageButtonFields());
+          fields.lastElementChild.querySelector("input").focus();
+        }
+        const add = form.querySelector('[data-action="event-page-button-add"]');
+        add.disabled = fields.childElementCount >= 10;
+        if (action === "event-page-button-remove") add.focus();
+        return true;
+      }
       if (action === "event-member-pages") {
         const person = state.data.events[0].pageMembers?.find(
           (p) => p.id === target.dataset.id,
@@ -510,6 +531,12 @@ export function eventPagesUI({
             version: editing.version,
             data: {
               title: values.title,
+              buttons: [...form.querySelectorAll("[data-page-button]")].map(
+                (fields) => ({
+                  label: fields.querySelector('[name="buttonLabel"]').value,
+                  url: fields.querySelector('[name="buttonURL"]').value,
+                }),
+              ),
               audience: values.audience,
               roles: new FormData(form).getAll("roles"),
               members: new FormData(form).getAll("members"),

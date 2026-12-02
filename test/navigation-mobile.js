@@ -1553,10 +1553,18 @@ try {
     .getByRole("button", { name: "View Event", exact: true })
     .click();
   await click(p, "Settings");
+  const designMenu = p.locator(
+    '[data-event-design-settings] summary[aria-label="Design"]',
+  );
+  await designMenu.click();
   assert.deepEqual(
-    await p.locator(".page-appearance-settings .mode-option").allTextContents(),
+    await p
+      .getByRole("menu", { name: "Design menu" })
+      .getByRole("menuitem")
+      .allTextContents(),
     ["Default Mode", "Custom Mode", "Layout", "Copy Formatting"],
   );
+  await designMenu.click();
   assert.equal(await p.locator(".inline-household-details").count(), 0);
   const eventSettings = p.locator(".inline-event-details");
   await eventSettings.getByLabel("Event title", { exact: true }).waitFor();
@@ -1584,7 +1592,10 @@ try {
   );
 
   const layoutBefore = store.get("event", e1.id, host.household);
-  await click(p, "Layout");
+  await p
+    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .click();
+  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   const layoutEditor = p.locator(".event-layout-editor");
   await layoutEditor.waitFor();
   const informationOptions = layoutEditor.getByRole("radiogroup", {
@@ -1600,7 +1611,10 @@ try {
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   assert.deepEqual(store.get("event", e1.id, host.household), layoutBefore);
-  await click(p, "Layout");
+  await p
+    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .click();
+  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
     .click();
@@ -1705,7 +1719,10 @@ try {
   assert.equal(detail[1], "lining-nums");
   await click(p, "Cancel");
   await click(p, "Settings");
-  await click(p, "Layout");
+  await p
+    .locator('[data-event-design-settings] summary[aria-label="Design"]')
+    .click();
+  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
   await layoutEditor
     .getByRole("button", { name: "Save Layout", exact: true })
@@ -1714,34 +1731,7 @@ try {
     () => !document.querySelector(".event-layout-editor"),
   );
 
-  assert.ok(
-    await p
-      .locator(".page-appearance-settings .mode-option")
-      .evaluateAll((els) => {
-        const styles = (el) => {
-          const s = getComputedStyle(el);
-          return [
-            s.fontFamily,
-            s.fontSize,
-            s.fontWeight,
-            s.fontStyle,
-            s.color,
-          ].join("|");
-        };
-        const standard = document.querySelector(
-          ".browse-row .browse-open:not(.mode-option)",
-        );
-        return (
-          !!standard &&
-          els.every(
-            (el) =>
-              styles(el) === styles(standard) &&
-              !el.querySelector("svg") &&
-              !!el.closest(".browse-row").querySelector(".browse-row-icon svg"),
-          )
-        );
-      }),
-  );
+  assert.ok(await designMenu.isVisible());
   await option(p, "Default Mode");
   const defaultView = (await api(owner, "/api/host")).body;
   assert.deepEqual(

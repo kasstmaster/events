@@ -3642,6 +3642,7 @@ body
   -webkit-text-stroke: 0 transparent;
 }
 
+.settings-popup > [role="menu"],
 .toolbar .toolbar-create > [role="menu"]:has([data-action="event-role-new"]) {
   position: fixed;
   inset: auto auto calc(var(--bottom-height, 70px) + var(--action-gap))
@@ -3650,4 +3651,18 @@ body
   min-width: 0;
   max-height: none;
   overflow: visible;
+}
+
+.browse-row-content .settings-popup {
+  width: 100%;
+}
+.browse-row-content .settings-popup > summary {
+  width: 100%;
+  justify-content: flex-start;
+}
+.browse-row-content .settings-popup > summary svg {
+  display: none;
+}
+.event-page-button-fields > div {
+  margin-block: var(--action-gap);
 }

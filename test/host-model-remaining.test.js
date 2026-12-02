@@ -170,9 +170,21 @@ test("private wedding/member pages require independent grants, follow current ro
         ...extra,
       },
     });
-  const ordinary = await create("Public details", "public"),
+  const buttons = [{ label: "Directions", url: "https://example.com/venue" }];
+  assert.equal(
+    (
+      await create("Invalid page link", "public", {
+        buttons: [{ label: "Invalid", url: "javascript:alert(1)" }],
+      })
+    ).status,
+    400,
+  );
+  const ordinary = await create("Public details", "public", { buttons }),
     individual = await create("Private Riley instructions", "members", {
       members: [child.id],
+      buttons: [
+        { label: "Private agenda", url: "https://example.com/private" },
+      ],
     }),
     role = await create("Private attendant timeline", "roles", {
       roles: ["Attendant"],
@@ -226,15 +238,15 @@ test("private wedding/member pages require independent grants, follow current ro
     ).status,
     404,
   );
-  assert.equal(
-    (
-      await f.request(publicBase + "/pages/" + ordinary.body.page.id, {
-        method: "POST",
-        data: { householdGrant },
-      })
-    ).status,
-    200,
+  const publicPage = await f.request(
+    publicBase + "/pages/" + ordinary.body.page.id,
+    {
+      method: "POST",
+      data: { householdGrant },
+    },
   );
+  assert.equal(publicPage.status, 200);
+  assert.deepEqual(publicPage.body.page.buttons, buttons);
 
   assert.equal(
     (
@@ -269,6 +281,16 @@ test("private wedding/member pages require independent grants, follow current ro
     pages.body.pages.map((p) => p.id),
     [ordinary.body.page.id, individual.body.page.id],
   );
+  assert.ok(pages.body.pages.every((page) => page.buttons === undefined));
+  const privatePage = await f.request(
+    publicBase + "/pages/" + individual.body.page.id,
+    {
+      method: "POST",
+      data: { grant, householdGrant },
+    },
+  );
+  assert.equal(privatePage.status, 200);
+  assert.deepEqual(privatePage.body.page.buttons, individual.body.page.buttons);
   const assignment = await f.request(base + "/page-roles", {
     method: "POST",
     cookie: f.a.cookie,
@@ -347,6 +369,7 @@ test("private wedding/member pages require independent grants, follow current ro
     data: { title: "Updated public details", content: [{ text: "Updated" }] },
   });
   assert.equal(updated.status, 200);
+  assert.deepEqual(updated.body.page.buttons, buttons);
   assert.equal(
     (
       await f.request(base + "/pages/" + ordinary.body.page.id, {

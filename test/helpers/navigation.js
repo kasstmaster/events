@@ -9,23 +9,31 @@ export async function clickNavigation(page, label) {
       "Dark Mode",
       "Default Mode",
       "Custom Mode",
+      "Copy Formatting",
     ].includes(label)
   ) {
-    if (!(await page.locator(".page-appearance-settings").count()))
-      await clickNavigation(page, "Settings");
-    await page
-      .getByRole("button", {
-        name: ["Light Mode", "Dark Mode", "Default Mode"].includes(label)
-          ? label
-          : "Custom Mode",
-        exact: true,
-      })
-      .click();
+    const settings = page.locator(
+      ".page-appearance-settings, [data-event-design-settings]",
+    );
+    if (!(await settings.count())) await clickNavigation(page, "Settings");
+    const name = [
+      "Light Mode",
+      "Dark Mode",
+      "Default Mode",
+      "Copy Formatting",
+    ].includes(label)
+      ? label
+      : "Custom Mode";
+    const design = settings.locator('summary[aria-label="Design"]');
+    if (await design.count()) {
+      await design.click();
+      await settings.getByRole("menuitem", { name, exact: true }).click();
+    } else {
+      await settings.getByRole("button", { name, exact: true }).click();
+    }
     if (["Light Mode", "Dark Mode", "Default Mode"].includes(label))
-      await page
-        .locator(".page-appearance-settings")
-        .waitFor({ state: "hidden" });
-    else
+      await settings.waitFor({ state: "hidden" });
+    else if (label !== "Copy Formatting")
       await page.getByLabel("Appearance categories", { exact: true }).waitFor();
     return;
   }
