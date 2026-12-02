@@ -1743,7 +1743,9 @@ function familyLogoChoice() {
 }
 function householdDetailsFields(inline = false) {
   const household = state.data.household;
-  const name = ui`${field(H("Family household name"), "householdName", household.name, "text", 'readonly maxlength="100"')}<p class="small muted">Only the administrator can change the household name.</p>`;
+  const label = (text) =>
+    inline ? ui`<span class="sr-only">${C(text)}</span>` : H(text);
+  const name = ui`${field(label("Family household name"), "householdName", household.name, "text", 'readonly maxlength="100"')}<p class="small muted">Only the administrator can change the household name.</p>`;
   const timezone = state.hostOnly
     ? ""
     : field(
@@ -1751,9 +1753,9 @@ function householdDetailsFields(inline = false) {
         "householdTimezone",
         household.timezone || "UTC",
       );
-  const icon = ui`${field(H("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
+  const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
   return inline
-    ? ui`<div class="panel" data-household-name>${name}</div>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div>`
+    ? ui`<section aria-labelledby="settings-household-name-title">${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${name}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section aria-labelledby="settings-household-icon-title">${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div></section>`
     : ui`${name}${icon}${timezone}`;
 }
 function householdDetails() {
@@ -1855,8 +1857,7 @@ function hostSettingsContent() {
   if (section === "notifications")
     return {
       title: "Workspace Notification Settings",
-      content: family.notificationSettings(),
-      panel: true,
+      content: ui`<div class="panel">${family.notificationSettings()}</div>`,
     };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
@@ -1882,7 +1883,7 @@ function inlineHouseholdDetails() {
     return "";
   const selected = inlineHostSettings() && hostSettingsContent();
   if (selected)
-    return ui`<section class="settings-details${selected.panel ? " panel" : ""}" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${selected.title}</h2>${selected.content}</section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${homeSectionTitle(selected.title, "settings-section-title")}${selected.content}</section>`;
   const event = settingsAppearanceEvent();
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
@@ -1891,9 +1892,9 @@ function inlineHouseholdDetails() {
   }
   const members =
     canManageHouseholdMembers() && state.data.personal
-      ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title"><h3 id="settings-family-members-title">${C("Family Members")}</h3>${personal.familyPage(true)}</section>`
+      ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title">${homeSectionTitle("Family Members", "settings-family-members-title", 3)}${personal.familyPage(true)}</section>`
       : "";
-  return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1"><h2 id="settings-section-title">${inlineHostSettings() ? "Household Details" : C("Details")}</h2><form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form>${members}</section>`;
+  return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${homeSectionTitle(inlineHostSettings() ? "Household Details" : "Details", "settings-section-title")}<form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form>${members}</section>`;
 }
 let guestMatchTimer,
   guestMatchSequence = 0;
@@ -4430,12 +4431,12 @@ function settingsAppearanceContent() {
   const sources = state.copyAppearanceOpen ? appearanceCopySources(event) : [];
   return ui`${
     state.copyAppearanceOpen && sources.length
-      ? ui`<section class="panel row copy-appearance-settings">${select(
+      ? ui`<section class="copy-appearance-settings">${event ? "" : homeSectionTitle("Copy Formatting", "settings-copy-title")}<div class="panel row">${select(
           H("Copy formatting from"),
           "appearanceCopySource",
           sources.map(({ id, label }) => [id, escape(label)]),
           sources[0].id,
-        )}${button("page-copy-apply", H("Preview copied formatting"))}</section>`
+        )}${button("page-copy-apply", H("Preview copied formatting"))}</div></section>`
       : ""
   }${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
 }

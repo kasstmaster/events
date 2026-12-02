@@ -498,6 +498,14 @@ try {
           await details.evaluate((node) => node === document.activeElement),
           true,
         );
+        assert.equal(
+          await details
+            .getByRole("heading", { name: label, exact: true })
+            .getAttribute("class"),
+          await page
+            .locator(".home-invitations > .eyebrow")
+            .getAttribute("class"),
+        );
         assert.ok(await page.evaluate(() => scrollY > 0), label);
         assert.equal(await page.locator("dialog[open]").count(), 0);
         assert.ok(
@@ -537,6 +545,21 @@ try {
             ),
           );
 
+          for (const title of [
+            "Family household name",
+            "Family logo / icon",
+            "Family Members",
+          ]) {
+            assert.ok(
+              await details
+                .getByRole("heading", { name: title, exact: true })
+                .evaluate(
+                  (heading) =>
+                    heading.matches(".eyebrow") &&
+                    heading.nextElementSibling.matches(".panel"),
+                ),
+            );
+          }
           const logo = details.getByRole("img", {
             name: "Current family logo",
           });
@@ -586,8 +609,8 @@ try {
         if (label === "Workspace Notification Settings") {
           const start = String(width === 390 ? 9 : 10);
           assert.ok(
-            await details.evaluate((section) =>
-              section.classList.contains("panel"),
+            await details.evaluate(
+              (section) => section.querySelector(".eyebrow + .panel") !== null,
             ),
           );
           await details.locator("[name=quietStart]").fill(start);
