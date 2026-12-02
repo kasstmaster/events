@@ -934,7 +934,10 @@ test(
         await slowPage
           .getByRole("heading", { name: title, exact: true })
           .waitFor();
-        await slowPage.getByText("May 7, 2030", { exact: true }).waitFor();
+        await slowPage
+          .locator(".event-hero")
+          .getByText("May 7, 2030", { exact: true })
+          .waitFor();
         assert.equal(await slowPage.locator("#unescaped-event").count(), 0);
         assert.equal(await slowPage.locator('[data-action="rsvp"]').count(), 1);
         let redundantStartup = 0;
