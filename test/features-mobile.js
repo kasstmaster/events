@@ -546,7 +546,10 @@ try {
   assert.equal(store.list("event", host.household).length, 1);
   h.page.once("dialog", (d) => d.accept());
   await h.page.getByRole("button", { name: "Back", exact: true }).click();
-  await h.page.getByText("Gathering time", { exact: true }).waitFor();
+  await h.page
+    .locator(".event-hero")
+    .getByText("Gathering time", { exact: true })
+    .waitFor();
   await h.page.screenshot({
     path: "test-results/features-host-mobile.png",
     fullPage: true,
