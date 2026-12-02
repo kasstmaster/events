@@ -1032,12 +1032,26 @@ try {
       false,
     );
     if (width === 390) {
-      await q.getByRole("button", { name: "Sign Out", exact: true }).click();
-      await q
-        .getByRole("heading", { name: event.title, exact: true })
-        .waitFor();
+      const signOut = q.getByRole("button", { name: "Sign Out", exact: true });
+      const [revoked] = await Promise.all([
+        q.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname ===
+              `/api/public/events/${reference}/access` &&
+            response.request().method() === "DELETE",
+        ),
+        signOut.click(),
+      ]);
+      assert.ok(revoked.ok());
+      await signOut.waitFor({ state: "detached" });
       assert.equal(
         await q.locator('[data-action="event-member-pages"]').count(),
+        0,
+      );
+      assert.equal(
+        await q
+          .getByText("Individual instructions " + width, { exact: true })
+          .count(),
         0,
       );
       await q.goBack();

@@ -1309,10 +1309,23 @@ try {
       .count(),
     0,
   );
+  const hostPrompt = "Guests will see their RSVP information here.";
+  const guestPrompt = "We’d love to know if you can join us.";
+  await p
+    .locator('[data-event-section="personal"]')
+    .getByText(hostPrompt, { exact: true })
+    .waitFor();
+  await g
+    .locator('[data-event-section="personal"]')
+    .getByText(guestPrompt, { exact: true })
+    .waitFor();
   assert.equal(
-    await p.locator("#main").innerHTML(),
+    (await p.locator("#main").innerHTML()).replace(
+      `<p class="muted">${hostPrompt}</p>`,
+      `<p class="muted">${guestPrompt}</p>`,
+    ),
     await g.locator("#main").innerHTML(),
-    "Host and unanswered guest event bodies use identical markup",
+    "Host and unanswered guest event bodies differ only in the RSVP prompt",
   );
   assert.doesNotMatch(
     await p.locator("#main").innerText(),
