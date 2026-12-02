@@ -3495,7 +3495,8 @@ body #app #main :is(button, .button, input, select, textarea) {
 }
 #page-settings,
 #page-settings .settings-details,
-#settings-family-members {
+#page-settings .copy-appearance-settings,
+#page-settings .event-layout-editor {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 
@@ -3504,8 +3505,19 @@ body #app #main :is(button, .button, input, select, textarea) {
   gap: var(--action-gap);
 }
 #page-settings .settings-signout,
-#page-settings .settings-details {
+#page-settings .settings-details,
+#page-settings .copy-appearance-settings,
+#page-settings .event-layout-editor,
+#settings-family-members {
   margin-block-start: var(--action-gap);
+}
+
+#page-settings .settings-details:not(.panel) {
+  padding-inline: 0;
+}
+.inline-household-details {
+  display: grid;
+  gap: var(--action-gap);
 }
 
 body
