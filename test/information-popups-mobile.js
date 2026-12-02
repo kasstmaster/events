@@ -246,8 +246,32 @@ try {
       );
     }
     await p.getByRole("button", { name: "Apply pop-up", exact: true }).click();
-    await p.locator('#top-navigation [data-action="save-settings"]').click();
+    const saveSettings = p.locator(
+      '#top-navigation [data-action="save-settings"]',
+    );
+    if (width === 390) {
+      await p.route(
+        "**/api/host/events/" + event.id,
+        (route) =>
+          route.fulfill({
+            status: 409,
+            json: { error: "Synthetic save conflict" },
+          }),
+        { times: 1 },
+      );
+      await saveSettings.click();
+      await p.getByText("Synthetic save conflict").waitFor();
+      assert.equal(await p.locator(".inline-event-details").isVisible(), true);
+      assert.equal(
+        await p
+          .locator("[data-information-input] [data-information-popup]")
+          .count(),
+        1,
+      );
+    }
+    await saveSettings.click();
     await p.getByText("Event saved.", { exact: true }).waitFor();
+    await p.locator(".inline-event-details").waitFor({ state: "hidden" });
     const saved = store.get("event", event.id, host.household);
     const popup = saved.information.find((run) => run.popup)?.popup;
     if (formatPopup) {
@@ -330,7 +354,6 @@ try {
       .click();
     assert.equal(store.list("response", host.household).length, 0);
     assert.deepEqual(errors, []);
-    await p.getByRole("button", { name: "Back", exact: true }).click();
     await p.locator('.toolbar [data-action="settings"]').click();
     await highlight(p);
     await tools

@@ -3778,29 +3778,42 @@ body
 }
 
 @media screen {
-  html:has(dialog[open] .information-popup-content),
-  body:has(dialog[open] .information-popup-content) {
+  html:has(dialog[open] .information-popup-content):not(
+      :has(dialog[open].event-popup-page-scroll)
+    ),
+  body:has(dialog[open] .information-popup-content):not(
+      :has(dialog[open].event-popup-page-scroll)
+    ) {
     overflow: hidden;
     overscroll-behavior: none;
+  }
+  body:has(dialog[open].event-popup-page-scroll) {
+    min-height: var(--popup-page-height, 100dvh);
   }
   dialog[open]:has(.information-popup-content) {
     display: flex;
     flex-direction: column;
+    height: max-content;
+    max-height: calc(100dvh - 32px);
     overflow: hidden;
   }
   dialog[open]:has(.information-popup-content) > .dialog-body {
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-  }
-  dialog[open]:has(.information-popup-content)
-    > .dialog-body::-webkit-scrollbar {
-    display: none;
+    overflow: hidden;
   }
   dialog[open]:has(.information-popup-content)
     > :is(.dialog-head, .dialog-foot) {
     position: static;
     flex-shrink: 0;
+  }
+  dialog[open].event-popup-page-scroll {
+    position: absolute;
+    inset: var(--popup-top) 0 auto;
+    margin: 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+  dialog[open].event-popup-page-scroll > .dialog-body {
+    overflow: visible;
   }
 }

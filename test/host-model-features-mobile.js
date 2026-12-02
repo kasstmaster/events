@@ -587,6 +587,10 @@ try {
             await details
               .getByRole("button", { name: "Save", exact: true })
               .click();
+            await details.waitFor({ state: "hidden" });
+            await settings
+              .getByRole("button", { name: label, exact: true })
+              .click();
             await details
               .getByText("No family logo has been saved.", { exact: true })
               .waitFor();
@@ -600,6 +604,10 @@ try {
             });
             await details
               .getByRole("button", { name: "Save", exact: true })
+              .click();
+            await details.waitFor({ state: "hidden" });
+            await settings
+              .getByRole("button", { name: label, exact: true })
               .click();
             await logo.waitFor();
             await logo.evaluate((img) => img.decode());
@@ -620,6 +628,10 @@ try {
           await page
             .getByText("Saved to your household.", { exact: true })
             .waitFor();
+          await details.waitFor({ state: "hidden" });
+          await settings
+            .getByRole("button", { name: label, exact: true })
+            .click();
           assert.equal(
             await details.locator("[name=quietStart]").inputValue(),
             start,
@@ -974,6 +986,9 @@ try {
         .getByRole("button", { name: "Save event", exact: true })
         .click();
       await page.getByText("Event saved.", { exact: true }).waitFor();
+      await eventSettings
+        .locator(".inline-event-details")
+        .waitFor({ state: "hidden" });
       assert.equal(
         store.get("event", event.id, host.household).hideGuestTotals,
         true,

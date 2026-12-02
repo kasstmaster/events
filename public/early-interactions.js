@@ -16,6 +16,85 @@ export async function requestRecipientAccess(reference, householdID) {
 export function bindEventConfirmations() {
   if (document.gatherEventConfirmationsBound) return;
   document.gatherEventConfirmationsBound = true;
+  const initialScroll = new WeakMap();
+  const layouts = new WeakMap();
+  const popup = "dialog:has(.information-popup-content)";
+  const root = document.documentElement;
+
+  function clearLayout(dialog) {
+    const update = layouts.get(dialog);
+    if (!update) return;
+    layouts.delete(dialog);
+    update.observer.disconnect();
+    window.removeEventListener("resize", update.layout);
+    const usedPageScroll = dialog.classList.contains("event-popup-page-scroll");
+    dialog.classList.remove("event-popup-page-scroll");
+    dialog.style.removeProperty("--popup-top");
+    root.style.removeProperty("--popup-page-height");
+    if (usedPageScroll && dialog.isConnected) window.scrollTo(0, update.start);
+  }
+
+  document.addEventListener(
+    "beforetoggle",
+    (event) => {
+      if (event.newState === "open" && event.target.matches?.(popup))
+        initialScroll.set(event.target, window.scrollY);
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      const dialog = event.target;
+      if (event.newState !== "open" || !dialog.open || !dialog.matches?.(popup))
+        return;
+      const message = dialog.querySelector(".information-popup-content");
+      const body = message.closest(".dialog-body");
+      if (!body) return;
+      const start = initialScroll.get(dialog) ?? window.scrollY;
+      const layout = () => {
+        if (layouts.get(dialog)?.layout !== layout) return;
+        if (!dialog.isConnected || !dialog.open) {
+          clearLayout(dialog);
+          return;
+        }
+        const height = [...dialog.children].reduce(
+          (total, child) =>
+            total + (child === body ? child.scrollHeight : child.offsetHeight),
+          0,
+        );
+        const tall = height > window.innerHeight - 32;
+        const wasTall = dialog.classList.contains("event-popup-page-scroll");
+        dialog.classList.toggle("event-popup-page-scroll", tall);
+        if (tall) {
+          dialog.style.setProperty("--popup-top", start + 16 + "px");
+          root.style.setProperty(
+            "--popup-page-height",
+            start + height + 32 + "px",
+          );
+        } else if (wasTall) {
+          dialog.style.removeProperty("--popup-top");
+          root.style.removeProperty("--popup-page-height");
+          window.scrollTo(0, start);
+        }
+      };
+      const observer = new ResizeObserver(() => requestAnimationFrame(layout));
+      layouts.set(dialog, { observer, layout, start });
+      observer.observe(body);
+      observer.observe(message);
+      window.addEventListener("resize", layout);
+      layout();
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "close",
+    (event) => clearLayout(event.target),
+    true,
+  );
+
   document.addEventListener(
     "click",
     (event) => {

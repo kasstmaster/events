@@ -2545,6 +2545,13 @@ async function saved(message) {
   if (wasOpen && editor.firstElementChild === contents) closeModal();
   notify(message);
 }
+async function savedSettings(form, message) {
+  if (form.isConnected && form.closest(".settings-details")) {
+    state.settingsSection = "";
+    if (state.settingsOpen) await returnFromSettings();
+  }
+  await saved(message);
+}
 async function submit(form) {
   const data = new FormData(form),
     value = Object.fromEntries(data),
@@ -2710,7 +2717,7 @@ async function submit(form) {
         design: state.data.household.design,
       },
     });
-    await saved("Details saved.");
+    await savedSettings(form, "Details saved.");
     return;
   }
   if (kind === "guest") {
@@ -2786,7 +2793,7 @@ async function submit(form) {
     });
     if (!form.classList.contains("inline-event-details"))
       state.event = result.id;
-    await saved("Event saved.");
+    await savedSettings(form, "Event saved.");
     return;
   }
   if (kind === "address-notes") {
@@ -4664,6 +4671,7 @@ const family = familyTools({
   escape,
   notify,
   saved,
+  savedSettings,
   render,
   load,
 });

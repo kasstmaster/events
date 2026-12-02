@@ -444,7 +444,9 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByRole("button", { name: "Save", exact: true })
       .click();
     await alpha.page.getByText("Event saved.", { exact: true }).waitFor();
-    await click(alpha.page, "Back");
+    await alpha.page
+      .locator(".inline-event-details")
+      .waitFor({ state: "hidden" });
     // A full-account background refresh now runs at a lower cadence to avoid
     // repeated requests. A manual reload must still show saved changes promptly.
     await secondDevice.page.reload();
@@ -470,7 +472,9 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByRole("button", { name: "Save", exact: true })
       .click();
     await alpha.page.getByText("Event saved.", { exact: true }).waitFor();
-    await click(alpha.page, "Back");
+    await alpha.page
+      .locator(".inline-event-details")
+      .waitFor({ state: "hidden" });
     await guest.page.reload();
     await guest.page
       .getByRole("heading", { name: "Casey Example", exact: true })

@@ -1186,7 +1186,9 @@ export function familyTools(ctx) {
         await preferences({ ...value, notifications: fd.has("notifications") });
       await refresh();
       saving("Saved");
-      await saved("Saved to your household.");
+      if (kind === "family-preferences")
+        await ctx.savedSettings(form, "Saved to your household.");
+      else await saved("Saved to your household.");
       return true;
     },
     bind() {
