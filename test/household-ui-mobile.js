@@ -206,7 +206,7 @@ try {
     );
     assert.equal(
       await page
-        .getByRole("button", { name: "Delete event", exact: true })
+        .getByRole("button", { name: "Delete", exact: true })
         .isVisible(),
       true,
     );

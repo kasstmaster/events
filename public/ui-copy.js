@@ -380,7 +380,7 @@ export const copyCatalog = [
   "Default Mode",
   "Defaults",
   "Defaults changed. Reload before saving.",
-  "Delete Event",
+  "Delete",
   "Delete role",
   "Delete Table Template",
   "Delete account",
