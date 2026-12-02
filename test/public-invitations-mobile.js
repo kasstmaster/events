@@ -41,6 +41,9 @@ const event = store.put("event", "synthetic-event", host.household, {
   invited: [guest.id],
   menu: [],
   registries: [],
+  rsvpConfirmation: [
+    { text: "Please check your plans before responding.", bold: true },
+  ],
   information: [],
   notes: "Never public",
   design: {},
@@ -103,12 +106,33 @@ try {
       await page.getByText("Never public", { exact: true }).count(),
       0,
     );
+    const launch = page.getByRole("button", { name: "RSVP", exact: true });
+    const confirmation = page.getByRole("dialog", {
+      name: "RSVP",
+      exact: true,
+    });
+    await launch.click();
+    await confirmation
+      .locator("strong")
+      .getByText("Please check your plans before responding.")
+      .waitFor();
+    assert.equal(await page.locator('[name="householdID"]').count(), 0);
+    await confirmation
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await confirmation.waitFor({ state: "hidden" });
+    assert.equal(
+      await launch.evaluate((button) => button === document.activeElement),
+      true,
+    );
     if (slow) {
       await page.getByRole("button", { name: "Print" }).click();
       assert.equal(await page.evaluate(() => window.printed), true);
-      const launch = page.locator('[data-action="rsvp"]');
       if (width === 390) await launch.tap();
       else await launch.press("Enter");
+      await confirmation
+        .getByRole("button", { name: "OK", exact: true })
+        .click();
       assert.equal(
         await page
           .locator('[name="householdID"]')
@@ -121,7 +145,8 @@ try {
         true,
       );
     }
-    await page.locator('[data-action="rsvp"]').click();
+    await launch.click();
+    await confirmation.getByRole("button", { name: "OK", exact: true }).click();
     await page.locator('[name="householdID"]').fill(code);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await accessStarted.promise;

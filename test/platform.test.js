@@ -627,19 +627,21 @@ test("multiple optional registries retain event-specific order, validate links, 
     h = await f.host("Alpha"),
     g = await f.addGuest(h);
   let event = await f.addEvent(h, [g], {
+    rsvpConfirmation: "Please read before replying.",
     registries: [
       { id: "amazon", title: "Amazon Registry", url: "https://example.test/a" },
       {
         id: "wedding",
         title: "Wedding Registry",
         url: "https://example.test/b",
+        confirmation: [{ text: "Registry notes", italic: true }],
       },
     ],
   });
   const other = await f.addEvent(h, [g]),
     cookie = await f.guestLogin(h, g);
   const changed = [
-    { ...event.registries[1], title: "Our wish list" },
+    { id: "wedding", url: "https://example.test/b", title: "Our wish list" },
     event.registries[0],
   ];
   const saved = await f.request("/api/host/events/" + event.id, {
@@ -655,6 +657,12 @@ test("multiple optional registries retain event-specific order, validate links, 
     view.events.find((e) => e.id === event.id).registries.map((r) => r.title),
     ["Our wish list", "Amazon Registry"],
   );
+  const guestEvent = view.events.find((e) => e.id === event.id);
+  assert.deepEqual(guestEvent.registries[0].confirmation, [
+    { text: "Registry notes", italic: true },
+  ]);
+  assert.equal(guestEvent.registries[1].confirmation, undefined);
+  assert.equal(guestEvent.rsvpConfirmation, "Please read before replying.");
   assert.deepEqual(view.events.find((e) => e.id === other.id).registries, []);
   for (const url of [
     "javascript:alert(1)",

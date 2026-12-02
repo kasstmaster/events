@@ -193,6 +193,54 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByLabel("Registry URL")
       .nth(1)
       .fill("https://example.test/wedding");
+    const message = alpha.page
+      .getByRole("textbox", {
+        name: "Registry confirmation message (optional)",
+      })
+      .nth(1);
+    await message.fill("Please read before opening the registry.");
+    await message.press("Control+a");
+    const formatting = message.locator("..");
+    await formatting.getByRole("button", { name: "Bold", exact: true }).click();
+    await formatting
+      .getByRole("button", { name: "Italic", exact: true })
+      .click();
+    await formatting
+      .getByRole("button", { name: "Underline", exact: true })
+      .click();
+    await formatting
+      .getByRole("combobox", { name: "Text font" })
+      .selectOption("Georgia");
+    await formatting
+      .getByRole("combobox", { name: "Text size" })
+      .selectOption("5");
+    await formatting
+      .getByRole("button", { name: "Center", exact: true })
+      .click();
+    const edited = message.getByText(
+      "Please read before opening the registry.",
+      { exact: true },
+    );
+    await edited.waitFor();
+    const styles = (node) => {
+      const style = getComputedStyle(node);
+      return [
+        style.fontWeight,
+        style.fontStyle,
+        style.fontFamily,
+        style.fontSize,
+        style.textAlign,
+        !!node.closest("u"),
+      ];
+    };
+    assert.deepEqual(await edited.evaluate(styles), [
+      "700",
+      "italic",
+      "Georgia",
+      "24px",
+      "center",
+      true,
+    ]);
     await alpha.page
       .getByRole("button", { name: "Move registry up", exact: true })
       .nth(1)
@@ -294,10 +342,43 @@ const { existsSync, mkdirSync } = require("node:fs");
       fullPage: true,
     });
     const registry = guest.page.locator(".registry-button").first();
+    const registryDialog = guest.page.getByRole("dialog", {
+      name: "Wedding Registry",
+    });
     assert.equal(
-      await registry.getAttribute("href"),
-      "https://example.test/wedding",
+      await guest.page.locator(".registry-button").nth(1).getAttribute("href"),
+      "https://example.test/amazon",
     );
+    await registry.click();
+    await registryDialog.waitFor();
+    assert.deepEqual(await registryDialog.locator("strong").evaluate(styles), [
+      "700",
+      "italic",
+      "Georgia",
+      "24px",
+      "center",
+      true,
+    ]);
+    await registryDialog
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await registryDialog.waitFor({ state: "hidden" });
+    assert.equal(guest.context.pages().length, 1);
+    await guest.context.route("https://example.test/wedding", (route) =>
+      route.fulfill({ body: "Synthetic registry" }),
+    );
+    const [registryTab] = await Promise.all([
+      guest.page.waitForEvent("popup"),
+      (async () => {
+        await registry.click();
+        await registryDialog
+          .getByRole("link", { name: "OK", exact: true })
+          .click();
+      })(),
+    ]);
+    await registryTab.waitForLoadState();
+    assert.equal(registryTab.url(), "https://example.test/wedding");
+    await registryTab.close();
     assert.equal(
       await registry.evaluate((el) => getComputedStyle(el).color),
       "rgb(143, 56, 41)",
@@ -369,7 +450,7 @@ const { existsSync, mkdirSync } = require("node:fs");
     await secondDevice.page.reload();
     await click(secondDevice.page, "View Event");
     await secondDevice.page
-      .getByRole("link", { name: "Our wedding wishes", exact: true })
+      .getByRole("button", { name: "Our wedding wishes", exact: true })
       .waitFor({ timeout: 15000 });
     assert.deepEqual(
       await secondDevice.page.locator(".registry-button").allTextContents(),

@@ -164,7 +164,9 @@ try {
       .waitFor();
     assert.equal(
       await p
-        .locator(".information-error")
+        .getByText("Highlight the words that should open the pop-up first.", {
+          exact: true,
+        })
         .evaluate((el) => getComputedStyle(el).backgroundColor),
       "rgba(0, 0, 0, 0)",
     );
@@ -172,17 +174,33 @@ try {
     await tools
       .getByRole("button", { name: "Pop-up text", exact: true })
       .click();
-    await p
-      .getByRole("textbox", { name: "Pop-up text", exact: true })
-      .fill(instructions);
+    const popupInput = p.getByRole("textbox", {
+      name: "Pop-up text",
+      exact: true,
+    });
+    await popupInput.fill(instructions);
+    const formatPopup = width === 1280;
+    if (formatPopup) {
+      await popupInput.press("Control+a");
+      await popupInput
+        .locator("..")
+        .getByRole("button", { name: "Bold", exact: true })
+        .click();
+      const bold = popupInput.locator("b, strong").first();
+      assert.equal(
+        await bold.evaluate((node) => getComputedStyle(node).fontWeight),
+        "700",
+      );
+    }
     await p.getByRole("button", { name: "Apply pop-up", exact: true }).click();
     await p.locator('#top-navigation [data-action="save-settings"]').click();
     await p.getByText("Event saved.", { exact: true }).waitFor();
     const saved = store.get("event", event.id, host.household);
-    assert.equal(
-      saved.information.find((run) => run.popup)?.popup,
-      instructions,
-    );
+    const popup = saved.information.find((run) => run.popup)?.popup;
+    if (formatPopup) {
+      assert.ok(popup.some((run) => run.bold));
+      assert.equal(popup.map((run) => run.text).join(""), instructions);
+    } else assert.equal(popup, instructions);
     const guestView = await page(signed, width),
       g = guestView.page;
     g.on("pageerror", (e) => errors.push(e.message));
@@ -212,6 +230,13 @@ try {
       instructions,
     );
     assert.equal(await dialog.locator("img").count(), 0);
+    if (formatPopup) {
+      const bold = dialog.locator("strong").first();
+      assert.equal(
+        await bold.evaluate((node) => getComputedStyle(node).fontWeight),
+        "700",
+      );
+    }
     await dialog
       .getByRole("button", { name: "Close editor", exact: true })
       .click();
@@ -232,11 +257,17 @@ try {
     assert.equal(
       await p
         .getByRole("textbox", { name: "Pop-up text", exact: true })
-        .inputValue(),
+        .textContent(),
       instructions,
     );
     await p.getByRole("button", { name: "Remove pop-up", exact: true }).click();
+    const removal = p.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().endsWith("/api/host/events/" + event.id),
+    );
     await p.locator('#top-navigation [data-action="save-settings"]').click();
+    assert.equal((await removal).status(), 200);
     await p.getByText("Event saved.", { exact: true }).waitFor();
     assert.ok(
       store

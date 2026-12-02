@@ -611,7 +611,7 @@ test("optional Information is versioned, host-owned, preserved when omitted and 
   );
 });
 
-test("Information pop-ups are bounded plain text, escaped, and cannot conflict with links", async () => {
+test("Information pop-ups support bounded formatted text, escape user content, and cannot conflict with links", async () => {
   const { informationInput, renderInformation } =
     await import("../public/event-information.js");
   const value = [
@@ -627,7 +627,37 @@ test("Information pop-ups are bounded plain text, escaped, and cannot conflict w
   assert.match(rendered, /aria-haspopup="dialog"/);
   assert.match(rendered, /&lt;script&gt;/);
   assert.doesNotMatch(rendered, /<script|onclick=/);
-  for (const popup of [null, {}, " ", "x".repeat(3001), "bad\u0000text"])
+  const rich = [
+    {
+      text: "Rules",
+      popup: [
+        {
+          text: "<em>Roll</em>",
+          font: "Georgia",
+          size: 24,
+          align: "center",
+          bold: true,
+        },
+      ],
+    },
+  ];
+  assert.deepEqual(informationInput(rich), rich);
+  assert.match(
+    renderInformation(rich),
+    /<template><div style="text-align:center"><span style="font-family:Georgia;font-size:24px"><strong>&lt;em&gt;Roll&lt;\/em&gt;<\/strong>/,
+  );
+  for (const popup of [
+    null,
+    {},
+    " ",
+    "x".repeat(3001),
+    "bad\u0000text",
+    [{ text: "Rules", font: 'Arial; background:url("https://example.test")' }],
+    [{ text: "Rules", size: 999 }],
+    [{ text: "Rules", align: "fixed" }],
+    [{ text: "Rules", popup: "Nested" }],
+    [{ text: "Rules", href: "https://example.test" }],
+  ])
     assert.throws(() => informationInput([{ text: "Game", popup }]));
   assert.throws(() =>
     informationInput([
