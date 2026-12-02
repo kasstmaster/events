@@ -1350,14 +1350,18 @@ try {
   await p.getByText("Table templates", { exact: true }).waitFor();
   assert.ok(
     await p.locator("form[data-form=event]").evaluate((form) => {
-      const sections = [
-        ...form.querySelectorAll(
-          ":scope > .dialog-body > fieldset,:scope > fieldset",
-        ),
-      ].map((el) => el.querySelector("legend")?.textContent);
-      return (
-        sections.indexOf("Potluck & drinks") >= 0 &&
-        sections.indexOf("Potluck & drinks") < sections.indexOf("Guests")
+      const titles = [
+        ...form.querySelectorAll(".event-container-title, legend"),
+      ];
+      const potluck = titles.find(
+        (title) => title.textContent === "Potluck & drinks",
+      );
+      const guests = titles.find((title) => title.textContent === "Guests");
+      return !!(
+        potluck &&
+        guests &&
+        potluck.compareDocumentPosition(guests) &
+          Node.DOCUMENT_POSITION_FOLLOWING
       );
     }),
     "Potluck and drinks precede the invited-guest selector",
