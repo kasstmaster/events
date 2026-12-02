@@ -82,6 +82,7 @@ import { suggestLabel } from "/household-address.js";
 bindBrowseMenus();
 bindEventConfirmations();
 bindInformationEditor(document, {
+  readImage: fileData,
   showPopup: (title, text) =>
     modal(
       title,
@@ -2305,13 +2306,9 @@ function informationEditor(
     ["justifyCenter", "Center"],
     ["justifyRight", "Right"],
     ["justifyFull", "Justify"],
-    ...(!popup
-      ? [
-          ["popup", "Pop-up text"],
-          ["link", "Add link"],
-          ["unlink", "Remove link"],
-        ]
-      : []),
+    ...(!popup ? [["popup", "Pop-up text"]] : []),
+    ["link", "Add link"],
+    ["unlink", "Remove link"],
   ]
     .map(
       ([action, label]) =>
@@ -2319,7 +2316,7 @@ function informationEditor(
     )
     .join(
       "",
-    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size, index) => `<option value="${index + 1}">${size} px</option>`).join("")}</select></div>${!popup ? ui`<div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div><div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : "data-information-input"} data-host-content>${renderInformation(value)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size, index) => `<option value="${index + 1}">${size} px</option>`).join("")}</select></div><div class="row information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button></div><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],

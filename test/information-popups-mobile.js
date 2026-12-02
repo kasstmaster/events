@@ -191,6 +191,59 @@ try {
         await bold.evaluate((node) => getComputedStyle(node).fontWeight),
         "700",
       );
+      const popupEditor = popupInput.locator("..");
+      await popupEditor
+        .getByRole("button", { name: "Add two columns" })
+        .click();
+      const columns = popupInput.locator("[data-information-column]");
+      await columns.first().click();
+      const chooser = p.waitForEvent("filechooser");
+      await popupEditor.getByRole("button", { name: "Add image" }).click();
+      await (
+        await chooser
+      ).setFiles({
+        name: "test.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      });
+      await popupEditor.getByLabel("Image width (%)").fill("45");
+      await popupEditor.getByLabel("Image position").selectOption("right");
+      await popupEditor.getByLabel("Image description").fill("Venue map");
+      await popupEditor
+        .getByLabel("Image link")
+        .fill("https://example.test/map");
+      await columns.nth(1).click();
+      await p.keyboard.insertText("Venue details");
+      await columns.nth(1).evaluate((column) => {
+        const range = document.createRange();
+        range.selectNodeContents(column);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      await popupEditor
+        .getByRole("button", { name: "Add link", exact: true })
+        .click();
+      await popupEditor
+        .getByLabel("Link URL or email")
+        .fill("https://example.test/details");
+      await popupEditor
+        .getByRole("button", { name: "Apply link", exact: true })
+        .click();
+      const figure = columns.first().locator("figure");
+      assert.deepEqual(
+        await figure.evaluate((el) => [el.style.width, el.dataset.position]),
+        ["45%", "right"],
+      );
+      assert.equal(
+        await columns
+          .nth(1)
+          .getByRole("link", { name: "Venue details" })
+          .getAttribute("href"),
+        "https://example.test/details",
+      );
     }
     await p.getByRole("button", { name: "Apply pop-up", exact: true }).click();
     await p.locator('#top-navigation [data-action="save-settings"]').click();
@@ -199,7 +252,21 @@ try {
     const popup = saved.information.find((run) => run.popup)?.popup;
     if (formatPopup) {
       assert.ok(popup.some((run) => run.bold));
-      assert.equal(popup.map((run) => run.text).join(""), instructions);
+      assert.ok(
+        popup
+          .map((run) => run.text)
+          .join("")
+          .startsWith(instructions),
+      );
+      const columns = popup.find((run) => run.columns).columns;
+      assert.equal(
+        columns[0].find((run) => run.image).image.href,
+        "https://example.test/map",
+      );
+      assert.equal(
+        columns[1].find((run) => run.href).href,
+        "https://example.test/details",
+      );
     } else assert.equal(popup, instructions);
     const guestView = await page(signed, width),
       g = guestView.page;
@@ -225,11 +292,26 @@ try {
     await dialog
       .getByRole("heading", { name: "Liar's Dice", exact: true })
       .waitFor();
-    assert.equal(
-      await dialog.locator(".information-popup-content").innerText(),
-      instructions,
+    assert.ok(
+      (
+        await dialog.locator(".information-popup-content").innerText()
+      ).startsWith(instructions),
     );
-    assert.equal(await dialog.locator("img").count(), 0);
+    assert.equal(await dialog.locator("img").count(), formatPopup ? 1 : 0);
+    if (formatPopup) {
+      assert.equal(
+        await dialog
+          .getByRole("link", { name: "Venue map" })
+          .getAttribute("href"),
+        "https://example.test/map",
+      );
+      assert.equal(
+        await dialog
+          .getByRole("link", { name: "Venue details" })
+          .getAttribute("href"),
+        "https://example.test/details",
+      );
+    }
     if (formatPopup) {
       const bold = dialog.locator("strong").first();
       assert.equal(
@@ -254,12 +336,17 @@ try {
     await tools
       .getByRole("button", { name: "Pop-up text", exact: true })
       .click();
-    assert.equal(
-      await p
-        .getByRole("textbox", { name: "Pop-up text", exact: true })
-        .textContent(),
-      instructions,
-    );
+    assert.ok((await popupInput.textContent()).startsWith(instructions));
+    if (formatPopup) {
+      await popupInput.getByRole("img", { name: "Venue map" }).click();
+      assert.equal(
+        await popupInput
+          .locator("..")
+          .getByLabel("Image width (%)")
+          .inputValue(),
+        "45",
+      );
+    }
     await p.getByRole("button", { name: "Remove pop-up", exact: true }).click();
     const removal = p.waitForResponse(
       (response) =>

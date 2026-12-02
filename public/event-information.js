@@ -39,14 +39,70 @@ export function informationLink(value) {
 export const informationSizes = [10, 13, 16, 18, 24, 32, 48];
 const alignments = ["left", "center", "right", "justify"];
 
-export function popupContentInput(value) {
+const imagePositions = ["left", "center", "right"];
+const imageFileLimit = 300_000;
+const contentBudget = () => ({
+  text: 0,
+  popupText: 0,
+  images: 0,
+  imageBytes: 0,
+  sections: 0,
+});
+
+function imageInput(image) {
+  if (
+    !image ||
+    typeof image !== "object" ||
+    Array.isArray(image) ||
+    typeof image.source !== "string" ||
+    image.source.length - image.source.indexOf(",") - 1 >
+      (imageFileLimit * 4) / 3 ||
+    !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(
+      image.source,
+    ) ||
+    typeof image.alt !== "string" ||
+    image.alt.length > 200 ||
+    image.alt.includes("\u0000") ||
+    !Number.isInteger(image.width) ||
+    image.width < 10 ||
+    image.width > 100 ||
+    !imagePositions.includes(image.position) ||
+    (image.href !== undefined && typeof image.href !== "string")
+  )
+    throw new Error(
+      "Choose a PNG, JPEG or WebP image up to 300 KB and a width from 10% to 100%.",
+    );
+  const { source, alt, width, position, href } = image;
+  return {
+    source,
+    alt,
+    width,
+    position,
+    ...(href?.trim() ? { href: informationLink(href) } : {}),
+  };
+}
+
+export function hasInformation(runs) {
+  return (runs || []).some(
+    (run) =>
+      run.image ||
+      (run.columns ? run.columns.some(hasInformation) : run.text?.trim()),
+  );
+}
+
+export function popupContentInput(value, budget = contentBudget()) {
   if (typeof value === "string") {
     if (value.length > 3000 || value.includes("\u0000"))
       throw new Error("Pop-up text must be 3,000 characters or fewer.");
+    if (value.trim()) budget.popupText += value.length;
     return value.trim() ? value : "";
   }
-  const runs = informationInput(value, true);
-  if (runs.every((run) => Object.keys(run).length === 1))
+  const runs = informationInput(value, true, budget);
+  if (
+    runs.every(
+      (run) => typeof run.text === "string" && Object.keys(run).length === 1,
+    )
+  )
     return runs.map((run) => run.text).join("");
   return runs;
 }
@@ -55,13 +111,45 @@ export function popupRuns(value) {
   return typeof value === "string" ? [{ text: value }] : value || [];
 }
 
-export function informationInput(value = [], popup = false) {
+export function informationInput(
+  value = [],
+  popup = false,
+  budget = contentBudget(),
+  inColumn = false,
+) {
+  const initialPopupLength = budget.popupText;
   if (!Array.isArray(value) || value.length > 500)
     throw new Error("Information must contain at most 500 text sections.");
-  let length = 0,
-    popupLength = 0;
   const result = [];
   for (const run of value) {
+    if (++budget.sections > 2000)
+      throw new Error("This content has too many sections.");
+    if (run && Object.hasOwn(run, "image") && Object.keys(run).length === 1) {
+      const image = imageInput(run.image);
+      if (
+        ++budget.images > 12 ||
+        (budget.imageBytes += image.source.length) > 1_600_000
+      )
+        throw new Error(
+          "Use up to 12 images and 1.2 MB of image files per document.",
+        );
+      result.push({ image });
+      continue;
+    }
+    if (run && Object.hasOwn(run, "columns") && Object.keys(run).length === 1) {
+      if (
+        inColumn ||
+        !Array.isArray(run.columns) ||
+        ![2, 3].includes(run.columns.length) ||
+        !run.columns.every(Array.isArray)
+      )
+        throw new Error("Choose two or three columns without nesting them.");
+      const columns = run.columns.map((column) =>
+        informationInput(column, popup, budget, true),
+      );
+      if (columns.some(hasInformation)) result.push({ columns });
+      continue;
+    }
     if (
       !run ||
       typeof run !== "object" ||
@@ -77,7 +165,8 @@ export function informationInput(value = [], popup = false) {
             "font",
             "size",
             "align",
-            ...(popup ? [] : ["href", "popup"]),
+            "href",
+            ...(popup ? [] : ["popup"]),
           ].includes(k),
       ) ||
       ["bold", "italic", "underline"].some(
@@ -85,8 +174,8 @@ export function informationInput(value = [], popup = false) {
       )
     )
       throw new Error("Choose supported Information text formatting.");
-    length += run.text.length;
-    if (length > (popup ? 3000 : 10000) || run.text.includes("\u0000"))
+    budget[popup ? "popupText" : "text"] += run.text.length;
+    if ((!popup && budget.text > 10000) || run.text.includes("\u0000"))
       throw new Error(
         popup
           ? "Pop-up text must be 3,000 characters or fewer."
@@ -111,13 +200,10 @@ export function informationInput(value = [], popup = false) {
       next.href = informationLink(run.href);
     }
     if (run.popup !== undefined && run.popup !== "") {
-      const content = popupContentInput(run.popup);
-      if (!content) throw new Error("Pop-up text must be 1–3,000 characters.");
-      popupLength += popupRuns(content).reduce(
-        (length, run) => length + run.text.length,
-        0,
-      );
-      if (popupLength > 50000)
+      const content = popupContentInput(run.popup, budget);
+      if (!content)
+        throw new Error("Enter text or add an image to the pop-up.");
+      if (budget.popupText > 50000)
         throw new Error("Pop-up text is too long across all sections.");
       if (next.href)
         throw new Error(
@@ -127,10 +213,43 @@ export function informationInput(value = [], popup = false) {
     }
     if (next.text) result.push(next);
   }
-  return result.some((run) => run.text.trim()) ? result : [];
+  if (popup && budget.popupText - initialPopupLength > 3000)
+    throw new Error("Pop-up text must be 3,000 characters or fewer.");
+  return hasInformation(result) ? result : [];
 }
-export function renderInformation(value) {
-  const runs = informationInput(value);
+
+function renderImage(image, editing = false) {
+  const img = `<img src="${escape(image.source)}" alt="${escape(image.alt)}">`;
+  return `<figure class="information-image" data-information-image${editing ? ' contenteditable="false" tabindex="0"' : ""} data-position="${image.position}" style="width:${image.width}%">${image.href ? `<a href="${escape(image.href)}" target="_blank" rel="noopener noreferrer">${img}</a>` : img}</figure>`;
+}
+
+function renderColumns(columns, editing) {
+  return `<div class="information-columns" data-information-columns="${columns.length}">${columns.map((column) => `<div class="information-column" data-information-column>${renderRuns(column, editing) || "<br>"}</div>`).join("")}</div>`;
+}
+
+export function renderInformation(value, editing = false) {
+  return renderRuns(informationInput(value), editing);
+}
+
+function renderRuns(runs, editing = false) {
+  const output = [];
+  let text = [];
+  for (const run of runs) {
+    if (run.image || run.columns) {
+      output.push(
+        renderText(text),
+        run.image
+          ? renderImage(run.image, editing)
+          : renderColumns(run.columns, editing),
+      );
+      text = [];
+    } else text.push(run);
+  }
+  output.push(renderText(text));
+  return output.join("");
+}
+
+function renderText(runs) {
   const renderRun = (run) => {
     let text = escape(run.text);
     if (run.bold) text = `<strong>${text}</strong>`;
@@ -147,9 +266,9 @@ export function renderInformation(value) {
       text = `<a href="${escape(run.href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     if (run.popup) {
       const rich = Array.isArray(run.popup);
-      const data = rich ? JSON.stringify(run.popup) : run.popup;
+      const data = rich ? "" : run.popup;
       const template = rich
-        ? `<template>${renderInformation(run.popup)}</template>`
+        ? `<template>${renderRuns(run.popup)}</template>`
         : "";
       text = `<span class="information-popup" role="button" tabindex="0" aria-haspopup="dialog" data-information-popup="${escape(data)}"${rich ? " data-rich-popup" : ""}>${text}${template}</span>`;
     }
@@ -175,11 +294,14 @@ export function renderInformation(value) {
 function popupFromTrigger(trigger) {
   if (!trigger) return "";
   return trigger.hasAttribute("data-rich-popup")
-    ? JSON.parse(trigger.dataset.informationPopup)
+    ? readInformation(trigger.querySelector("template").content, true)
     : trigger.dataset.informationPopup;
 }
 
 export function readInformation(editor, popup = false) {
+  return informationInput(readRuns(editor, popup), popup);
+}
+function readRuns(editor, popup) {
   const runs = [];
   const emptyLine = (element) =>
     ["DIV", "P"].includes(element?.tagName) &&
@@ -195,6 +317,28 @@ export function readInformation(editor, popup = false) {
       /^(SCRIPT|STYLE|IMG|SVG|IFRAME|OBJECT|TEMPLATE)$/.test(node.tagName)
     )
       return;
+    if (node.hasAttribute("data-information-image")) {
+      const img = node.querySelector("img");
+      if (img)
+        runs.push({
+          image: {
+            source: img.getAttribute("src"),
+            alt: img.alt,
+            width: Number.parseFloat(node.style.width),
+            position: node.dataset.position,
+            href: node.querySelector("a")?.getAttribute("href"),
+          },
+        });
+      return;
+    }
+    if (node.hasAttribute("data-information-columns")) {
+      runs.push({
+        columns: [...node.children]
+          .filter((child) => child.hasAttribute("data-information-column"))
+          .map((column) => readRuns(column, popup)),
+      });
+      return;
+    }
     if (node.tagName === "BR") {
       runs.push({ text: "\n", ...marks });
       return;
@@ -225,7 +369,7 @@ export function readInformation(editor, popup = false) {
     if (fontOptions.includes(font)) next.font = font;
     if (informationSizes.includes(size)) next.size = size;
     if (alignments.includes(align)) next.align = align;
-    if (!popup && tag === "A") {
+    if (tag === "A") {
       try {
         next.href = informationLink(node.getAttribute("href"));
         delete next.popup;
@@ -241,7 +385,9 @@ export function readInformation(editor, popup = false) {
       (emptyLine(node)
         ? node.previousSibling
         : emptyLine(node.previousSibling) ||
-          (runs.length && !runs.at(-1).text.endsWith("\n")))
+          (runs.length &&
+            runs.at(-1).text !== undefined &&
+            !runs.at(-1).text.endsWith("\n")))
     )
       runs.push({ text: "\n" });
     if (!emptyLine(node))
@@ -251,14 +397,17 @@ export function readInformation(editor, popup = false) {
       !emptyLine(node) &&
       node.nextSibling &&
       !["DIV", "P"].includes(node.nextSibling.tagName) &&
-      !runs.at(-1)?.text.endsWith("\n")
+      !runs.at(-1)?.text?.endsWith("\n")
     )
       runs.push({ text: "\n" });
   }
   for (const child of editor.childNodes) walk(child);
-  return informationInput(runs, popup);
+  return runs;
 }
-export function bindInformationEditor(doc = document, { showPopup } = {}) {
+export function bindInformationEditor(
+  doc = document,
+  { showPopup, readImage } = {},
+) {
   const ranges = new WeakMap();
   const selectedRange = (editor) => {
     const selection = doc.getSelection();
@@ -274,6 +423,264 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     const range = selectedRange(editor);
     if (range) ranges.set(editor, range);
   };
+  const images = new WeakMap();
+  const editorFor = (field) =>
+    field.querySelector(":scope > [data-rich-text-input]");
+  const panelFor = (field) =>
+    field.querySelector(":scope > [data-information-image-controls]");
+  const errorFor = (field) =>
+    field.querySelector(":scope > [data-information-error]");
+  const loadingImage = "[data-information-image-file][aria-busy=true]";
+  const loadingMessage = "Wait for the image to finish loading.";
+  const changed = (editor) =>
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+
+  function selectImage(field, image) {
+    const panel = panelFor(field);
+    const selected = images.get(field);
+    selected?.removeAttribute("data-selected-image");
+    images.set(field, image);
+    panel.hidden = !image;
+    for (const control of panel.querySelectorAll("input"))
+      control.setCustomValidity("");
+    if (!image) return;
+    image.setAttribute("data-selected-image", "");
+    panel.querySelector("[data-image-width]").value = Number.parseFloat(
+      image.style.width,
+    );
+    panel.querySelector("[data-image-position]").value = image.dataset.position;
+    panel.querySelector("[data-image-alt]").value =
+      image.querySelector("img").alt;
+    panel.querySelector("[data-image-link]").value =
+      image.querySelector("a")?.getAttribute("href") || "";
+    errorFor(field).textContent = "";
+  }
+
+  function placeBlock(editor, block, range, allowColumn) {
+    const anchor = editor.contains(range?.endContainer)
+      ? range.endContainer
+      : null;
+    const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+    const target =
+      (allowColumn && element?.closest("[data-information-column]")) || editor;
+    let child = anchor;
+    while (child && child !== target && child.parentNode !== target)
+      child = child.parentNode;
+    if (child?.parentNode === target) child.after(block);
+    else if (anchor === target && range.endOffset < target.childNodes.length)
+      target.childNodes[range.endOffset].before(block);
+    else target.append(block);
+  }
+
+  function focusContent(editor, node) {
+    editor.focus();
+    const range = doc.createRange();
+    range.selectNodeContents(node);
+    range.collapse(true);
+    const selection = doc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    rememberSelection(editor);
+  }
+
+  doc.addEventListener("focusin", (event) => {
+    const image = event.target.closest?.("[data-information-image]");
+    const field = image?.closest("[data-information-editor]");
+    if (field) selectImage(field, image);
+  });
+
+  doc.addEventListener("click", (event) => {
+    const image = event.target.closest?.("[data-information-image]");
+    const field = image?.closest("[data-information-editor]");
+    if (event.target.closest?.("[data-rich-text-input] a"))
+      event.preventDefault();
+    if (field) {
+      event.preventDefault();
+      image.focus();
+      selectImage(field, image);
+    }
+    const button = event.target.closest?.("[data-information-layout-action]");
+    if (!button) return;
+    const owner = button.closest("[data-information-editor]");
+    const editor = editorFor(owner);
+    const action = button.dataset.informationLayoutAction;
+    const range = selectedRange(editor) || ranges.get(editor);
+    const error = errorFor(owner);
+    error.textContent = "";
+    if (action === "image") {
+      if (range) ranges.set(editor, range);
+      owner.querySelector(":scope > [data-information-image-file]").click();
+    } else if (action === "remove-image") {
+      images.get(owner)?.remove();
+      selectImage(owner, null);
+      editor.focus();
+      changed(editor);
+    } else if (action === "move-image") {
+      const image = images.get(owner);
+      if (
+        !image?.isConnected ||
+        !range?.collapsed ||
+        !editor.contains(range.endContainer) ||
+        image.contains(range.endContainer)
+      ) {
+        error.textContent =
+          "Place the cursor where you want to move the image.";
+        return;
+      }
+      placeBlock(editor, image, range, true);
+      changed(editor);
+    } else if (action === "remove-columns") {
+      const anchor = range?.startContainer;
+      const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+      const columns = element?.closest("[data-information-columns]");
+      if (!columns || !editor.contains(columns)) {
+        error.textContent =
+          "Place the cursor in the columns you want to remove.";
+        return;
+      }
+      const content = [...columns.children].map((column) => {
+        const paragraph = doc.createElement("div");
+        paragraph.append(...column.childNodes);
+        return paragraph;
+      });
+      columns.replaceWith(...content);
+      focusContent(editor, content[0]);
+      changed(editor);
+    } else {
+      const template = doc.createElement("template");
+      template.innerHTML = renderColumns(
+        Array.from({ length: Number(action) }, () => []),
+        true,
+      );
+      const block = template.content.firstElementChild;
+      placeBlock(editor, block, range, false);
+      const after = doc.createElement("div");
+      after.append(doc.createElement("br"));
+      block.after(after);
+      focusContent(editor, block.firstElementChild);
+      changed(editor);
+    }
+  });
+
+  doc.addEventListener("change", async (event) => {
+    const input = event.target;
+    if (
+      !input.matches?.("[data-information-image-file]") ||
+      !input.files.length
+    )
+      return;
+    const field = input.closest("[data-information-editor]");
+    const editor = editorFor(field);
+    const range = ranges.get(editor)?.cloneRange();
+    const file = input.files[0];
+    input.value = "";
+    input.setAttribute("aria-busy", "true");
+    const add = field.querySelector('[data-information-layout-action="image"]');
+    add.disabled = true;
+    try {
+      let source = await readImage({ files: [file] });
+      if (file.size > imageFileLimit) {
+        const bitmap = await doc.defaultView.createImageBitmap(file);
+        try {
+          const canvas = doc.createElement("canvas");
+          const context = canvas.getContext("2d");
+          let scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+          do {
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            source = canvas.toDataURL("image/webp", 0.8);
+            scale *= 0.7;
+          } while (source.length > (imageFileLimit * 4) / 3);
+        } finally {
+          bitmap.close();
+        }
+      }
+      if (!editor.isConnected) return;
+      const template = doc.createElement("template");
+      template.innerHTML = renderImage(
+        imageInput({ source, alt: "", width: 60, position: "center" }),
+        true,
+      );
+      const image = template.content.firstElementChild;
+      placeBlock(editor, image, range, true);
+      try {
+        readInformation(editor, editor.hasAttribute("data-confirmation-input"));
+      } catch (problem) {
+        image.remove();
+        throw problem;
+      }
+      const after = doc.createElement("div");
+      after.append(doc.createElement("br"));
+      image.after(after);
+      selectImage(field, image);
+      panelFor(field).querySelector("[data-image-width]").focus();
+      changed(editor);
+    } catch (problem) {
+      errorFor(field).textContent = problem.message;
+    } finally {
+      input.removeAttribute("aria-busy");
+      add.disabled = false;
+    }
+  });
+
+  doc.addEventListener(
+    "submit",
+    (event) => {
+      const pending = event.target.querySelector?.(loadingImage);
+      if (!pending) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      errorFor(pending.closest("[data-information-editor]")).textContent =
+        loadingMessage;
+    },
+    true,
+  );
+
+  function updateImage(event) {
+    const control = event.target;
+    const panel = control.closest?.("[data-information-image-controls]");
+    if (!panel) return;
+    const field = panel.closest("[data-information-editor]");
+    const image = images.get(field);
+    if (!image?.isConnected) return;
+    const img = image.querySelector("img");
+    if (control.matches("[data-image-alt]")) img.alt = control.value;
+    if (control.matches("[data-image-position]"))
+      image.dataset.position = control.value;
+    if (
+      control.matches("[data-image-width]") &&
+      control.validity.valid &&
+      control.value
+    )
+      image.style.width = control.value + "%";
+    if (control.matches("[data-image-link]") && event.type === "change") {
+      try {
+        const link = control.value.trim() ? informationLink(control.value) : "";
+        const anchor = image.querySelector("a") || doc.createElement("a");
+        if (link) {
+          anchor.href = link;
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          if (!anchor.contains(img)) anchor.append(img);
+          image.append(anchor);
+        } else {
+          image.append(img);
+          anchor.remove();
+        }
+        control.setCustomValidity("");
+        errorFor(field).textContent = "";
+      } catch (problem) {
+        control.setCustomValidity(problem.message);
+        errorFor(field).textContent = problem.message;
+        return;
+      }
+    }
+    changed(editorFor(field));
+  }
+  doc.addEventListener("input", updateImage);
+  doc.addEventListener("change", updateImage);
+
   const viewPopup = (target) => {
     const popup = target.closest?.("[data-information-popup]");
     if (!popup || popup.closest("[data-rich-text-input]")) return false;
@@ -298,7 +705,11 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     if (editor) rememberSelection(editor);
   });
   doc.addEventListener("pointerdown", (event) => {
-    if (event.target.closest("[data-information-action]"))
+    if (
+      event.target.closest(
+        "[data-information-action], [data-information-layout-action]",
+      )
+    )
       event.preventDefault();
   });
   doc.addEventListener("paste", (event) => {
@@ -371,6 +782,7 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
           : range.startContainer.parentElement;
       popupInput.innerHTML = renderInformation(
         popupRuns(popupFromTrigger(node.closest("[data-information-popup]"))),
+        true,
       );
       controls.hidden = true;
       popupControls.hidden = false;
@@ -384,10 +796,14 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
     }
     let popupContent;
     if (action === "apply-popup") {
+      if (popupControls.querySelector(loadingImage)) {
+        error.textContent = loadingMessage;
+        return;
+      }
       try {
         popupContent = popupContentInput(readInformation(popupInput, true));
         if (!popupContent)
-          throw new Error("Pop-up text must be 1–3,000 characters.");
+          throw new Error("Enter text or add an image to the pop-up.");
       } catch (problem) {
         error.textContent = problem.message;
         popupInput.focus();
@@ -454,11 +870,14 @@ export function bindInformationEditor(doc = document, { showPopup } = {}) {
         wrapper.className = "information-popup";
         if (Array.isArray(popupContent)) {
           wrapper.dataset.richPopup = "";
-          wrapper.dataset.informationPopup = JSON.stringify(popupContent);
+          wrapper.dataset.informationPopup = "";
+          const template = doc.createElement("template");
+          template.innerHTML = renderRuns(popupContent);
+          wrapper.append(template);
         } else wrapper.dataset.informationPopup = popupContent;
       }
       if (action === "remove-popup") wrapper.dataset.informationPopup = "";
-      wrapper.append(fragment);
+      wrapper.prepend(fragment);
       range.insertNode(wrapper);
       const selection = doc.getSelection(),
         updated = doc.createRange();
