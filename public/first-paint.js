@@ -464,7 +464,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
     ]),
     layouts.eventButtons,
   );
-  return `<div class="row no-print" data-event-actions data-event="${escape(event.id)}" data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
+  return `<div class="row no-print" data-event-actions data-event-page-owner="${escape(event.id)}" data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
 }
 
 export function eventContainerTitle(title, attributes = "", authored = false) {

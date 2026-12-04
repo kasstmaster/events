@@ -288,8 +288,8 @@ export function startEarlyInteractions(
         if (action === "family-workspace" || action === "settings")
           read("/api/family");
         if (action === "event-extra-page") {
-          const event = document.querySelector("[data-event-actions]")?.dataset
-            .event;
+          const event = target.closest("[data-event-page-owner]")?.dataset
+            .eventPageOwner;
           if (event)
             read(
               "/api/host/events/" +
