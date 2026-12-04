@@ -280,6 +280,21 @@ try {
         (initial) => window.scrollY === initial,
         backgroundScroll,
       );
+      // Also open the popup with long content already present. Focusing the
+      // footer on open must not leave the beginning above the viewport.
+      await launch.click();
+      await page.locator("dialog.event-popup-page-scroll[open]").waitFor();
+      await page.waitForFunction(() => window.scrollY === 0);
+      const reopened = await confirmation.boundingBox();
+      assert.ok(Math.abs(reopened.y - 16) <= 1, `Opening top: ${reopened.y}px`);
+      await confirmation
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      await confirmation.waitFor({ state: "hidden" });
+      await page.waitForFunction(
+        (initial) => window.scrollY === initial,
+        backgroundScroll,
+      );
       await page.locator("#long-confirmation-fixture").evaluate((element) => {
         element.replaceChildren(element.querySelector("strong"));
         element.removeAttribute("id");
