@@ -3787,8 +3787,15 @@ body
     overflow: hidden;
     overscroll-behavior: none;
   }
+  html:has(dialog[open].event-popup-page-scroll) {
+    overscroll-behavior-y: none;
+  }
   body:has(dialog[open].event-popup-page-scroll) {
-    min-height: var(--popup-page-height, 100dvh);
+    height: var(--popup-page-height, 100dvh);
+  }
+  body:has(dialog[open].event-popup-page-scroll) > #app {
+    position: fixed;
+    inset: var(--popup-background-top, 0px) 0 auto;
   }
   dialog[open]:has(.information-popup-content) {
     display: flex;
@@ -3808,7 +3815,7 @@ body
   }
   dialog[open].event-popup-page-scroll {
     position: absolute;
-    inset: var(--popup-top) 0 auto;
+    inset: 16px 0 auto;
     margin: 0 auto;
     max-height: none;
     overflow: visible;
