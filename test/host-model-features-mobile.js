@@ -1160,25 +1160,42 @@ try {
       .getByRole("button", { name: "Remove page", exact: true })
       .waitFor();
     await chooseCreate("Create Event Role");
-    await page.getByLabel("Role name").fill("Attendant " + width);
+    await page.getByLabel("Role name").fill("Bride & Groom " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
     await page
       .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
       .click();
     await page.getByRole("button", { name: "Save role", exact: true }).click();
     await page
-      .getByRole("button", { name: "Attendant " + width, exact: true })
+      .getByRole("button", { name: "Bride & Groom " + width, exact: true })
       .waitFor();
-    if (width === 390) {
+    if (width === 390 || width === 1366) {
       await page.getByRole("button", { name: "Back", exact: true }).click();
-      await page.getByRole("button", { name: "View as Role" }).click();
+      const roleButton = page.getByRole("button", { name: "View as Role" });
+      await page.setViewportSize({ width, height: 480 });
+      await roleButton.waitFor();
+      const toolbar = page.locator(".top-shell");
+      const before = await roleButton.boundingBox();
+      assert.ok(Math.abs(width - (before.x + before.width) - 12) <= 1);
+      assert.ok(
+        Math.abs(before.y - (await toolbar.boundingBox()).height - 8) <= 1,
+      );
+      await page.evaluate(() => window.scrollBy(0, 200));
+      await page.waitForFunction(() => window.scrollY > 0);
+      assert.deepEqual(await roleButton.boundingBox(), before);
+      await roleButton.click();
       const chooser = page.getByRole("dialog", { name: "View as Role" });
       await chooser
         .getByLabel("Event role")
-        .selectOption({ label: "Attendant " + width });
+        .selectOption({ label: "Bride & Groom " + width });
       await chooser.getByRole("button", { name: "View", exact: true }).click();
       const preview = page.locator(".event-role-preview-control");
-      await preview.getByText("Viewing as Attendant " + width).waitFor();
+      await preview.getByText("Viewing as Bride & Groom " + width).waitFor();
+      const cancel = await preview
+        .getByRole("button", { name: "Cancel" })
+        .boundingBox();
+      assert.equal(cancel.y, before.y);
+      assert.equal(cancel.x + cancel.width, before.x + before.width);
       assert.equal(
         await page
           .getByRole("button", { name: "Private instructions " + width })
@@ -1193,6 +1210,7 @@ try {
         .waitFor();
       await preview.getByRole("button", { name: "Cancel" }).click();
       await preview.getByRole("button", { name: "View as Role" }).waitFor();
+      await page.setViewportSize({ width, height: 1000 });
     }
     const visitor = await browser.newContext({
       viewport: { width, height: 1000 },
