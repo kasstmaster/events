@@ -2293,9 +2293,9 @@ const foodPreferenceLabels = {
   disliked: "Dishes they dislike",
   fine: "Dishes confirmed OK",
 };
-const foodList = (value) =>
+const foodList = (value, separator = /[,\n]/) =>
   String(value || "")
-    .split(/[,\n]/)
+    .split(separator)
     .map((term) => term.trim())
     .filter(Boolean);
 function foodPreferenceFields(preferences = {}) {
@@ -2338,7 +2338,7 @@ document.addEventListener("click", (event) => {
   const status = panel.querySelector("[data-food-status]").value;
   for (const key of ["allergic", "disliked", "fine"]) {
     const list = panel.querySelector(`[name="food-${key}"]`);
-    const names = foodList(list.value).filter(
+    const names = foodList(list.value, "\n").filter(
       (name) => foodKey(name) !== foodKey(dish),
     );
     if (key === status) names.push(dish);
@@ -2351,7 +2351,7 @@ function readFoodPreferences(container) {
   return Object.fromEntries(
     Object.keys(foodPreferenceLabels).map((key) => [
       key,
-      foodList(container.querySelector(`[name="food-${key}"]`).value),
+      foodList(container.querySelector(`[name="food-${key}"]`).value, "\n"),
     ]),
   );
 }
