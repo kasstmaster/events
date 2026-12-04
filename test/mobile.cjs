@@ -148,14 +148,15 @@ const { existsSync, mkdirSync } = require("node:fs");
       .selectOption({ label: "Casey Example" });
     await alpha.page.getByText("Food preferences", { exact: true }).click();
     await alpha.page.getByLabel("Dish from your menus").fill("Lemonade");
-    await alpha.page.getByLabel("Dish preference").selectOption("fine");
+    await alpha.page
+      .getByLabel("Dish preference", { exact: true })
+      .selectOption("fine");
     await alpha.page
       .getByRole("button", { name: "Add dish preference" })
       .click();
-    assert.equal(
-      await alpha.page.getByLabel("Dishes confirmed OK").inputValue(),
-      "Lemonade",
-    );
+    await alpha.page
+      .getByText("Lemonade · Confirmed OK", { exact: false })
+      .waitFor();
     await dialog(alpha.page)
       .getByRole("button", { name: "Save", exact: true })
       .click();
