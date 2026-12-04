@@ -162,7 +162,7 @@ export async function eventPagesAPI(ctx) {
     origin,
   } = ctx;
   const host = path.match(
-      /^\/api\/host\/events\/([A-Za-z0-9-]+)\/(pages|roles|page-grants|page-roles)(?:\/([A-Za-z0-9-]+))?$/,
+      /^\/api\/host\/events\/([A-Za-z0-9-]+)\/(pages|roles|role-preview|page-grants|page-roles)(?:\/([A-Za-z0-9-]+))?$/,
     ),
     visitor = path.match(
       /^\/api\/public\/events\/([A-Za-z0-9_-]{43})\/pages(?:\/([A-Za-z0-9-]+))?$/,
@@ -236,6 +236,32 @@ export async function eventPagesAPI(ctx) {
   const household = session.household,
     event = store.get("event", host[1], household);
   if (!event) unavailable();
+  if (host[2] === "role-preview") {
+    if (method !== "GET") fail(405, "Method not allowed.");
+    if (host[3]) unavailable();
+    const selectedRole = new URL(req.url, origin).searchParams.get("role");
+    const pages = eventPages(store, event, household);
+    const roles = roleCatalog(store, event, household, pages)
+      .roles.filter((role) => !role.archived)
+      .map(({ id, name }) => ({ id, name }));
+    if (selectedRole === null) {
+      json(res, { roles });
+      return true;
+    }
+    const role = roles.find(({ id }) => id === selectedRole);
+    if (!role) unavailable();
+    json(res, {
+      role,
+      pages: pages
+        .filter(
+          (page) =>
+            page.audience === "public" ||
+            (page.audience === "roles" && page.roles.includes(role.id)),
+        )
+        .map(pageMetadata),
+    });
+    return true;
+  }
   if (host[2] === "roles") {
     if (host[3]) unavailable();
     const view = ({ saved, roles }) => ({

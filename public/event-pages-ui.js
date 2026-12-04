@@ -15,6 +15,8 @@ export function eventPagesUI({
   fileData,
   informationEditor,
   notify,
+  modal,
+  closeModal,
 }) {
   let pending = takeInvitationFragment(),
     active = null,
@@ -162,8 +164,77 @@ export function eventPagesUI({
         : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
     }</section>`;
   }
+  function pageContent(page, backAction) {
+    return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(page.title, 'tabindex="-1"', true)}${page.image ? ui`<img class="event-icon" src="${escape(page.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(page.content)}</div>${page.buttons?.length ? ui`<div class="row" data-event-actions>${page.buttons.map((link) => ui`<a class="button" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join("")}</div>` : ""}${button(backAction, H("Back"))}</section>`;
+  }
+  const rolePreviewPath = (id) =>
+    `/api/host/events/${encodeURIComponent(id)}/role-preview`;
   return {
     memberButtons,
+    rolePreviewInformation() {
+      const page = state.eventRolePreview?.page;
+      return page ? pageContent(page, "event-role-preview-back") : "";
+    },
+    async rolePreviewAction(action, target) {
+      const preview = state.eventRolePreview;
+      if (action === "event-role-preview-open") {
+        const id = target.dataset.id;
+        if (
+          state.session.role !== "host" ||
+          state.event !== id ||
+          state.preview
+        )
+          return true;
+        const { roles } = await api(rolePreviewPath(id));
+        if (state.event !== id || state.view !== "home" || !target.isConnected)
+          return true;
+        if (!roles.length) {
+          modal(
+            C("View as Role"),
+            ui`<p>Create an event role in Event Pages & Roles to preview it here.</p>`,
+          );
+          return true;
+        }
+        modal(
+          C("View as Role"),
+          select(
+            H("Event role"),
+            "eventRole",
+            roles.map(({ id, name }) => [id, escape(name)]),
+            roles[0].id,
+          ),
+          "event-role-preview",
+          C("View"),
+        );
+        return true;
+      }
+      if (!preview) return false;
+      if (action === "event-role-preview-cancel") {
+        state.eventRolePreview = null;
+        render();
+        window.scrollTo(0, preview.scroll);
+        document
+          .querySelector('[data-action="event-role-preview-open"]')
+          ?.focus({ preventScroll: true });
+      } else if (action === "event-role-preview-back") {
+        preview.page = null;
+        render();
+      } else if (action === "event-extra-page") {
+        const id = target.dataset.id;
+        if (!preview.pages.some((page) => page.id === id)) return true;
+        const { page } = await api(
+          `/api/host/events/${preview.event}/pages/${id}`,
+        );
+        if (state.eventRolePreview !== preview) return true;
+        preview.page = page;
+        render();
+        document
+          .querySelector('[data-event-section="additional-information"] h2')
+          ?.focus();
+      } else if (action === "print" || action === "close") return false;
+      else notify(C("This role preview is read-only."));
+      return true;
+    },
     async hydrate(data, visitor) {
       if (pending) {
         visitor.privateGrant =
@@ -274,7 +345,7 @@ export function eventPagesUI({
         (member && memberGrant !== state.visitor?.grant)
       )
         return "";
-      return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(active.title, 'tabindex="-1"', true)}${active.image ? ui`<img class="event-icon" src="${escape(active.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(active.content)}</div>${active.buttons?.length ? ui`<div class="row" data-event-actions>${active.buttons.map((link) => ui`<a class="button" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join("")}</div>` : ""}${button("page-back", H("Back"))}</section>`;
+      return pageContent(active, "page-back");
     },
     page() {
       if (state.view === "event-pages-manage" && eventID !== state.event)
@@ -521,6 +592,23 @@ export function eventPagesUI({
       return false;
     },
     async submit(form) {
+      if (form.dataset.form === "event-role-preview") {
+        const event = state.event;
+        const selected = form.elements.eventRole.value;
+        const result = await api(
+          rolePreviewPath(event) + "?role=" + encodeURIComponent(selected),
+        );
+        if (!form.isConnected || state.event !== event || state.view !== "home")
+          return true;
+        state.eventRolePreview = { event, ...result, scroll: window.scrollY };
+        closeModal();
+        render();
+        window.scrollTo(0, 0);
+        document
+          .querySelector('[data-action="event-role-preview-cancel"]')
+          ?.focus({ preventScroll: true });
+        return true;
+      }
       const kind = form.dataset.form,
         values = Object.fromEntries(new FormData(form));
       if (kind === "event-page") {

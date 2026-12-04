@@ -104,6 +104,15 @@ const event = store.put("event", "test-event", host.household, {
 store.put("event", "archived-event", host.household, {
   ...event,
   title: "Archived gathering",
+  menu: [
+    {
+      id: "past-drink",
+      name: "Lime punch",
+      kind: "drink",
+      quantity: 5,
+      ingredients: ["citrus"],
+    },
+  ],
   date: "2000-01-01",
   invited: [],
 });
@@ -740,6 +749,28 @@ try {
             element.querySelector(".panel"),
         ),
       );
+      if (width === 390 && title === "Food & Drinks") {
+        await section
+          .getByLabel("Dish from your menus")
+          .selectOption("Lime punch");
+        await section.getByRole("button", { name: "Add dish to menu" }).click();
+        const dish = section.locator(".menu-row").last();
+        assert.equal(
+          await dish.getByLabel("Item name").inputValue(),
+          "Lime punch",
+        );
+        assert.equal(
+          await dish.getByLabel("Ingredients and allergens").inputValue(),
+          "citrus",
+        );
+        assert.equal(
+          await dish.locator('[name="menuKind"]').inputValue(),
+          "drink",
+        );
+        assert.equal(await dish.getByLabel("Needed").inputValue(), "1");
+        assert.notEqual(await dish.getAttribute("data-menu-id"), "past-drink");
+        await dish.getByRole("button", { name: "Remove", exact: true }).click();
+      }
       const groups =
         title === "Event Details"
           ? [
@@ -1138,6 +1169,31 @@ try {
     await page
       .getByRole("button", { name: "Attendant " + width, exact: true })
       .waitFor();
+    if (width === 390) {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByRole("button", { name: "View as Role" }).click();
+      const chooser = page.getByRole("dialog", { name: "View as Role" });
+      await chooser
+        .getByLabel("Event role")
+        .selectOption({ label: "Attendant " + width });
+      await chooser.getByRole("button", { name: "View", exact: true }).click();
+      const preview = page.locator(".event-role-preview-control");
+      await preview.getByText("Viewing as Attendant " + width).waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Private instructions " + width })
+          .count(),
+        0,
+      );
+      await page
+        .getByRole("button", { name: "Public details " + width })
+        .click();
+      await page
+        .getByRole("heading", { name: "Public details " + width })
+        .waitFor();
+      await preview.getByRole("button", { name: "Cancel" }).click();
+      await preview.getByRole("button", { name: "View as Role" }).waitFor();
+    }
     const visitor = await browser.newContext({
       viewport: { width, height: 1000 },
     });
