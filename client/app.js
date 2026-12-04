@@ -2323,19 +2323,22 @@ const foodList = (value, separator = /[,\n]/) =>
     .split(separator)
     .map((term) => term.trim())
     .filter(Boolean);
+function dishesFromMenus() {
+  const dishes = new Map();
+  for (const dish of [
+    ...(state.data.savedMenu || []),
+    ...(state.data.events || []).flatMap((event) => event.menu || []),
+    ...(state.data.tableTemplates || []).flatMap(
+      (template) => template.menu || [],
+    ),
+  ]) {
+    if (!dishes.has(dish.name)) dishes.set(dish.name, dish);
+  }
+  return [...dishes.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 function foodPreferenceFields(preferences = {}) {
   const id = "food-dishes-" + crypto.randomUUID();
-  const names = [
-    ...new Set(
-      [
-        ...(state.data.savedMenu || []),
-        ...(state.data.events || []).flatMap((event) => event.menu || []),
-        ...(state.data.tableTemplates || []).flatMap(
-          (template) => template.menu || [],
-        ),
-      ].map((dish) => dish.name),
-    ),
-  ].sort((a, b) => a.localeCompare(b));
+  const names = dishesFromMenus().map((dish) => dish.name);
   return ui`<details data-food-preferences><summary>Food preferences</summary><p class="small muted">Enter one dish or allergen per line.</p><label>Dish from your menus<input list="${id}" data-food-dish maxlength="160"></label><datalist id="${id}">${names.map((name) => `<option value="${escape(name)}"></option>`).join("")}</datalist><label>Dish preference<select data-food-status><option value="allergic">Allergic</option><option value="disliked">Dislikes it</option><option value="fine">Confirmed OK</option></select></label><button type="button" data-add-food-dish>Add dish preference</button>${Object.entries(
     foodPreferenceLabels,
   )
@@ -2492,7 +2495,11 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
   const menuOptions = ui`<label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
   const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
-  const menuItems = ui`<p class="small muted">Counts use the current invite list. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}`;
+  const pastDishes = dishesFromMenus();
+  const addPastDish = pastDishes.length
+    ? ui`<div class="row">${select(H("Dish from your menus"), "pastDish", [["", C("Choose a dish")], ...pastDishes.map((dish) => [dish.name, dish.name])], "")}${button("add-past-dish", H("Add dish to menu"))}</div>`
+    : "";
+  const menuItems = ui`<p class="small muted">Counts use the current invite list. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}${addPastDish}`;
   return ui`${
     grouped
       ? ui`<div class="event-settings-panels" ${hidden("details")}>${eventSettingsPanel("Event title and description", overview)}${eventSettingsPanel("Information", information)}${eventSettingsPanel("Second information container", secondaryInformation)}${eventSettingsPanel("Date and location", dateAndLocation)}${eventSettingsPanel("RSVP settings", ui`${deadline}${rsvp}`)}${eventSettingsPanel("Event artwork and invitation", artwork)}</div><div ${hidden("photos")}><div class="panel">${photos}</div></div><div ${hidden("registries")}><div class="panel">${registries}</div></div><div class="event-settings-panels" ${hidden("food")}>${eventSettingsPanel("Potluck & drinks", ui`${menuOptions}${menuItems}`)}${eventSettingsPanel("Table templates", templates)}</div>`
@@ -4068,6 +4075,28 @@ async function runAction(target) {
     }
     if (action === "add-menu") {
       $("#menu-rows").insertAdjacentHTML("beforeend", menuRow());
+      return;
+    }
+    if (action === "add-past-dish") {
+      const form = target.closest("form");
+      const picker = form.elements.pastDish;
+      const dish = dishesFromMenus().find((item) => item.name === picker.value);
+      if (!dish) {
+        picker.focus();
+        return;
+      }
+      const rows = form.querySelector("#menu-rows");
+      rows.insertAdjacentHTML(
+        "beforeend",
+        menuRow({
+          name: dish.name,
+          kind: dish.kind,
+          ingredients: dish.ingredients,
+        }),
+      );
+      updateDishPreferences(form, rows.lastElementChild);
+      picker.value = "";
+      rows.lastElementChild.querySelector('[name="menuName"]').focus();
       return;
     }
     if (action === "remove-menu") {
