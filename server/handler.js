@@ -1,3 +1,4 @@
+import { foodPreferences, foodTerms } from "./food-preferences.js";
 import {
   displayMedia,
   mediaPath,
@@ -227,31 +228,6 @@ async function body(req) {
     fail(400, "Invalid JSON.");
   }
 }
-function foodTerms(values = []) {
-  if (!Array.isArray(values) || values.length > 100)
-    fail(400, "Enter up to 100 food names or ingredients per list.");
-  return [
-    ...new Map(
-      values.map((value) => {
-        const term = text(value, 160, true);
-        return [
-          term.normalize("NFKC").replace(/\s+/g, " ").toLowerCase(),
-          term,
-        ];
-      }),
-    ).values(),
-  ];
-}
-function foodPreferences(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    fail(400, "Invalid food preferences.");
-  return Object.fromEntries(
-    ["allergens", "allergic", "disliked", "fine"].map((key) => [
-      key,
-      foodTerms(value[key]),
-    ]),
-  );
-}
 function guestInput(input, store, household, existing) {
   rejectCentralContactEdits(input);
   if (
@@ -311,6 +287,14 @@ function guestInput(input, store, household, existing) {
       true,
     ),
     notes: text(input.notes ?? existing?.notes ?? "", 20000),
+    ...(input.deceased !== undefined || existing?.deceased
+      ? {
+          deceased:
+            input.deceased === undefined
+              ? existing.deceased
+              : input.deceased === true,
+        }
+      : {}),
     ...(input.foodPreferences !== undefined
       ? { foodPreferences: foodPreferences(input.foodPreferences) }
       : existing?.foodPreferences
@@ -355,7 +339,14 @@ function eventInvitations(
     available = new Map(guests.map((g) => [g.id, g]));
   for (const key of invited) {
     const guest = available.get(key);
-    if (!guest || (guest.parent && !invited.includes(guest.parent)))
+    const retained = existing?.invited.includes(key);
+    if (
+      !guest ||
+      (guest.deceased && !retained) ||
+      (guest.parent &&
+        (!invited.includes(guest.parent) ||
+          (available.get(guest.parent)?.deceased && !retained)))
+    )
       fail(400, "Invite each child with their designated adult.");
   }
   if (existing && !allowRecordedRemovals) {
@@ -370,7 +361,17 @@ function eventInvitations(
   return invited;
 }
 function eventInput(input, store, household, existing) {
-  eventInvitations(input.invited, store, household, existing);
+  const invited = Array.isArray(input.invited)
+    ? [
+        ...input.invited,
+        ...(existing?.invited.filter(
+          (key) =>
+            !input.invited.includes(key) &&
+            store.get("guest", key, household)?.deceased,
+        ) || []),
+      ]
+    : input.invited;
+  eventInvitations(invited, store, household, existing);
   if (!Array.isArray(input.menu) || input.menu.length > 500)
     fail(400, "Invalid menu.");
   const menu = input.menu.map((item) => {
@@ -530,7 +531,7 @@ function eventInput(input, store, household, existing) {
     icon: image(input.icon),
     design: input.appearanceMode === "inherit" ? {} : nextDesign,
     ...(appearanceMode ? { appearanceMode } : {}),
-    invited: input.invited,
+    invited,
     menu,
     template,
     hideGuestTotals:
@@ -1235,9 +1236,17 @@ export function createHandler({
             : null,
         guests: store
           .list("guest", household)
+          .filter((g) => !g.deceased)
           .map((g) =>
             guestContact(store, g, household, undefined, replacement),
           ),
+        ...(session.role === "host"
+          ? {
+              deceasedContacts: store
+                .list("guest", household)
+                .filter((guest) => guest.deceased),
+            }
+          : {}),
         hostFamily: hostFamilyMembers(store, household),
         savedMenu: store.list("menu-saved", household),
         tableTemplates: store.list("table-template", household),
@@ -1279,6 +1288,7 @@ export function createHandler({
                     ),
                   }
                 : {}),
+              invited: store.activeEventInvitees(record, household),
               members: family.members,
               response: family.response,
               menu: family.menu,
@@ -2503,10 +2513,10 @@ export function createHandler({
         if (manualRSVP && ["GET", "PUT"].includes(method)) {
           const event = owned("event", manualRSVP[1]),
             person = owned("guest", manualRSVP[2]);
-          if (!event.invited.includes(person.id))
+          if (person.deceased || !event.invited.includes(person.id))
             fail(404, "Invitation not found.");
           const adult = person.parent ? owned("guest", person.parent) : person;
-          if (!event.invited.includes(adult.id))
+          if (adult.deceased || !event.invited.includes(adult.id))
             fail(404, "Invitation not found.");
           const subject = { household, guest: adult.id };
           json(
@@ -2535,15 +2545,20 @@ export function createHandler({
             }[match[1]],
             key = match[2],
             existing = key ? owned(kind, key) : null;
+          if (kind === "guest" && existing?.deceased && session.role !== "host")
+            fail(404, "Record not found.");
           if (method === "GET" && kind === "event" && match[3]) {
             const guests = store
               .list("guest", household)
-              .filter((g) => existing.invited.includes(g.id));
+              .filter((g) => !g.deceased && existing.invited.includes(g.id));
             const addresses = new Set(
               guests.map((g) => g.address).filter(Boolean),
             );
             json(res, {
-              event: existing,
+              event: {
+                ...existing,
+                invited: store.activeEventInvitees(existing, household),
+              },
               totals: store.totals(existing, household),
               guests: replacement
                 ? guests.map((guest) =>
@@ -2573,6 +2588,11 @@ export function createHandler({
             const saved = store.transaction(() => {
               let nextRecord = record;
               if (kind === "guest") {
+                if (
+                  (input.deceased !== undefined || existing?.deceased) &&
+                  session.role !== "host"
+                )
+                  fail(403, "Only the host can edit this status.");
                 let address = input.address;
                 if (input.addressDraft) {
                   const draft = input.addressDraft;
@@ -2606,6 +2626,25 @@ export function createHandler({
                 key ? version(req) : undefined,
               );
               if (kind === "guest") {
+                if (saved.deceased) {
+                  store.run(
+                    "DELETE FROM sessions WHERE household=? AND guest=?",
+                    household,
+                    saved.id,
+                  );
+                  for (const grant of store.list(
+                    "invitation-rsvp-grant",
+                    household,
+                  ))
+                    if (grant.guest === saved.id)
+                      store.remove(
+                        "invitation-rsvp-grant",
+                        grant.id,
+                        household,
+                        grant.version,
+                      );
+                  return saved;
+                }
                 if (!isolatedAddressBook(store, household))
                   identityFor(store, saved, household);
                 if (input.matchTicket)

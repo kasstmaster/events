@@ -1124,3 +1124,85 @@ test("account mail has fixed transport, bounded ownership-only links and no even
   );
   assert.equal(sent.length, 1);
 });
+
+test("deceased contacts are private and their existing event history is retained", async (t) => {
+  const f = await fixture(t);
+  const adult = await f.guest(f.a, { first: "Private Contact" });
+  const other = await f.guest(f.a, { first: "Current Contact" });
+  const event = await f.event(f.a, [adult, other]);
+  const household = f.a.household.id;
+  const link =
+    "/api/public/events/" + publicEventReference(f.store, household, event.id);
+  const access = () =>
+    f.request(link + "/access", {
+      method: "POST",
+      data: { householdID: adult.inviteCode },
+    });
+  const invite = (guest, version) =>
+    f.request("/api/host/events/invitations", {
+      method: "POST",
+      cookie: f.a.cookie,
+      data: {
+        action: "invite",
+        events: [{ id: event.id, version }],
+        guestIds: [guest.id],
+      },
+    });
+  const opened = await access();
+  assert.equal(opened.status, 200);
+  const key = event.id + ":" + adult.id;
+  f.store.put("response", key, household, {
+    event: event.id,
+    guest: adult.id,
+    attendance: { [adult.id]: "yes" },
+    claims: {},
+    customItems: [],
+  });
+  const update = (deceased, version, cookie = f.a.cookie) =>
+    f.request("/api/host/guests/" + adult.id, {
+      method: "PUT",
+      cookie,
+      version,
+      data: { first: adult.first, last: adult.last, deceased },
+    });
+  assert.equal((await update(true, adult.version, f.b.cookie)).status, 404);
+  const marked = await update(true, adult.version);
+  assert.equal(marked.status, 200);
+  const workspace = await f.request("/api/host/workspace", {
+    cookie: f.a.cookie,
+  });
+  assert.equal(
+    workspace.body.guests.some((guest) => guest.id === adult.id),
+    false,
+  );
+  assert.equal(
+    workspace.body.deceasedContacts.find((guest) => guest.id === adult.id)
+      .deceased,
+    true,
+  );
+  const dashboard = await f.request(
+    "/api/host/events/" + event.id + "/dashboard",
+    { cookie: f.a.cookie },
+  );
+  assert.deepEqual(dashboard.body.event.invited, [other.id]);
+  assert.equal(dashboard.body.totals.attending, 0);
+  assert.equal(dashboard.body.responses.length, 0);
+  assert.equal((await access()).status, 404);
+  assert.equal(
+    (
+      await f.request(link + "/pages", {
+        method: "POST",
+        data: { householdGrant: opened.body.grant },
+      })
+    ).status,
+    404,
+  );
+  assert.equal((await invite(adult, event.version)).status, 400);
+  assert.equal(
+    f.store.get("response", key, household).attendance[adult.id],
+    "yes",
+  );
+  assert.equal((await update(false, marked.body.version)).status, 200);
+  assert.equal((await access()).status, 200);
+  assert.equal(f.store.totals(event, household).attending, 1);
+});

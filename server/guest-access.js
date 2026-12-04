@@ -105,7 +105,7 @@ export function accessCandidates(store, code) {
       legacy.id,
     )) {
       const guest = store.get("guest", link.guest, link.household);
-      if (guest) accessFor(store, guest, link.household);
+      if (guest && !guest.deceased) accessFor(store, guest, link.household);
     }
   const credential = store.one(
     "SELECT id FROM records WHERE kind='guest-access-code' AND json_extract(body,'$.code')=?",
@@ -129,6 +129,9 @@ export function accessCandidates(store, code) {
       record: store.get("guest", link.guest, link.household),
     }))
     .filter(
-      (link) => link.record && (link.record.address || "") === link.address,
+      (link) =>
+        link.record &&
+        !link.record.deceased &&
+        (link.record.address || "") === link.address,
     );
 }

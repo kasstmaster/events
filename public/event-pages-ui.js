@@ -17,6 +17,7 @@ export function eventPagesUI({
   notify,
   modal,
   closeModal,
+  fullName,
 }) {
   let pending = takeInvitationFragment(),
     active = null,
@@ -35,7 +36,7 @@ export function eventPagesUI({
   const event = () =>
     state.data?.events?.find((e) => e.id === eventID) ||
     state.data?.events?.find((e) => e.id === state.event);
-  const names = (p) => [p.first, p.last, p.suffix].filter(Boolean).join(" ");
+  const names = fullName;
   const invited = () => [
     ...(state.data.hostFamily || []),
     ...(state.data.guests?.filter((p) => event()?.invited.includes(p.id)) ||

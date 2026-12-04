@@ -7,7 +7,14 @@ import {
 } from "./display-media.js";
 import { revokeUserSessions } from "./device-sessions.js";
 import { accessFor } from "./guest-access.js";
-import { fail, text, id, hashPassword, checkPassword } from "./model.js";
+import {
+  fail,
+  text,
+  id,
+  hashPassword,
+  checkPassword,
+  normalizeName,
+} from "./model.js";
 import {
   uiConfig,
   hostUI,
@@ -41,7 +48,12 @@ function changeEventInvitations(
       409,
       "Event changed. Review the event list before changing invitations.",
     );
-  const available = new Set(store.list("guest", household).map((g) => g.id));
+  const available = new Set(
+    store
+      .list("guest", household)
+      .filter((g) => !g.deceased)
+      .map((g) => g.id),
+  );
   if (guestIds.some((key) => !available.has(key)))
     fail(400, "Choose contacts in your household.");
   const selected = new Set(guestIds);
@@ -132,6 +144,31 @@ export async function featureAPI({
     if (!record) fail(404, "Record not found.");
     return record;
   };
+  if (path === "/api/host/saved-menu") {
+    requireRole("host");
+    if (method !== "POST") fail(405, "Method not allowed.");
+    const input = await body(req);
+    const household = session.household;
+    const [dish] = validateEvent(
+      {
+        title: "Saved dish",
+        invited: [],
+        menu: [{ ...input, id: undefined, quantity: 1 }],
+      },
+      store,
+      household,
+    ).menu;
+    const saved = store.transaction(() => {
+      const existing = store
+        .list("menu-saved", household)
+        .find((item) => normalizeName(item.name) === normalizeName(dish.name));
+      if (existing) fail(409, "A dish with this name is already saved.");
+      const { id: key, ...data } = dish;
+      return store.put("menu-saved", key, household, { ...data, manual: true });
+    });
+    json(res, saved, 201);
+    return true;
+  }
   const tableTemplate = path.match(
     /^\/api\/host\/table-templates(?:\/([a-zA-Z0-9-]+))?$/,
   );

@@ -1865,7 +1865,7 @@ try {
   await p.getByText("Event saved.", { exact: true }).waitFor();
   await p.locator(".inline-event-details").waitFor({ state: "hidden" });
   await p.locator(".event-hero").waitFor();
-  assert.equal(await extra.count(), 0);
+  await extra.waitFor({ state: "detached" });
   assert.equal(await p.locator('[data-event-section="menus"]').count(), 1);
   stage(
     "Back follows visited pages, including Contacts and cross-section workspace navigation",

@@ -31,7 +31,7 @@ export function publicEventPages(store, event, household) {
 }
 export function eventPerson(store, event, household, key) {
   const guest = store.get("guest", key, household);
-  if (guest && event.invited.includes(key)) return guest;
+  if (guest && !guest.deceased && event.invited.includes(key)) return guest;
   return (
     store
       .get("host-family-roster", "family:" + household, household)
@@ -301,7 +301,8 @@ export async function eventPagesAPI(ctx) {
         if (
           members.some(
             (key) =>
-              !store.get("guest", key, household) &&
+              (!store.get("guest", key, household) ||
+                store.get("guest", key, household).deceased) &&
               !previous?.members.includes(key),
           )
         )

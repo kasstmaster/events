@@ -16,19 +16,22 @@ export function recipientManagementUI({
   let person = null,
     security = null,
     address = "";
+  const contacts = () => [
+    ...state.data.guests,
+    ...(state.data.deceasedContacts || []),
+  ];
   const childRow = (child = {}) =>
-    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
+    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}<label class="check"><input type="checkbox" name="childDeceased" ${child.deceased ? "checked" : ""}>Deceased</label>${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
   return {
     page() {
       if (state.view === "recipient-security")
         return ui`${topbar({ title: C("Household ID"), back: "page-back" })}<section class="panel"><p>Shared by this recipient household in your Address Book only. Revoking or replacing it immediately closes existing RSVP access. It never opens private individual pages.</p>${field(H("Household ID"), "recipientCode", security.householdID, "text", "readonly")}<p>${security.revoked ? "Revoked" : "Active"}</p><form data-form="recipient-security"><label>Action<select name="operation"><option value="rotate">Replace Household ID</option><option value="revoke">Revoke Household ID</option></select></label><p class="form-error" role="alert"></p><button>Confirm access change</button></form></section>`;
-      const children = state.data.guests.filter(
+      const children = contacts().filter(
         (g) =>
           g.parent &&
           (address
             ? (g.address ||
-                state.data.guests.find((p) => p.id === g.parent)?.address) ===
-              address
+                contacts().find((p) => p.id === g.parent)?.address) === address
             : g.parent === person.id),
       );
       return ui`${topbar({ title: C("Children"), back: "page-back" })}<section class="panel"><form data-form="contact-children">${select(H("Shared address"), "childrenAddress", [["", C("Current household")], ...state.data.addresses.map((a) => [a.id, a.label])], address)}<div data-contact-children>${(children.length ? children : [{}]).map(childRow).join("")}</div>${button("recipient-add-child", H("Add another child"))}<p class="form-error" role="alert"></p><button>Save children</button></form></section>`;
@@ -42,10 +45,10 @@ export function recipientManagementUI({
       }
       if (!["recipient-security", "recipient-children"].includes(action))
         return false;
-      person = state.data.guests.find((g) => g.id === target.dataset.id);
+      person = contacts().find((g) => g.id === target.dataset.id);
       if (!person) throw Error("Save the adult contact first.");
       if (person.parent)
-        person = state.data.guests.find((g) => g.id === person.parent);
+        person = contacts().find((g) => g.id === person.parent);
       address = person.address || "";
       if (action === "recipient-security")
         security = await api("/api/host/recipient-access", {
@@ -89,6 +92,7 @@ export function recipientManagementUI({
             first: row.querySelector('[name="childFirst"]').value,
             suffix: row.querySelector('[name="childSuffix"]').value,
             foodPreferences: readFoodPreferences(row),
+            deceased: row.querySelector('[name="childDeceased"]').checked,
           }),
         );
         await api("/api/host/contact-children", {

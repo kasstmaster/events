@@ -44,6 +44,7 @@ export function reserveShortHouseholdID(store, household, group) {
 }
 // Stable per inviting host/address, never derived from a global identity or phone.
 export function recipientHouseholdID(store, household, guest, short = false) {
+  if (store.get("guest", guest, household)?.deceased) unavailable();
   const { key } = groupFor(store, household, guest);
   return store.transaction(() => {
     const existing = store.get("invitation-household", key, household);
@@ -174,6 +175,7 @@ function recipient(store, link, event, record) {
     .find(
       (person) =>
         !person.parent &&
+        !person.deceased &&
         event.invited.includes(person.id) &&
         groupFor(store, link.household, person.id).key === record.id,
     );
@@ -207,6 +209,14 @@ function publicMedia(store, event, household, reference) {
 }
 function partyView(store, event, household, subject, reference, short) {
   const party = addressEvent(store, event, subject);
+  const guest = short && store.get("guest", subject.guest, household.id);
+  const householdName =
+    guest?.address && store.get("address", guest.address, household.id)?.label;
+  const members = householdName
+    ? party.members.map((member) =>
+        member.parent ? { ...member, householdName } : member,
+      )
+    : party.members;
   const display = publicMedia(store, event, household, reference);
   return {
     ...publicEventView(
@@ -215,7 +225,7 @@ function partyView(store, event, household, subject, reference, short) {
       display.household,
       display.platform,
     ),
-    members: party.members,
+    members,
     ...(short
       ? {
           recipientVerified: true,
@@ -224,7 +234,7 @@ function partyView(store, event, household, subject, reference, short) {
             store,
             event,
             household.id,
-            party.members,
+            members,
           ),
         }
       : {}),
@@ -384,7 +394,7 @@ export async function publicInvitationsAPI(ctx) {
       );
       const recipients = store
         .list("guest", session.household)
-        .filter((g) => !g.parent && event.invited.includes(g.id))
+        .filter((g) => !g.parent && !g.deceased && event.invited.includes(g.id))
         .map((g) => {
           const short = hostOnlyMode(env);
           const record = recipientHouseholdID(

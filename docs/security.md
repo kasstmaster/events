@@ -313,6 +313,6 @@ are resolved only in the authenticated host’s generation request. Unpublishing
 revokes library and artwork access while preserving the owner’s template and
 independent copies already saved by other hosts.
 
-Food preferences and manually entered allergens are private to the host’s Address Book. Event menu counts are calculated in the host editor using invited contact IDs and exact normalized names for dishes and ingredient tags. Unrecorded preferences remain unknown. The optional second Information container uses the same validated guest-visible content format as the first.
+Deceased status is editable only by the host. Marked contacts are excluded from event views, invitation selection, and RSVP access while existing records are retained. Food preferences and manually entered allergens are private to the host’s Address Book and family roster. Event menu counts are calculated in the host editor from invited contacts and active family members using exact normalized names for dishes and ingredient tags. Unrecorded preferences remain unknown. The optional second Information container uses the same validated guest-visible content format as the first.
 
 Event role previews require the host session that owns the event. Their metadata includes public pages and pages for the selected role. Previewing does not issue a guest grant or modify an RSVP, role, or invitation.

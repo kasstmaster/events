@@ -451,7 +451,7 @@ try {
       );
       const details = settings.locator(".settings-details");
       const labels = [
-        "Household Details",
+        "Saved Dishes",
         "Workspace Notification Settings",
         "Change Password",
       ];
@@ -525,104 +525,6 @@ try {
               ) && !section.closest("[data-settings-buttons]"),
           ),
         );
-        if (label === "Household Details") {
-          await details
-            .getByRole("heading", { name: "Family Members", exact: true })
-            .waitFor();
-          await details
-            .locator("[data-household-name].panel")
-            .getByLabel("Family household name", { exact: true })
-            .waitFor();
-          await details
-            .locator("[data-household-icon].panel")
-            .getByLabel("Family logo / icon", { exact: true })
-            .waitFor();
-          await details
-            .locator("#settings-family-members > .panel")
-            .getByRole("button", { name: "Add adult", exact: true })
-            .waitFor();
-          assert.ok(
-            await details.evaluate(
-              (section) =>
-                !!(
-                  section
-                    .querySelector("[data-household-icon]")
-                    .compareDocumentPosition(
-                      section.querySelector("#settings-family-members"),
-                    ) & Node.DOCUMENT_POSITION_FOLLOWING
-                ),
-            ),
-          );
-
-          for (const title of [
-            "Family household name",
-            "Family logo / icon",
-            "Family Members",
-          ]) {
-            assert.ok(
-              await details
-                .getByRole("heading", { name: title, exact: true })
-                .evaluate(
-                  (heading) =>
-                    heading.matches(".eyebrow") &&
-                    heading.nextElementSibling.matches(".panel"),
-                ),
-            );
-          }
-          const logo = details.getByRole("img", {
-            name: "Current family logo",
-          });
-          assert.match(
-            await logo.getAttribute("src"),
-            /^\/api\/display-media\/host\//,
-          );
-          await logo.evaluate((img) => img.decode());
-          assert.equal(await logo.evaluate((img) => img.naturalWidth), 192);
-          const logoBox = await logo.boundingBox();
-          const removeBox = await details
-            .getByText("Remove family logo", { exact: true })
-            .boundingBox();
-          assert.equal(logoBox.width, 100);
-          assert.ok(logoBox.x + logoBox.width <= removeBox.x);
-          assert.ok(
-            Math.abs(
-              logoBox.y +
-                logoBox.height / 2 -
-                (removeBox.y + removeBox.height / 2),
-            ) < 2,
-          );
-          if (width === 1366) {
-            await details.locator("[name=removeLogo]").check();
-            await details
-              .getByRole("button", { name: "Save", exact: true })
-              .click();
-            await details.waitFor({ state: "hidden" });
-            await settings
-              .getByRole("button", { name: label, exact: true })
-              .click();
-            await details
-              .getByText("No family logo has been saved.", { exact: true })
-              .waitFor();
-            assert.equal(await details.locator("[name=removeLogo]").count(), 0);
-            await details.locator("[name=familyLogo]").setInputFiles({
-              name: "household-logo.png",
-              mimeType: "image/png",
-              buffer: readFileSync(
-                new URL("../public/gather-192.png", import.meta.url),
-              ),
-            });
-            await details
-              .getByRole("button", { name: "Save", exact: true })
-              .click();
-            await details.waitFor({ state: "hidden" });
-            await settings
-              .getByRole("button", { name: label, exact: true })
-              .click();
-            await logo.waitFor();
-            await logo.evaluate((img) => img.decode());
-            await details.locator("[name=removeLogo]").waitFor();
-          }
-        }
         if (label === "Workspace Notification Settings") {
           const start = String(width === 390 ? 9 : 10);
           assert.ok(
@@ -656,23 +558,142 @@ try {
             /M5 10h14v11/,
           );
       }
-      await settings
-        .getByRole("button", { name: "Household Details", exact: true })
+      assert.equal(
+        await settings
+          .getByRole("button", { name: "Household Details", exact: true })
+          .count(),
+        0,
+      );
+      await page
+        .locator('[data-home-card="contacts"] [data-action="addresses"]')
+        .first()
         .click();
-      await details
+      const familyCard = page.locator(".address-book-family");
+      assert.ok(
+        await familyCard.evaluate(
+          (node) =>
+            !!(
+              node.compareDocumentPosition(
+                node.parentElement.querySelector(".browse-rows"),
+              ) & Node.DOCUMENT_POSITION_FOLLOWING
+            ),
+        ),
+      );
+      await familyCard
+        .getByRole("button", { name: "Your Family", exact: true })
+        .click();
+      const household = familyCard.locator('form[data-form="household"]');
+      const familyMembers = familyCard.locator("#address-book-family-members");
+      await household
+        .getByLabel("Family household name", { exact: true })
+        .waitFor();
+      await household
+        .getByLabel("Family logo / icon", { exact: true })
+        .waitFor();
+      const logo = household.getByRole("img", { name: "Current family logo" });
+      assert.match(
+        await logo.getAttribute("src"),
+        /^\/api\/display-media\/host\//,
+      );
+      await logo.evaluate((img) => img.decode());
+      assert.equal(await logo.evaluate((img) => img.naturalWidth), 192);
+      if (width === 1366) {
+        await household.locator("[name=removeLogo]").check();
+        await household
+          .getByRole("button", { name: "Save", exact: true })
+          .click();
+        await household
+          .getByText("No family logo has been saved.", { exact: true })
+          .waitFor();
+        await household.locator("[name=familyLogo]").setInputFiles({
+          name: "household-logo.png",
+          mimeType: "image/png",
+          buffer: readFileSync(
+            new URL("../public/gather-192.png", import.meta.url),
+          ),
+        });
+        await household
+          .getByRole("button", { name: "Save", exact: true })
+          .click();
+        await logo.waitFor();
+      }
+      await familyMembers
+        .getByRole("button", { name: "Edit family information", exact: true })
+        .click();
+      await familyMembers
+        .getByLabel("Street / PO Box")
+        .first()
+        .fill("15 Family Lane");
+      await familyMembers
+        .getByRole("button", { name: "Save", exact: true })
+        .click();
+      await familyCard
+        .locator(".contact-mailing-address")
+        .getByText("15 Family Lane", { exact: true })
+        .waitFor();
+      await familyMembers
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
-      await details.locator('form[data-form="personal-family"]').waitFor();
-      await details
+      await familyMembers
+        .locator('form[data-form="personal-family"]')
+        .waitFor();
+      await familyMembers
         .getByRole("button", { name: "Cancel", exact: true })
         .click();
-      await details
-        .getByRole("button", { name: "Add adult", exact: true })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Household Details", exact: true })
-        .click();
-      await details.locator('form[data-form="household"]').waitFor();
+      if (width === 390) {
+        const family = familyMembers;
+        await family
+          .getByRole("button", { name: "Add child", exact: true })
+          .click();
+        const childForm = family.locator('form[data-form="personal-family"]');
+        await childForm.getByLabel("Name", { exact: true }).fill("Jamie");
+        assert.equal(
+          await childForm.getByLabel("Last name", { exact: true }).count(),
+          0,
+        );
+        await childForm.getByText("Food preferences", { exact: true }).click();
+        await childForm
+          .getByLabel("Allergens (e.g. citrus or dairy)")
+          .fill("citrus");
+        await childForm.getByLabel("Dish from your menus").fill("Lime punch");
+        await childForm
+          .getByLabel("Dish preference", { exact: true })
+          .selectOption("disliked");
+        await childForm
+          .getByRole("button", { name: "Add dish preference" })
+          .click();
+        await childForm
+          .getByRole("button", { name: "Save", exact: true })
+          .click();
+        await family
+          .getByText("Jamie · Synthetic Household · child", { exact: true })
+          .waitFor();
+        const savedChild = store
+          .get("host-family-roster", "family:" + host.household, host.household)
+          .members.find((member) => member.first === "Jamie");
+        assert.deepEqual(savedChild.foodPreferences, {
+          allergens: ["citrus"],
+          allergic: [],
+          disliked: ["Lime punch"],
+          fine: [],
+        });
+        await page.locator('.toolbar [data-action="home"]').click();
+        await settings
+          .getByRole("button", { name: "Saved Dishes", exact: true })
+          .click();
+        const savedDish = details.locator('form[data-form="saved-dish"]');
+        await savedDish.getByLabel("Dish name").fill("Berry bowl");
+        await savedDish.getByLabel("Ingredients and allergens").fill("berries");
+        await savedDish.getByRole("button", { name: "Save dish" }).click();
+        await details.waitFor({ state: "hidden" });
+        assert.ok(
+          store
+            .list("menu-saved", host.household)
+            .some((dish) => dish.name === "Berry bowl"),
+        );
+      }
+      if (width === 1366)
+        await page.locator('.toolbar [data-action="home"]').click();
       await page.setViewportSize({ width, height: 1000 });
     }
     await page.locator('[data-action="open-event"]').first().click();
@@ -750,9 +771,9 @@ try {
         ),
       );
       if (width === 390 && title === "Food & Drinks") {
-        await section
-          .getByLabel("Dish from your menus")
-          .selectOption("Lime punch");
+        const dishHistory = section.getByLabel("Dish from your menus");
+        await dishHistory.selectOption("Berry bowl");
+        await dishHistory.selectOption("Lime punch");
         await section.getByRole("button", { name: "Add dish to menu" }).click();
         const dish = section.locator(".menu-row").last();
         assert.equal(
@@ -769,6 +790,10 @@ try {
         );
         assert.equal(await dish.getByLabel("Needed").inputValue(), "1");
         assert.notEqual(await dish.getAttribute("data-menu-id"), "past-drink");
+        assert.match(
+          await dish.locator("[data-dish-preferences]").textContent(),
+          /Your family: 1\/2 allergic/,
+        );
         await dish.getByRole("button", { name: "Remove", exact: true }).click();
       }
       const groups =
@@ -1191,6 +1216,9 @@ try {
       await chooser.getByRole("button", { name: "View", exact: true }).click();
       const preview = page.locator(".event-role-preview-control");
       await preview.getByText("Viewing as Bride & Groom " + width).waitFor();
+      await preview.locator("span").evaluate((label) => {
+        label.style.maxWidth = "74px";
+      });
       const cancel = await preview
         .getByRole("button", { name: "Cancel" })
         .boundingBox();

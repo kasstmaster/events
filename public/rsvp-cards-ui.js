@@ -1,6 +1,14 @@
 import { ui, C, H } from "./ui-runtime.js";
 import { topbar, tool } from "./browse-ui.js";
-export function rsvpCardsUI({ state, api, button, escape, render, field }) {
+export function rsvpCardsUI({
+  state,
+  api,
+  button,
+  escape,
+  render,
+  field,
+  fullName,
+}) {
   let eventId = "",
     cardId = "",
     cardDraft = null,
@@ -61,7 +69,7 @@ export function rsvpCardsUI({ state, api, button, escape, render, field }) {
         .filter((g) => event()?.invited.includes(g.id))
         .map(
           (g) =>
-            ui`<label class="check"><input name="recipient" type="checkbox" value="${escape(g.id)}" ${selected.has(g.id) ? "checked" : ""}>${escape([g.first, ...(g.parent ? [] : [g.last, g.suffix])].filter(Boolean).join(" "))}</label>`,
+            ui`<label class="check"><input name="recipient" type="checkbox" value="${escape(g.id)}" ${selected.has(g.id) ? "checked" : ""}>${escape(fullName(g))}</label>`,
         )
         .join(
           "",
