@@ -287,6 +287,17 @@ export function startEarlyInteractions(
           read("/api/host/workspace");
         if (action === "family-workspace" || action === "settings")
           read("/api/family");
+        if (action === "event-extra-page") {
+          const event = target.closest("[data-event-page-owner]")?.dataset
+            .eventPageOwner;
+          if (event)
+            read(
+              "/api/host/events/" +
+                encodeURIComponent(event) +
+                "/pages/" +
+                encodeURIComponent(target.dataset.id),
+            );
+        }
         if (action === "event-action-dashboard")
           read(
             "/api/host/events/" +

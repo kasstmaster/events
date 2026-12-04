@@ -745,6 +745,7 @@ try {
           ? [
               "Event title and description",
               "Information",
+              "Second information container",
               "Date and location",
               "RSVP settings",
               "Event artwork and invitation",

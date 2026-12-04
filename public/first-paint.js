@@ -464,7 +464,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
     ]),
     layouts.eventButtons,
   );
-  return `<div class="row no-print" data-event-actions data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
+  return `<div class="row no-print" data-event-actions data-event-page-owner="${escape(event.id)}" data-layout="eventButtons"${layoutItem("actions", layouts.event)}>${actions}</div>`;
 }
 
 export function eventContainerTitle(title, attributes = "", authored = false) {
@@ -508,11 +508,16 @@ export function eventPage(
               }`
             : ui`<p class="muted">${C(role === "host" && !event.invitingHousehold ? "Guests will see their RSVP information here." : "We’d love to know if you can join us.")}</p>`
         }</section>`);
+  const primaryInformation = hasInformation(event.information)
+    ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
+    : "";
+  const secondInformation =
+    hasInformation(event.secondaryInformation) ||
+    event.secondaryInformationTitle
+      ? ui`<section class="panel" data-event-section="secondary-information">${event.secondaryInformationTitle ? eventContainerTitle(event.secondaryInformationTitle, "", true) : ""}<div class="event-additional-content" data-host-content>${renderInformation(event.secondaryInformation)}</div></section>`
+      : "";
   const additional =
-    eventInformationOverride ||
-    (hasInformation(event.information)
-      ? ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle("Information")}<div class="event-additional-content" data-event-edit="information" data-host-content>${renderInformation(event.information)}</div></section>`
-      : "");
+    eventInformationOverride || primaryInformation + secondInformation;
   const plans = {
     id: "personal",
     markup: personal.replace(

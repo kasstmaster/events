@@ -433,8 +433,9 @@ export function eventPagesUI({
         eventID = state.event;
         const e = event();
         if (state.session.role === "host") {
-          catalog = await api(`/api/host/events/${e.id}/pages`);
-          active = catalog.pages.find((p) => p.id === target.dataset.id);
+          active = (
+            await api(`/api/host/events/${e.id}/pages/${target.dataset.id}`)
+          ).page;
         } else {
           active = (
             await api(

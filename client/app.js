@@ -299,7 +299,18 @@ function finishEarlyInteractions() {
   const early = window.gatherEarly;
   if (!early || earlyClaimed) return;
   earlyClaimed = true;
-  const { intent, recipient, submission } = early.claim();
+  let { intent, recipient, submission } = early.claim();
+  if (
+    intent &&
+    !intent.isConnected &&
+    ["event-extra-page", "event-member-pages"].includes(intent.dataset.action)
+  ) {
+    const { action, id } = intent.dataset;
+    intent =
+      document.querySelector(
+        `#main [data-event-actions] [data-action="${action}"][data-id="${CSS.escape(id)}"]`,
+      ) || intent;
+  }
   if (recipient && state.session?.role === "visitor") {
     state.view = "recipient-access";
     rememberPage();
@@ -435,6 +446,10 @@ async function load({ background = false, routeHome = false } = {}) {
         if (!adoptInitialPage("visitor")) renderRefresh(background);
         finishEarlyInteractions();
       };
+      const initialPageButtons = JSON.stringify([
+        data.events[0].extraPages,
+        data.events[0].pageMembers,
+      ]);
       if (!alreadyVisible) show();
       if (data.hostOnly && state.visitor.grant) {
         const grant = state.visitor.grant;
@@ -456,7 +471,6 @@ async function load({ background = false, routeHome = false } = {}) {
           state.view = "home";
         }
       }
-      const before = [data.events[0].extraPages, data.events[0].pageMembers];
       const adoptPrivatePages = await extraPages.hydrate(data, state.visitor);
       if (!current()) return;
       const previousView = state.view;
@@ -467,7 +481,7 @@ async function load({ background = false, routeHome = false } = {}) {
         JSON.stringify([
           data.events[0].extraPages,
           data.events[0].pageMembers,
-        ]) !== JSON.stringify(before) &&
+        ]) !== initialPageButtons &&
         state.view === "home" &&
         !isEditing()
       ) {
@@ -1808,7 +1822,8 @@ function mountEmbeddedHostSettings() {
   const event = visibleAppearanceEvent();
   const content = embeddedHostSettings(event);
   const preceding = event
-    ? main.querySelector('[data-event-section="additional-information"]')
+    ? main.querySelector('[data-event-section="secondary-information"]') ||
+      main.querySelector('[data-event-section="additional-information"]')
     : main.querySelector(
         ":scope > .home-invitations:not(.received-invitations), :scope > .panel.empty",
       );
@@ -1979,7 +1994,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}<div class="inline-identity"></div><p class="form-error" role="alert"></p><div class="row">${button("guest-cancel", H("Cancel"))}<button>${C("Save")}</button></div></form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p><div class="row">${button("guest-cancel", H("Cancel"))}<button>${C("Save")}</button></div></form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2030,6 +2045,7 @@ function restoreEventInviteDraft(apply) {
       .map((id) => ui`<input type="hidden" name="invited" value="${id}">`)
       .join("");
     draft.form.dataset.dirty = "true";
+    updateDishPreferences(draft.form);
   }
   state.eventInviteDraft = null;
   resetContactInvites();
@@ -2271,6 +2287,115 @@ async function moveContact(key, direction, target) {
   });
   await load();
 }
+const foodPreferenceLabels = {
+  allergens: "Allergens (e.g. citrus or dairy)",
+  allergic: "Dishes they are allergic to",
+  disliked: "Dishes they dislike",
+  fine: "Dishes confirmed OK",
+};
+const foodList = (value, separator = /[,\n]/) =>
+  String(value || "")
+    .split(separator)
+    .map((term) => term.trim())
+    .filter(Boolean);
+function foodPreferenceFields(preferences = {}) {
+  const id = "food-dishes-" + crypto.randomUUID();
+  const names = [
+    ...new Set(
+      [
+        ...(state.data.savedMenu || []),
+        ...(state.data.events || []).flatMap((event) => event.menu || []),
+        ...(state.data.tableTemplates || []).flatMap(
+          (template) => template.menu || [],
+        ),
+      ].map((dish) => dish.name),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  return ui`<details data-food-preferences><summary>Food preferences</summary><p class="small muted">Enter one dish or allergen per line.</p><label>Dish from your menus<input list="${id}" data-food-dish maxlength="160"></label><datalist id="${id}">${names.map((name) => `<option value="${escape(name)}"></option>`).join("")}</datalist><label>Dish preference<select data-food-status><option value="allergic">Allergic</option><option value="disliked">Dislikes it</option><option value="fine">Confirmed OK</option></select></label><button type="button" data-add-food-dish>Add dish preference</button>${Object.entries(
+    foodPreferenceLabels,
+  )
+    .map(([key, label]) =>
+      area(
+        H(label),
+        "food-" + key,
+        (preferences[key] || []).join("\n"),
+        'maxlength="5000"',
+      ),
+    )
+    .join("")}</details>`;
+}
+document.addEventListener("click", (event) => {
+  const panel = event.target
+    .closest("[data-add-food-dish]")
+    ?.closest("[data-food-preferences]");
+  if (!panel) return;
+  const input = panel.querySelector("[data-food-dish]");
+  const dish = input.value.trim();
+  if (!dish) {
+    input.focus();
+    return;
+  }
+  const status = panel.querySelector("[data-food-status]").value;
+  for (const key of ["allergic", "disliked", "fine"]) {
+    const list = panel.querySelector(`[name="food-${key}"]`);
+    const names = foodList(list.value, "\n").filter(
+      (name) => foodKey(name) !== foodKey(dish),
+    );
+    if (key === status) names.push(dish);
+    list.value = names.join("\n");
+  }
+  input.value = "";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+function readFoodPreferences(container) {
+  return Object.fromEntries(
+    Object.keys(foodPreferenceLabels).map((key) => [
+      key,
+      foodList(container.querySelector(`[name="food-${key}"]`).value, "\n"),
+    ]),
+  );
+}
+const foodKey = (value) =>
+  value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+function dishPreferences(name, ingredients, invited) {
+  if (!name.trim()) return "";
+  const ids = new Set(invited);
+  if (!ids.size) return C("Invite guests to see food preferences.");
+  const dish = foodKey(name);
+  const tags = new Set([dish, ...ingredients.map(foodKey)]);
+  const count = { allergic: 0, disliked: 0, fine: 0 };
+  for (const guest of state.data.guests || []) {
+    const preferences = guest.foodPreferences;
+    if (!ids.has(guest.id) || !preferences) continue;
+    if (
+      preferences.allergic?.some((name) => foodKey(name) === dish) ||
+      preferences.allergens?.some((name) => tags.has(foodKey(name)))
+    )
+      count.allergic++;
+    else if (preferences.disliked?.some((name) => foodKey(name) === dish))
+      count.disliked++;
+    else if (preferences.fine?.some((name) => foodKey(name) === dish))
+      count.fine++;
+  }
+  const unknown = ids.size - count.allergic - count.disliked - count.fine;
+  return `${count.allergic}/${ids.size} ${C("allergic")} · ${count.disliked}/${ids.size} ${C("dislike")} · ${count.fine}/${ids.size} ${C("confirmed OK")} · ${unknown}/${ids.size} ${C("unknown")}`;
+}
+function updateDishPreferences(form, row) {
+  const invited = new FormData(form).getAll("invited");
+  for (const item of row ? [row] : form.querySelectorAll(".menu-row")) {
+    item.querySelector("[data-dish-preferences]").textContent = dishPreferences(
+      item.querySelector('[name="menuName"]').value,
+      foodList(item.querySelector('[name="menuIngredients"]').value),
+      invited,
+    );
+  }
+}
+document.addEventListener("input", (event) => {
+  if (!event.target.matches('[name="menuName"], [name="menuIngredients"]'))
+    return;
+  updateDishPreferences(event.target.form, event.target.closest(".menu-row"));
+});
+
 function menuRow(item = {}) {
   return ui`<div class="menu-row" data-menu-id="${item.id || crypto.randomUUID()}">${field(H("Item name"), "menuName", item.name || "", "text", 'required maxlength="160"')}<div class="row">${select(
     H("Menu"),
@@ -2280,12 +2405,13 @@ function menuRow(item = {}) {
       ["drink", C("Drinks")],
     ],
     item.kind || "potluck",
-  )}${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", 'required min="1" max="10000"')}${button("remove-menu", H("Remove"), "", "quiet")}</div></div>`;
+  )}${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", 'required min="1" max="10000"')}${button("remove-menu", H("Remove"), "", "quiet")}</div>${field(H("Ingredients and allergens"), "menuIngredients", (item.ingredients || []).join(", "), "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="small" data-dish-preferences>${escape(dishPreferences(item.name || "", item.ingredients || [], state.editingEvent?.invited || []))}</p></div>`;
 }
 function readMenuRows(form) {
   return [...form.querySelectorAll(".menu-row")].map((row) => ({
     id: row.dataset.menuId,
     name: row.querySelector("[name=menuName]").value,
+    ingredients: foodList(row.querySelector("[name=menuIngredients]").value),
     kind: row.querySelector("[name=menuKind]").value,
     quantity: Number(row.querySelector("[name=menuQuantity]").value),
   }));
@@ -2297,8 +2423,9 @@ function informationEditor(
   value = [],
   label = "Information text",
   popup = false,
+  secondary = false,
 ) {
-  return ui`<fieldset data-information-editor><legend>${C(popup ? label : "Information · optional")}</legend><div class="row information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : "Information formatting")}">${[
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><div class="row information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${[
     ["bold", "Bold"],
     ["italic", "Italic"],
     ["underline", "Underline"],
@@ -2316,7 +2443,7 @@ function informationEditor(
     )
     .join(
       "",
-    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="row information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button></div><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="row information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button></div><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -2331,6 +2458,7 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const hidden = (key) => (section && section !== key ? "hidden" : "");
   const overview = ui`${field(H("Event title"), "title", e.title, "text", 'required maxlength="160" placeholder="Sunday around the table"')}${area(H("Description"), "description", e.description, 'maxlength="5000"')}`;
   const information = ui`${informationEditor(e.information)}`;
+  const secondaryInformation = ui`<details><summary>Edit second information container</summary>${field(H("Second information title (optional)"), "secondaryInformationTitle", e.secondaryInformationTitle || "", "text", 'maxlength="160"')}${informationEditor(e.secondaryInformation, "Second information text (optional)", false, true)}</details>`;
   const deadline = field(H("RSVP deadline"), "deadline", e.deadline, "date");
   const dateAndLocation = ui`<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${grouped ? "" : deadline}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}`;
   const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div><label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
@@ -2339,11 +2467,11 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
   const menuOptions = ui`<label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
   const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
-  const menuItems = ui`<div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}`;
+  const menuItems = ui`<p class="small muted">Counts use the current invite list. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}`;
   return ui`${
     grouped
-      ? ui`<div class="event-settings-panels" ${hidden("details")}>${eventSettingsPanel("Event title and description", overview)}${eventSettingsPanel("Information", information)}${eventSettingsPanel("Date and location", dateAndLocation)}${eventSettingsPanel("RSVP settings", ui`${deadline}${rsvp}`)}${eventSettingsPanel("Event artwork and invitation", artwork)}</div><div ${hidden("photos")}><div class="panel">${photos}</div></div><div ${hidden("registries")}><div class="panel">${registries}</div></div><div class="event-settings-panels" ${hidden("food")}>${eventSettingsPanel("Potluck & drinks", ui`${menuOptions}${menuItems}`)}${eventSettingsPanel("Table templates", templates)}</div>`
-      : ui`<div ${hidden("details")}>${overview}${information}${dateAndLocation}${rsvp}</div><div ${hidden("photos")}>${photos}</div><div ${hidden("details")}>${artwork}</div><fieldset ${hidden("registries")}><legend>Gift registries · optional</legend>${registries}</fieldset><fieldset ${hidden("food")}><legend>Potluck & drinks</legend>${menuOptions}<fieldset><legend>Table templates</legend>${templates}</fieldset>${menuItems}</fieldset>`
+      ? ui`<div class="event-settings-panels" ${hidden("details")}>${eventSettingsPanel("Event title and description", overview)}${eventSettingsPanel("Information", information)}${eventSettingsPanel("Second information container", secondaryInformation)}${eventSettingsPanel("Date and location", dateAndLocation)}${eventSettingsPanel("RSVP settings", ui`${deadline}${rsvp}`)}${eventSettingsPanel("Event artwork and invitation", artwork)}</div><div ${hidden("photos")}><div class="panel">${photos}</div></div><div ${hidden("registries")}><div class="panel">${registries}</div></div><div class="event-settings-panels" ${hidden("food")}>${eventSettingsPanel("Potluck & drinks", ui`${menuOptions}${menuItems}`)}${eventSettingsPanel("Table templates", templates)}</div>`
+      : ui`<div ${hidden("details")}>${overview}${information}${secondaryInformation}${dateAndLocation}${rsvp}</div><div ${hidden("photos")}>${photos}</div><div ${hidden("details")}>${artwork}</div><fieldset ${hidden("registries")}><legend>Gift registries · optional</legend>${registries}</fieldset><fieldset ${hidden("food")}><legend>Potluck & drinks</legend>${menuOptions}<fieldset><legend>Table templates</legend>${templates}</fieldset>${menuItems}</fieldset>`
   }<fieldset ${state.hostOnly ? "hidden" : ""}><legend>Guests</legend><div data-invitation-values>${e.invited.map((id) => ui`<input type="hidden" name="invited" value="${id}">`).join("")}</div>${state.hostOnly ? "" : button("invite-guests", H("Invite guests"))}</fieldset>${existing && !state.hostOnly ? ui`<hr>${button("delete-event", H("Delete"), "", "danger")}` : ""}`;
 }
 function eventEditor(existing, focus = "") {
@@ -2736,6 +2864,7 @@ async function submit(form) {
           ? {
               ...value,
               addressDraft,
+              foodPreferences: readFoodPreferences(form),
               ...(state.hostOnly ? { plusOne: data.has("plusOne") } : {}),
               matchTicket: form.dataset.matchTicket || undefined,
             }
@@ -2759,6 +2888,10 @@ async function submit(form) {
         description: value.description,
         information: readInformation(
           form.querySelector("[data-information-input]"),
+        ),
+        secondaryInformationTitle: value.secondaryInformationTitle,
+        secondaryInformation: readInformation(
+          form.querySelector("[data-secondary-information-input]"),
         ),
         date: value.date,
         time: value.time,
@@ -3084,6 +3217,7 @@ async function runAction(target) {
         "passwordless-revoke",
         "print",
         "event-action-dashboard",
+        "event-extra-page",
         "share-details",
         "reload",
       ].includes(action) &&
@@ -3261,6 +3395,7 @@ async function runAction(target) {
         !(await loadHouseholdFamily())
       )
         return;
+      if (key === "food" && !(await ensureWorkspace())) return;
       selectSettingsSection(key);
       return;
     }
@@ -4692,6 +4827,8 @@ const extraPages = eventPagesUI({
   notify,
 });
 const recipients = recipientManagementUI({
+  foodPreferenceFields,
+  readFoodPreferences,
   state,
   api,
   field,

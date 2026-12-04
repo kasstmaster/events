@@ -302,6 +302,12 @@ export async function eventPagesAPI(ctx) {
   }
   if (host[2] === "pages") {
     if (method === "GET") {
+      if (host[3]) {
+        const page = store.get("event-page", host[3], household);
+        if (!page || page.event !== event.id || page.archived) unavailable();
+        json(res, { page });
+        return true;
+      }
       json(res, {
         pages: eventPages(store, event, household),
         roles: store

@@ -306,6 +306,19 @@ test("private wedding/member pages require independent grants, follow current ro
     ).status,
     200,
   );
+  const singlePage = await f.request(base + "/pages/" + ordinary.body.page.id, {
+    cookie: f.a.cookie,
+  });
+  assert.equal(singlePage.status, 200);
+  assert.deepEqual(singlePage.body.page, ordinary.body.page);
+  assert.equal(
+    (
+      await f.request(base + "/pages/" + ordinary.body.page.id, {
+        cookie: f.b.cookie,
+      })
+    ).status,
+    404,
+  );
   assert.equal(
     (await f.request(base + "/pages", { cookie: f.b.cookie })).status,
     404,

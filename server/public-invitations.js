@@ -143,6 +143,8 @@ export function publicEventView(
     "address",
     "icon",
     "information",
+    "secondaryInformation",
+    "secondaryInformationTitle",
     "registries",
     "rsvpConfirmation",
     "uploadURL",

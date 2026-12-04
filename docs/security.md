@@ -312,3 +312,5 @@ recipient, RSVP or account records. Recipients’ names and current Household ID
 are resolved only in the authenticated host’s generation request. Unpublishing
 revokes library and artwork access while preserving the owner’s template and
 independent copies already saved by other hosts.
+
+Food preferences and manually entered allergens are private to the host’s Address Book. Event menu counts are calculated in the host editor using invited contact IDs and exact normalized names for dishes and ingredient tags. Unrecorded preferences remain unknown. The optional second Information container uses the same validated guest-visible content format as the first.

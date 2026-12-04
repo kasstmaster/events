@@ -150,6 +150,7 @@ export async function recipientManagementAPI(ctx) {
           last: "",
           phone: "",
           suffix: value.suffix || "",
+          foodPreferences: value.foodPreferences ?? existing?.foodPreferences,
           parent,
           address,
           plusOne: existing?.plusOne === true,
