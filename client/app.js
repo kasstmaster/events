@@ -1378,7 +1378,7 @@ function render(target = $("#app"), example = false) {
       content = eventPage(event, {
         role,
         hostOnly: state.hostOnly,
-        rolePreviewName: rolePreview?.role.name,
+        rolePreviewName: rolePreview ? rolePreview.role.name : undefined,
         layouts: state.activeUI.layouts,
         eventInformationOverride: rolePreview
           ? extraPages.rolePreviewInformation()
