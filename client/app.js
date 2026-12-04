@@ -2312,11 +2312,10 @@ async function moveContact(key, direction, target) {
   });
   await load();
 }
-const foodPreferenceLabels = {
-  allergens: "Allergens (e.g. citrus or dairy)",
-  allergic: "Dishes they are allergic to",
-  disliked: "Dishes they dislike",
-  fine: "Dishes confirmed OK",
+const dishStatuses = {
+  allergic: "Allergic",
+  disliked: "Dislikes it",
+  fine: "Confirmed OK",
 };
 const foodList = (value, separator = /[,\n]/) =>
   String(value || "")
@@ -2336,52 +2335,68 @@ function dishesFromMenus() {
   }
   return [...dishes.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+function dishPreferenceItem(dish, status) {
+  return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} <button type="button" class="quiet" data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}">Remove</button></li>`;
+}
 function foodPreferenceFields(preferences = {}) {
   const id = "food-dishes-" + crypto.randomUUID();
   const names = dishesFromMenus().map((dish) => dish.name);
-  return ui`<details data-food-preferences><summary>Food preferences</summary><p class="small muted">Enter one dish or allergen per line.</p><label>Dish from your menus<input list="${id}" data-food-dish maxlength="160"></label><datalist id="${id}">${names.map((name) => `<option value="${escape(name)}"></option>`).join("")}</datalist><label>Dish preference<select data-food-status><option value="allergic">Allergic</option><option value="disliked">Dislikes it</option><option value="fine">Confirmed OK</option></select></label><button type="button" data-add-food-dish>Add dish preference</button>${Object.entries(
-    foodPreferenceLabels,
-  )
-    .map(([key, label]) =>
-      area(
-        H(label),
-        "food-" + key,
-        (preferences[key] || []).join("\n"),
-        'maxlength="5000"',
+  const items = Object.keys(dishStatuses)
+    .flatMap((status) =>
+      (preferences[status] || []).map((dish) =>
+        dishPreferenceItem(dish, status),
       ),
     )
-    .join("")}</details>`;
+    .join("");
+  return ui`<details data-food-preferences><summary>Food preferences</summary><label>Dish from your menus<input list="${id}" data-food-dish maxlength="160"></label><datalist id="${id}">${names.map((name) => `<option value="${escape(name)}"></option>`).join("")}</datalist><label>Dish preference<select data-food-status aria-label="${H("Dish preference")}">${Object.entries(
+    dishStatuses,
+  )
+    .map(
+      ([status, label]) => ui`<option value="${status}">${C(label)}</option>`,
+    )
+    .join(
+      "",
+    )}</select></label><button type="button" data-add-food-dish>Add dish preference</button><ul data-food-dish-list aria-label="${H("Dish preferences")}" ${items ? "" : "hidden"}>${items}</ul>${area(H("Allergens (e.g. citrus or dairy)"), "food-allergens", (preferences.allergens || []).join("\n"), 'maxlength="5000" placeholder="One allergen per line"')}</details>`;
 }
 document.addEventListener("click", (event) => {
-  const panel = event.target
-    .closest("[data-add-food-dish]")
-    ?.closest("[data-food-preferences]");
-  if (!panel) return;
+  const action = event.target.closest(
+    "[data-add-food-dish], [data-remove-food-dish]",
+  );
+  if (!action) return;
+  const panel = action.closest("[data-food-preferences]");
   const input = panel.querySelector("[data-food-dish]");
-  const dish = input.value.trim();
-  if (!dish) {
-    input.focus();
-    return;
+  const list = panel.querySelector("[data-food-dish-list]");
+  if (action.hasAttribute("data-remove-food-dish")) {
+    action.closest("li").remove();
+  } else {
+    const dish = input.value.trim();
+    if (dish) {
+      for (const item of list.querySelectorAll("li")) {
+        if (foodKey(item.dataset.dishName) === foodKey(dish)) item.remove();
+      }
+      const status = panel.querySelector("[data-food-status]").value;
+      list.insertAdjacentHTML("beforeend", dishPreferenceItem(dish, status));
+      input.value = "";
+    }
   }
-  const status = panel.querySelector("[data-food-status]").value;
-  for (const key of ["allergic", "disliked", "fine"]) {
-    const list = panel.querySelector(`[name="food-${key}"]`);
-    const names = foodList(list.value, "\n").filter(
-      (name) => foodKey(name) !== foodKey(dish),
-    );
-    if (key === status) names.push(dish);
-    list.value = names.join("\n");
-  }
-  input.value = "";
+  list.hidden = !list.children.length;
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.focus();
 });
 function readFoodPreferences(container) {
-  return Object.fromEntries(
-    Object.keys(foodPreferenceLabels).map((key) => [
-      key,
-      foodList(container.querySelector(`[name="food-${key}"]`).value, "\n"),
-    ]),
-  );
+  const preferences = {
+    allergens: foodList(
+      container.querySelector('[name="food-allergens"]').value,
+      "\n",
+    ),
+    allergic: [],
+    disliked: [],
+    fine: [],
+  };
+  for (const item of container.querySelectorAll("[data-food-dish-list] > li")) {
+    preferences[item.dataset.dishStatus].push(item.dataset.dishName);
+  }
+  return preferences;
 }
 const foodKey = (value) =>
   value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();

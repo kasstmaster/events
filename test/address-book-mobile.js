@@ -71,7 +71,16 @@ try {
   const adult = (
     await api(
       "/api/host/guests",
-      { first: "Casey", last: "Example", address: address.id },
+      {
+        first: "Casey",
+        last: "Example",
+        address: address.id,
+        foodPreferences: {
+          allergic: ["Salad"],
+          fine: ["Soup"],
+          allergens: ["dairy"],
+        },
+      },
       owner,
     )
   ).body;
@@ -155,6 +164,45 @@ try {
     p.on("pageerror", () => errors.push("script-error"));
     await p.getByRole("button", { name: "Address Book", exact: true }).click();
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
+    if (width === 390) {
+      await p
+        .getByRole("button", { name: "Casey Example", exact: true })
+        .click();
+      const form = p.locator('form[data-form="guest"]');
+      await form.getByText("Food preferences", { exact: true }).click();
+      assert.equal(
+        await form.locator("[data-food-preferences] textarea").count(),
+        1,
+      );
+      assert.equal(
+        await form.getByLabel("Allergens (e.g. citrus or dairy)").inputValue(),
+        "dairy",
+      );
+      await form
+        .getByRole("button", { name: "Remove dish preference: Soup" })
+        .click();
+      await form.getByLabel("Dish from your menus").fill("Salad");
+      await form
+        .getByLabel("Dish preference", { exact: true })
+        .selectOption("disliked");
+      await form.getByRole("button", { name: "Add dish preference" }).click();
+      assert.equal(await form.locator("[data-food-dish-list] li").count(), 1);
+      await form.getByText("Salad · Dislikes it").waitFor();
+      await form
+        .getByLabel("Allergens (e.g. citrus or dairy)")
+        .fill("dairy\ncitrus");
+      await form.getByRole("button", { name: "Save", exact: true }).click();
+      await form.waitFor({ state: "detached" });
+      assert.deepEqual(
+        store.get("guest", adult.id, host.household).foodPreferences,
+        {
+          allergic: [],
+          disliked: ["Salad"],
+          fine: [],
+          allergens: ["dairy", "citrus"],
+        },
+      );
+    }
     const searchButton = p.locator('[data-action="contacts-search"]');
     await searchButton.click();
     const search = p.getByRole("searchbox", { name: "Search Address Book" });
