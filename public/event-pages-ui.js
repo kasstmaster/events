@@ -200,7 +200,7 @@ export function eventPagesUI({
           select(
             H("Event role"),
             "eventRole",
-            roles.map(({ id, name }) => [id, escape(name)]),
+            roles.map(({ id, name }) => [id, name]),
             roles[0].id,
           ),
           "event-role-preview",
