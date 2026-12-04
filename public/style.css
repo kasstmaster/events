@@ -3842,13 +3842,25 @@ body
 }
 
 .event-role-preview-control {
+  position: fixed;
+  top: calc(var(--top-height, 110px) + 8px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 10;
+  max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin: 0 0 12px;
 }
 .event-role-preview-control span {
   min-width: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--panel);
   overflow-wrap: anywhere;
+}
+@media screen and (max-width: 1220px) {
+  #app[data-page-chrome] > #main:has(> .event-role-preview-control) {
+    padding-top: calc(44px + 1.5em);
+  }
 }
