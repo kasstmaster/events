@@ -10,12 +10,14 @@ export function recipientManagementUI({
   render,
   load,
   notify,
+  foodPreferenceFields,
+  readFoodPreferences,
 }) {
   let person = null,
     security = null,
     address = "";
   const childRow = (child = {}) =>
-    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}</fieldset>`;
+    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
   return {
     page() {
       if (state.view === "recipient-security")
@@ -86,6 +88,7 @@ export function recipientManagementUI({
             version: Number(row.dataset.version),
             first: row.querySelector('[name="childFirst"]').value,
             suffix: row.querySelector('[name="childSuffix"]').value,
+            foodPreferences: readFoodPreferences(row),
           }),
         );
         await api("/api/host/contact-children", {

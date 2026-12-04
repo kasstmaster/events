@@ -50,6 +50,7 @@ const event = store.put("event", "synthetic-event", host.household, {
     },
   ],
   information: [{ text: "Printed parking and arrival information." }],
+  secondaryInformation: [{ text: "More details without a heading." }],
   notes: "Never public",
   design: {},
 });
@@ -169,6 +170,15 @@ try {
       });
       await page.emulateMedia({ media: "screen" });
     }
+    const second = page.locator('[data-event-section="secondary-information"]');
+    assert.equal(await second.innerText(), "More details without a heading.");
+    assert.equal(await second.getByRole("heading").count(), 0);
+    assert.equal(
+      await second.evaluate(
+        (element) => element.previousElementSibling.dataset.eventSection,
+      ),
+      "additional-information",
+    );
     const launch = page.getByRole("button", { name: "RSVP", exact: true });
     const confirmation = page.getByRole("dialog", {
       name: "RSVP",
@@ -179,8 +189,7 @@ try {
         const spacer = document.createElement("div");
         spacer.id = "scroll-fixture";
         spacer.style.height = "1000vh";
-        document.querySelector("#main").append(spacer);
-        window.scrollTo(0, 48);
+        document.querySelector("[data-event-actions]").before(spacer);
       });
     }
     await launch.click();
@@ -201,7 +210,11 @@ try {
       const body = confirmation.locator(".dialog-body");
       const footer = confirmation.locator(".dialog-foot");
       const backgroundScroll = await page.evaluate(() => window.scrollY);
-      assert.ok(backgroundScroll > 0);
+      assert.ok(backgroundScroll > 900);
+      const shortBounds = await confirmation.boundingBox();
+      assert.ok(
+        shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 900,
+      );
       await page.mouse.move(5, 5);
       await page.mouse.wheel(0, 500);
       const short = await body.evaluate((element) => ({

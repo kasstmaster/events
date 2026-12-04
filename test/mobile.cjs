@@ -130,6 +130,11 @@ const { existsSync, mkdirSync } = require("node:fs");
     await click(alpha.page, "＋ Add adult or child");
     await alpha.page.getByLabel("First name", { exact: true }).fill("Casey");
     await alpha.page.getByLabel("Last name", { exact: true }).fill("Example");
+    await alpha.page.getByText("Food preferences", { exact: true }).click();
+    await alpha.page
+      .getByLabel("Allergens (e.g. citrus or dairy)")
+      .fill("Citrus");
+
     await dialog(alpha.page)
       .getByRole("button", { name: "Save", exact: true })
       .click();
@@ -141,6 +146,16 @@ const { existsSync, mkdirSync } = require("node:fs");
     await alpha.page
       .getByLabel("Adult or child")
       .selectOption({ label: "Casey Example" });
+    await alpha.page.getByText("Food preferences", { exact: true }).click();
+    await alpha.page.getByLabel("Dish from your menus").fill("Lemonade");
+    await alpha.page.getByLabel("Dish preference").selectOption("fine");
+    await alpha.page
+      .getByRole("button", { name: "Add dish preference" })
+      .click();
+    assert.equal(
+      await alpha.page.getByLabel("Dishes confirmed OK").inputValue(),
+      "Lemonade",
+    );
     await dialog(alpha.page)
       .getByRole("button", { name: "Save", exact: true })
       .click();
@@ -177,6 +192,23 @@ const { existsSync, mkdirSync } = require("node:fs");
     await selectEventGuest(alpha.page, "Robin");
     await click(alpha.page, "＋ Add item");
     await alpha.page.getByLabel("Item name").fill("Lemonade");
+    await alpha.page
+      .getByText("0/2 allergic · 0/2 dislike · 1/2 confirmed OK · 1/2 unknown")
+      .waitFor();
+    await alpha.page.getByLabel("Ingredients and allergens").fill("citrus");
+    await alpha.page
+      .getByText("1/2 allergic · 0/2 dislike · 1/2 confirmed OK · 0/2 unknown")
+      .waitFor();
+    await alpha.page
+      .getByText("Edit second information container", { exact: true })
+      .click();
+    await alpha.page
+      .getByLabel("Second information title (optional)")
+      .fill("Arrival notes");
+    await alpha.page
+      .getByRole("textbox", { name: "Second information text (optional)" })
+      .fill("Use the garden gate.");
+
     await alpha.page.getByLabel("Menu", { exact: true }).selectOption("drink");
     await alpha.page.getByLabel("Needed", { exact: true }).fill("3");
     await click(alpha.page, "＋ Add registry");
@@ -344,6 +376,14 @@ const { existsSync, mkdirSync } = require("node:fs");
       path: "test-results/guest-mobile.png",
       fullPage: true,
     });
+    await guest.page.getByRole("heading", { name: "Arrival notes" }).waitFor();
+    await guest.page
+      .getByText("Use the garden gate.", { exact: true })
+      .waitFor();
+    assert.equal(
+      await guest.page.getByText("Food preferences", { exact: true }).count(),
+      0,
+    );
     const registry = guest.page.locator(".registry-button").first();
     const registryDialog = guest.page.getByRole("dialog", {
       name: "Wedding Registry",

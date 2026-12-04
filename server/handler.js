@@ -227,6 +227,31 @@ async function body(req) {
     fail(400, "Invalid JSON.");
   }
 }
+function foodTerms(values = []) {
+  if (!Array.isArray(values) || values.length > 100)
+    fail(400, "Enter up to 100 food names or ingredients per list.");
+  return [
+    ...new Map(
+      values.map((value) => {
+        const term = text(value, 160, true);
+        return [
+          term.normalize("NFKC").replace(/\s+/g, " ").toLowerCase(),
+          term,
+        ];
+      }),
+    ).values(),
+  ];
+}
+function foodPreferences(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    fail(400, "Invalid food preferences.");
+  return Object.fromEntries(
+    ["allergens", "allergic", "disliked", "fine"].map((key) => [
+      key,
+      foodTerms(value[key]),
+    ]),
+  );
+}
 function guestInput(input, store, household, existing) {
   rejectCentralContactEdits(input);
   if (
@@ -286,6 +311,11 @@ function guestInput(input, store, household, existing) {
       true,
     ),
     notes: text(input.notes ?? existing?.notes ?? "", 20000),
+    ...(input.foodPreferences !== undefined
+      ? { foodPreferences: foodPreferences(input.foodPreferences) }
+      : existing?.foodPreferences
+        ? { foodPreferences: existing.foodPreferences }
+        : {}),
     phone: nextPhone,
     smsConsent:
       !phoneChanged &&
@@ -360,11 +390,17 @@ function eventInput(input, store, household, existing) {
       Object.hasOwn(Object.prototype, key)
     )
       fail(400, "Invalid item.");
+    const ingredients =
+      item.ingredients ??
+      existing?.menu.find((entry) => entry.id === key)?.ingredients;
     return {
       id: key,
       name: text(item.name, 160, true),
       quantity: item.quantity,
       kind: item.kind,
+      ...(ingredients !== undefined
+        ? { ingredients: foodTerms(ingredients) }
+        : {}),
     };
   });
   if (new Set(menu.map((m) => m.id)).size !== menu.length)
@@ -455,16 +491,35 @@ function eventInput(input, store, household, existing) {
     input.informationLayout ?? existing?.informationLayout ?? "default";
   if (!["default", "invitation"].includes(informationLayout))
     fail(400, "Choose a supported event layout.");
-  let information;
+  let information, secondaryInformation;
   try {
     information = informationInput(
       input.information ?? existing?.information ?? [],
+    );
+    secondaryInformation = informationInput(
+      input.secondaryInformation ?? existing?.secondaryInformation ?? [],
     );
   } catch (problem) {
     fail(400, problem.message);
   }
   return {
     information,
+    ...(secondaryInformation.length ||
+    input.secondaryInformation !== undefined ||
+    existing?.secondaryInformation
+      ? { secondaryInformation }
+      : {}),
+    ...(input.secondaryInformationTitle !== undefined ||
+    existing?.secondaryInformationTitle !== undefined
+      ? {
+          secondaryInformationTitle: text(
+            input.secondaryInformationTitle ??
+              existing?.secondaryInformationTitle ??
+              "",
+            160,
+          ),
+        }
+      : {}),
     informationLayout,
     title: text(input.title, 160, true, true),
     description: text(input.description ?? "", 5000, false, true),

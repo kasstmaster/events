@@ -3798,6 +3798,9 @@ body
     inset: var(--popup-background-top, 0px) 0 auto;
   }
   dialog[open]:has(.information-popup-content) {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     display: flex;
     flex-direction: column;
     height: max-content;
