@@ -480,6 +480,7 @@ export function eventPage(
     recipientForm = "",
     includePrintSummary = true,
     eventInformationOverride = "",
+    rolePreviewName = "",
   },
 ) {
   const archived = eventHasPassed(event);
@@ -563,8 +564,17 @@ export function eventPage(
     parts.splice(parts.indexOf(plans), 1);
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
+  const previewControl = rolePreviewName
+    ? ui`<div class="event-role-preview-control no-print"><span>${C("Viewing as")} ${escape(rolePreviewName)}</span>${button("event-role-preview-cancel", C("Cancel"))}</div>`
+    : includePrintSummary &&
+        role === "host" &&
+        hostOnly &&
+        !event.invitingHousehold
+      ? ui`<div class="event-role-preview-control no-print">${button("event-role-preview-open", C("View as Role"), `data-id="${escape(event.id)}"`)}</div>`
+      : "";
   return (
     (includePrintSummary ? eventPrintSummary(event) : "") +
+    previewControl +
     parts.map(({ markup }) => markup).join("")
   );
 }

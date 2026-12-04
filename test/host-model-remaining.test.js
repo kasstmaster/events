@@ -191,6 +191,18 @@ test("private wedding/member pages require independent grants, follow current ro
     });
   assert.equal(individual.status, 200);
   assert.equal(role.status, 200);
+  const previewURL = base + "/role-preview?role=Attendant";
+  const preview = await f.request(previewURL, { cookie: f.a.cookie });
+  assert.equal(preview.status, 200);
+  assert.deepEqual(
+    preview.body.pages.map((page) => page.id),
+    [ordinary.body.page.id, role.body.page.id],
+  );
+  assert.equal(
+    (await f.request(previewURL, { cookie: f.b.cookie })).status,
+    404,
+  );
+
   const initial = await f.request(publicBase);
   assert.deepEqual(
     initial.body.events[0].extraPages.map((p) => p.id),

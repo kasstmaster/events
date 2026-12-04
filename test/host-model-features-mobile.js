@@ -1138,6 +1138,31 @@ try {
     await page
       .getByRole("button", { name: "Attendant " + width, exact: true })
       .waitFor();
+    if (width === 390) {
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByRole("button", { name: "View as Role" }).click();
+      const chooser = page.getByRole("dialog", { name: "View as Role" });
+      await chooser
+        .getByLabel("Event role")
+        .selectOption({ label: "Attendant " + width });
+      await chooser.getByRole("button", { name: "View", exact: true }).click();
+      const preview = page.locator(".event-role-preview-control");
+      await preview.getByText("Viewing as Attendant " + width).waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Private instructions " + width })
+          .count(),
+        0,
+      );
+      await page
+        .getByRole("button", { name: "Public details " + width })
+        .click();
+      await page
+        .getByRole("heading", { name: "Public details " + width })
+        .waitFor();
+      await preview.getByRole("button", { name: "Cancel" }).click();
+      await preview.getByRole("button", { name: "View as Role" }).waitFor();
+    }
     const visitor = await browser.newContext({
       viewport: { width, height: 1000 },
     });

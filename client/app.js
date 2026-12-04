@@ -269,6 +269,7 @@ const isEditing = () =>
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
+  !!state.eventRolePreview ||
   (inlineHostSettings() && state.settingsSection === "notifications") ||
   pointerInteraction ||
   pendingActions > 0 ||
@@ -1200,6 +1201,15 @@ function render(target = $("#app"), example = false) {
     ...(state.data?.events || []),
     ...(state.data?.receivedEvents || []),
   ].find((e) => (e.invitationKey || e.id) === state.event);
+  if (
+    !example &&
+    state.eventRolePreview &&
+    (state.eventRolePreview.event !== activeEvent?.id ||
+      state.session?.role !== "host" ||
+      state.view !== "home")
+  )
+    state.eventRolePreview = null;
+  const rolePreview = !example && state.eventRolePreview;
   let active =
     activeEvent?.ui ||
     state.data?.ui ||
@@ -1224,7 +1234,7 @@ function render(target = $("#app"), example = false) {
   }
   configureCopy(active);
   applyDesign(active.design, designTarget);
-  const role = state.session?.role;
+  const role = rolePreview ? "visitor" : state.session?.role;
   if (state.view === "admin-home" && role === "host") {
     state.view = "home";
     state.adminMode = false;
@@ -1356,11 +1366,23 @@ function render(target = $("#app"), example = false) {
       applyDesign(state.activeUI.design, designTarget);
     if (event) {
       standardEvent = true;
+      if (rolePreview)
+        event = {
+          ...event,
+          extraPages: rolePreview.pages,
+          recipientVerified: false,
+          pageMembers: [],
+          response: undefined,
+          totals: event.hideGuestTotals ? undefined : event.totals,
+        };
       content = eventPage(event, {
         role,
         hostOnly: state.hostOnly,
+        rolePreviewName: rolePreview?.role.name,
         layouts: state.activeUI.layouts,
-        eventInformationOverride: extraPages.information(),
+        eventInformationOverride: rolePreview
+          ? extraPages.rolePreviewInformation()
+          : extraPages.information(),
         includePrintSummary: !example,
         recipientForm:
           role === "visitor" &&
@@ -1403,7 +1425,9 @@ function render(target = $("#app"), example = false) {
               (state.familyData || state.data).member,
               (state.familyData || state.data).preferences,
             )
-          : topActions(event),
+          : rolePreview
+            ? eventTopbar({ role: "visitor" })
+            : topActions(event),
     }) +
     mainContent(content, role && state.view !== "card-editor", pageLayout) +
     (role || state.preview
@@ -1414,7 +1438,8 @@ function render(target = $("#app"), example = false) {
           home: standardHome,
         })
       : "");
-  if (!example && target === $("#app")) mountEmbeddedHostSettings();
+  if (!example && !rolePreview && target === $("#app"))
+    mountEmbeddedHostSettings();
   for (const checkbox of target.querySelectorAll(
     "[data-contact-household][data-partial]",
   ))
@@ -2684,7 +2709,7 @@ async function submit(form) {
   const data = new FormData(form),
     value = Object.fromEntries(data),
     kind = form.dataset.form;
-  if (state.preview) {
+  if (state.preview || state.eventRolePreview) {
     notify(C("Read-only preview: no guest data will be changed."));
     return;
   }
@@ -3161,6 +3186,11 @@ async function runAction(target) {
   actionMenu?.closest("details")?.removeAttribute("open");
   if (actionMenu?.hasAttribute("popover")) actionMenu.hidePopover?.();
   try {
+    if (
+      state.eventRolePreview &&
+      (await extraPages.rolePreviewAction(action, target))
+    )
+      return;
     if (state.eventInviteDraft && action === "page-back") {
       restoreEventInviteDraft(false);
       return;
@@ -3216,8 +3246,10 @@ async function runAction(target) {
         "passwordless-admin-open",
         "passwordless-revoke",
         "print",
+        "close",
         "event-action-dashboard",
         "event-extra-page",
+        "event-role-preview-open",
         "share-details",
         "reload",
       ].includes(action) &&
@@ -3246,6 +3278,10 @@ async function runAction(target) {
     ) {
       if (!confirm(String(C("Discard unsaved details changes?")))) return;
       detailsForm.dataset.dirty = "false";
+    }
+    if (action === "event-role-preview-open") {
+      await extraPages.rolePreviewAction(action, target);
+      return;
     }
     if (
       [
@@ -4825,6 +4861,8 @@ const extraPages = eventPagesUI({
   fileData,
   informationEditor,
   notify,
+  modal,
+  closeModal,
 });
 const recipients = recipientManagementUI({
   foodPreferenceFields,
