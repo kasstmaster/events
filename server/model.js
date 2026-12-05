@@ -726,6 +726,7 @@ export class Store {
       const guest = this.get("guest", session.guest, session.household);
       if (
         !guest ||
+        guest.deceased ||
         guest.parent ||
         !this.one(
           "SELECT identity FROM guest_identity_sessions WHERE token=?",
@@ -910,17 +911,38 @@ export class Store {
       return account;
     });
   }
-  eventResponses(event, household) {
-    const invited = new Set(event.invited);
-    return this.list("response", household).filter(
-      (response) =>
-        response.event === event.id &&
-        !response.uninvited &&
-        (response.hostFamily || invited.has(response.guest)),
+  activeEventInvitees(event, household) {
+    const inactive = new Set(
+      this.list("guest", household)
+        .filter((guest) => guest.deceased)
+        .map((guest) => guest.id),
     );
+    return event.invited.filter((key) => !inactive.has(key));
+  }
+  eventResponses(event, household) {
+    const invited = new Set(this.activeEventInvitees(event, household));
+    return this.list("response", household)
+      .filter(
+        (response) =>
+          response.event === event.id &&
+          !response.uninvited &&
+          (response.hostFamily || invited.has(response.guest)),
+      )
+      .map((response) =>
+        response.hostFamily
+          ? response
+          : {
+              ...response,
+              attendance: Object.fromEntries(
+                Object.entries(response.attendance).filter(([key]) =>
+                  invited.has(key),
+                ),
+              ),
+            },
+      );
   }
   totals(event, household) {
-    const invited = new Set(event.invited);
+    const invited = new Set(this.activeEventInvitees(event, household));
     const answers = this.eventResponses(event, household);
     const attendance = Object.assign({}, ...answers.map((r) => r.attendance));
     const familyResponse = this.get(
@@ -953,9 +975,12 @@ export class Store {
   }
   guestEvent(event, session) {
     const guest = this.get("guest", session.guest, session.household);
+    if (!guest || guest.deceased) fail(404, "Event not found.");
     const children = this.list("guest", session.household).filter(
-      (g) => g.parent === guest.id && event.invited.includes(g.id),
+      (g) =>
+        !g.deceased && g.parent === guest.id && event.invited.includes(g.id),
     );
+    const members = [guest, ...children];
     const response = this.get(
       "response",
       `${event.id}:${guest.id}`,
@@ -966,17 +991,26 @@ export class Store {
       ...safe,
       totals: this.guestTotals(event, session.household),
       menu: this.menuView(event, session.household),
-      members: [guest, ...children].map(
-        ({ id, first, last, suffix, parent, plusOne }) => ({
-          ...(plusOne ? { plusOne: true } : {}),
-          id,
-          first,
-          last,
-          suffix,
-          parent,
-        }),
-      ),
-      response: response || { version: 0, attendance: {}, claims: {} },
+      members: members.map(({ id, first, last, suffix, parent, plusOne }) => ({
+        ...(plusOne ? { plusOne: true } : {}),
+        id,
+        first,
+        last,
+        suffix,
+        parent,
+      })),
+      response: response
+        ? {
+            ...response,
+            attendance: Object.fromEntries(
+              members
+                .filter((member) =>
+                  Object.hasOwn(response.attendance, member.id),
+                )
+                .map((member) => [member.id, response.attendance[member.id]]),
+            ),
+          }
+        : { version: 0, attendance: {}, claims: {} },
     };
   }
   hostFamilyEvent(event, household) {
@@ -1116,7 +1150,18 @@ export class Store {
           event: event.id,
           guest: hostFamily ? "host-family" : session.guest,
           ...(hostFamily ? { hostFamily: true } : {}),
-          attendance,
+          attendance: hostFamily
+            ? attendance
+            : {
+                ...Object.fromEntries(
+                  Object.entries(previous?.attendance || {}).filter(
+                    ([key]) =>
+                      !allowed.has(key) &&
+                      this.get("guest", key, session.household)?.deceased,
+                  ),
+                ),
+                ...attendance,
+              },
           claims,
           customItems: custom,
           updated: new Date().toISOString(),

@@ -1,11 +1,13 @@
 import { fail } from "./model.js";
 export function addressAdults(store, event, session) {
   const guest = store.get("guest", session.guest, session.household);
+  if (!guest || guest.deceased) fail(404, "Event not found.");
   return store
     .list("guest", session.household)
     .filter(
       (g) =>
         !g.parent &&
+        !g.deceased &&
         event.invited.includes(g.id) &&
         (g.id === guest.id || (guest.address && g.address === guest.address)),
     );

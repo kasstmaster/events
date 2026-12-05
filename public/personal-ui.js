@@ -1,3 +1,4 @@
+import { memberName } from "./first-paint.js";
 import { ui, C, H } from "./ui-runtime.js";
 import {
   topbar,
@@ -15,6 +16,8 @@ export function personalTools({
   render,
   load,
   signInControls,
+  foodPreferenceFields,
+  readFoodPreferences,
 }) {
   const current = () => state.data?.personal;
   const esc = (value) =>
@@ -42,7 +45,7 @@ export function personalTools({
           ["mailing", C("Mailing address")],
         ],
         member.sharedAddress || "physical",
-      )}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
+      )}${foodPreferenceFields(member.foodPreferences)}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
 
     const duplicate =
       members.filter(
@@ -108,6 +111,7 @@ export function personalTools({
           parent: row.querySelector('[name="profileParent"]').value,
           sharedAddress: row.querySelector('[name="profileSharedAddress"]')
             .value,
+          foodPreferences: readFoodPreferences(row),
         }),
       );
       const changed = new Map(edited.map((p) => [p.id, p]));
@@ -208,7 +212,7 @@ export function personalTools({
             .filter((m) => !m.archived)
             .map(
               (m) =>
-                ui`<li class="browse-row"><div class="grow">${esc([m.first, m.parent ? "" : m.last, m.suffix].filter(Boolean).join(" "))}${m.parent ? C(" · child") : ""}</div>${button("personal-edit-member", H("Edit"), `data-id="${esc(m.id)}"`)}</li>`,
+                ui`<li class="browse-row"><div class="grow">${esc(memberName(m, state.hostOnly, state.data?.household?.name || p.name))}${m.parent ? C(" · child") : ""}</div>${button("personal-edit-member", H("Edit"), `data-id="${esc(m.id)}"`)}</li>`,
             )
             .join(
               "",
@@ -217,7 +221,7 @@ export function personalTools({
   }
   function contactsPage() {
     const data = current();
-    return ui`${topbar({ title: C("Address Book"), back: "page-back" })}<section class="panel" data-layout="personalContacts">${addressBookDescription()}<form data-form="personal-add-contact" data-layout-item="add">${field(H("Household name"), "name", "", "text", 'required maxlength="100"')}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}<p class="form-error" role="alert"></p><button>${C("Add contact")}</button></form><ul class="browse-rows" data-layout-item="contacts">${data.contacts.map((c) => ui`<li class="browse-row"><div class="grow"><strong>${esc(c.name)}</strong>${c.address ? ui`<p class="contact-mailing-address">${esc(c.address)}</p>` : ""}${c.members ? ui`<ul>${c.members.map((p) => ui`<li>${esc([p.first, p.last, p.suffix].filter(Boolean).join(" "))}${p.child ? C(" · child") : p.phone ? " · " + esc(p.phone) : ""}</li>`).join("")}</ul>` : ""}</div><div class="row">${button("personal-block", H(c.blocked ? "Unblock" : "Block"), `data-id="${c.id}" data-blocked="${c.blocked}"`)}${button("personal-remove-contact", H("Remove"), `data-id="${c.id}"`)}</div></li>`).join("")}</ul></section>`;
+    return ui`${topbar({ title: C("Address Book"), back: "page-back" })}<section class="panel" data-layout="personalContacts">${addressBookDescription()}<form data-form="personal-add-contact" data-layout-item="add">${field(H("Household name"), "name", "", "text", 'required maxlength="100"')}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}<p class="form-error" role="alert"></p><button>${C("Add contact")}</button></form><ul class="browse-rows" data-layout-item="contacts">${data.contacts.map((c) => ui`<li class="browse-row"><div class="grow"><strong>${esc(c.name)}</strong>${c.address ? ui`<p class="contact-mailing-address">${esc(c.address)}</p>` : ""}${c.members ? ui`<ul>${c.members.map((p) => ui`<li>${esc(memberName({ ...p, parent: p.child }, true, c.name))}${p.child ? C(" · child") : p.phone ? " · " + esc(p.phone) : ""}</li>`).join("")}</ul>` : ""}</div><div class="row">${button("personal-block", H(c.blocked ? "Unblock" : "Block"), `data-id="${c.id}" data-blocked="${c.blocked}"`)}${button("personal-remove-contact", H("Remove"), `data-id="${c.id}"`)}</div></li>`).join("")}</ul></section>`;
   }
   function recoveryPage() {
     return ui`<section class="auth"><h1>Recover Account</h1><form data-form="username-recovery">${field(H("First Name"), "first", "", "text", "required")}${field(H("Last Name"), "last")}${field(H("Household ID"), "householdId", "", "text", 'required pattern="[0-9]{4}" maxlength="4"')}<p class="form-error" role="alert"></p><button>Submit recovery request</button></form>${button("host-login", H("Back"))}</section>`;

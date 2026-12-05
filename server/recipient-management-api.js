@@ -138,10 +138,12 @@ export async function recipientManagementAPI(ctx) {
       if (
         value.id &&
         (!existing?.parent ||
-          groupFor(store, household, existing.id).key !==
+          groupFor(store, household, existing.parent).key !==
             groupFor(store, household, adult.id).key)
       )
         fail(404, "Child unavailable.");
+      if (!existing && adult.deceased)
+        fail(400, "Choose a current adult for new children.");
       const parent = existing?.parent || adult.id;
       const next = validateGuest(
         {
@@ -151,6 +153,7 @@ export async function recipientManagementAPI(ctx) {
           phone: "",
           suffix: value.suffix || "",
           foodPreferences: value.foodPreferences ?? existing?.foodPreferences,
+          deceased: value.deceased ?? existing?.deceased,
           parent,
           address,
           plusOne: existing?.plusOne === true,

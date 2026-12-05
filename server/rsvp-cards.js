@@ -194,21 +194,29 @@ export async function rsvpCardsAPI(ctx) {
   if (input.card && (!source || source.event !== event.id))
     fail(400, "Choose this event's invitation card.");
   const groups = new Map();
+  if (
+    input.guestIds.some(
+      (id) => store.get("guest", id, session.household)?.deceased,
+    )
+  )
+    fail(400, "Recipient unavailable.");
   const selectedGroups = publicMode
     ? new Set(
         input.guestIds.map((id) => groupFor(store, session.household, id).key),
       )
     : null;
   const recipientIDs = publicMode
-    ? event.invited.filter((id) =>
-        selectedGroups.has(groupFor(store, session.household, id).key),
-      )
+    ? store
+        .activeEventInvitees(event, session.household)
+        .filter((id) =>
+          selectedGroups.has(groupFor(store, session.household, id).key),
+        )
     : input.guestIds;
   if (publicMode && recipientIDs.length > 200)
     fail(400, "Choose a smaller household batch.");
   for (const id of recipientIDs) {
     const guest = store.get("guest", id, session.household);
-    if (!guest) fail(400, "Recipient unavailable.");
+    if (!guest || guest.deceased) fail(400, "Recipient unavailable.");
     const key = publicMode
       ? groupFor(store, session.household, guest.id).key
       : guest.address || guest.parent || guest.id;

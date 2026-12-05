@@ -68,6 +68,7 @@ export function guestContact(
   previous,
   shortHouseholdID = false,
 ) {
+  if (guest.deceased) return { ...guest, inviteCode: "", linked: false };
   if (isolatedAddressBook(store, household)) {
     const credential = recipientHouseholdID(
       store,
@@ -119,7 +120,9 @@ export function guestRelations(store, identity) {
       ...link,
       record: store.get("guest", link.guest, link.household),
     }))
-    .filter((link) => link.record && !link.record.parent);
+    .filter(
+      (link) => link.record && !link.record.deceased && !link.record.parent,
+    );
 }
 export function authenticateGuest(store, input) {
   const code = text(input.inviteCode || "", 100);
@@ -315,8 +318,9 @@ export function matchingGuests(store, household, input) {
       row.id,
     )?.identity;
     if (known && known === current) continue;
-    const guest = store.get("guest", row.id, row.household),
-      otherFirst = compareName(guest.first),
+    const guest = store.get("guest", row.id, row.household);
+    if (!guest || guest.deceased) continue;
+    const otherFirst = compareName(guest.first),
       otherLast = compareName(guest.last);
     const firstExact = otherFirst === first,
       lastExact = otherLast === last,
@@ -500,13 +504,14 @@ export async function identityAPI(ctx) {
     for (const relation of guestRelations(store, proof.identity))
       for (const child of store
         .list("guest", relation.household)
-        .filter((g) => g.parent === relation.guest))
+        .filter((g) => !g.deceased && g.parent === relation.guest))
         permitted.add(identityFor(store, child, relation.household).id);
     const pending = store
       .list("guest-link-request", "platform")
       .filter(
         (r) =>
           permitted.has(r.identity) &&
+          !store.get("guest", r.guest, r.household)?.deceased &&
           r.expires > Date.now() &&
           !store.one(
             "SELECT household FROM household_deletions WHERE household=?",

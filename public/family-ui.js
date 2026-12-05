@@ -1,3 +1,4 @@
+import { memberName } from "./first-paint.js";
 import {
   sections,
   sectionFor,
@@ -714,7 +715,7 @@ export function familyTools(ctx) {
         .filter((p) => !p.archived && p.id !== profile.self)
         .map((p) => {
           const account = members.find((m) => m.profileMember === p.id);
-          return ui`<li>${escape([p.first, p.last, p.suffix].filter(Boolean).join(" "))}${account ? action("family-member-edit", "Manage sign-in", account.id) : action("family-profile-account", "Create sign-in account", p.id)}</li>`;
+          return ui`<li>${escape(memberName(p, state.hostOnly, profile.profile.name))}${account ? action("family-member-edit", "Manage sign-in", account.id) : action("family-profile-account", "Create sign-in account", p.id)}</li>`;
         })
         .join("")}</ul><h3>Existing accounts</h3><ul>${members
         .filter((m) => !m.profileMember)
@@ -991,9 +992,7 @@ export function familyTools(ctx) {
         if (person)
           memberEditor({
             profileMember: person.id,
-            name: [person.first, person.last, person.suffix]
-              .filter(Boolean)
-              .join(" "),
+            name: memberName(person, state.hostOnly, ""),
             role: person.parent ? "kid" : "member",
           });
       } else if (actionName === "family-members")

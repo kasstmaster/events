@@ -37,7 +37,11 @@ import { rsvpCardsUI } from "/rsvp-cards-ui.js";
 import { passwordlessUI } from "/passwordless-ui.js";
 import { accountControls, recoveryUI } from "/account-controls.js";
 import { personalTools } from "/personal-ui.js";
-import { householdGroups } from "/address-system.js";
+import {
+  addressLines,
+  addressParts,
+  householdGroups,
+} from "/address-system.js";
 import {
   dateLabel,
   eventInformation,
@@ -98,7 +102,20 @@ const escape = (value) =>
         c
       ],
   );
-const fullName = (guest) => memberName(guest, state.hostOnly);
+const contactByID = (id) =>
+  state.data?.guests?.find((guest) => guest.id === id) ||
+  state.data?.deceasedContacts?.find((guest) => guest.id === id);
+function fullName(person) {
+  const parent = person.parent && contactByID(person.parent);
+  const address = parent ? parent.address : person.address;
+  const householdName =
+    person.householdName ||
+    (person.hostFamily
+      ? state.data?.household?.name
+      : address &&
+        state.data?.addresses?.find((record) => record.id === address)?.label);
+  return memberName(person, state.hostOnly, householdName);
+}
 const state = {
   session: null,
   setup: null,
@@ -265,12 +282,14 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
+  state.view === "recipient-family" ||
   state.view === "event-pages-manage" ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
   !!state.eventRolePreview ||
-  (inlineHostSettings() && state.settingsSection === "notifications") ||
+  (inlineHostSettings() &&
+    ["notifications", "saved-dishes"].includes(state.settingsSection)) ||
   pointerInteraction ||
   pendingActions > 0 ||
   state.view === "card-editor" ||
@@ -659,6 +678,7 @@ async function load({ background = false, routeHome = false } = {}) {
       for (const key of [
         "personal",
         "guests",
+        "deceasedContacts",
         "hostFamily",
         "savedMenu",
         "tableTemplates",
@@ -766,11 +786,12 @@ async function load({ background = false, routeHome = false } = {}) {
       originalHomeData &&
       originalHomeSession?.role === session.role &&
       JSON.stringify(originalHomeSession) === JSON.stringify(session) &&
-      JSON.stringify({
-        ...originalHomeData,
-        events: null,
-        receivedEvents: null,
-      }) === JSON.stringify({ ...data, events: null, receivedEvents: null }) &&
+      [...new Set([...Object.keys(originalHomeData), ...Object.keys(data)])]
+        .filter((key) => !["events", "receivedEvents"].includes(key))
+        .every(
+          (key) =>
+            JSON.stringify(originalHomeData[key]) === JSON.stringify(data[key]),
+        ) &&
       JSON.stringify(originalHomeTemplates) === JSON.stringify(templates) &&
       JSON.stringify(originalHomeFamily) === JSON.stringify(state.familyData) &&
       JSON.stringify(originalHomeHousehold) === JSON.stringify(publicHousehold);
@@ -1185,6 +1206,8 @@ function applySettingsPalette(target) {
 }
 
 function render(target = $("#app"), example = false) {
+  if (!example && state.view === "recipient-family" && !state.visitor?.family)
+    state.view = "home";
   if (!example) rememberPage();
   const designTarget = example ? target : document.documentElement;
   const existingEditor = !example && document.querySelector("#editor");
@@ -1305,6 +1328,8 @@ function render(target = $("#app"), example = false) {
     content = passwordless.securityPage();
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
+  else if (role === "visitor" && state.view === "recipient-family")
+    content = recipientFamilyPage();
   else if (role && state.view === "rsvp-page")
     content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
@@ -1417,7 +1442,9 @@ function render(target = $("#app"), example = false) {
       showBrand:
         !event &&
         !state.view.startsWith("event-") &&
-        !["recipient-access", "rsvp-page"].includes(state.view),
+        !["recipient-access", "recipient-family", "rsvp-page"].includes(
+          state.view,
+        ),
       navigation: standardHome
         ? homeTopbar(state.session.platformAdmin)
         : standardFamily
@@ -1459,9 +1486,13 @@ function render(target = $("#app"), example = false) {
     role === "host" &&
     state.view !== "personal-family" &&
     (!inlineHostSettings() ||
-      !["notifications", "password", "members", "administrator"].includes(
-        state.settingsSection,
-      ))
+      ![
+        "notifications",
+        "password",
+        "members",
+        "administrator",
+        "saved-dishes",
+      ].includes(state.settingsSection))
   )
     embeddedTop
       .querySelector(".browse-top-actions")
@@ -1911,6 +1942,19 @@ function hostSettingsContent() {
       title: "Workspace Notification Settings",
       content: ui`<div class="panel">${family.notificationSettings()}</div>`,
     };
+  if (section === "saved-dishes")
+    return {
+      title: "Saved Dishes",
+      content: ui`<div class="panel"><form data-form="saved-dish">${field(H("Dish name"), "name", "", "text", 'required maxlength="160"')}${select(
+        H("Menu"),
+        "kind",
+        [
+          ["potluck", C("Potluck")],
+          ["drink", C("Drinks")],
+        ],
+        "potluck",
+      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="form-error" role="alert"></p><button>${C("Save dish")}</button></form></div>`,
+    };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
   if (section === "administrator") {
@@ -1942,6 +1986,7 @@ function inlineHouseholdDetails() {
     state.editingEvent = event;
     return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
   }
+  if (state.hostOnly) return "";
   const members =
     canManageHouseholdMembers() && state.data.personal
       ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title">${homeSectionTitle("Family Members", "settings-family-members-title", 3)}${personal.familyPage(true)}</section>`
@@ -2019,7 +2064,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p><div class="row">${button("guest-cancel", H("Cancel"))}<button>${C("Save")}</button></div></form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p><div class="row">${button("guest-cancel", H("Cancel"))}<button>${C("Save")}</button></div></form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2030,7 +2075,7 @@ function guestEditor(guest = {}) {
   if (state.hostOnly && guest.id)
     host.insertAdjacentHTML(
       "beforeend",
-      ui`<div class="row">${button("recipient-children", H("Add / edit children"), `data-id="${escape(guest.id)}"`)}${button("recipient-security", H("Household ID"), `data-id="${escape(guest.id)}"`)}</div>`,
+      ui`<div class="row">${button("recipient-children", H("Add / edit children"), `data-id="${escape(guest.id)}"`)}${guest.deceased ? "" : button("recipient-security", H("Household ID"), `data-id="${escape(guest.id)}"`)}</div>`,
     );
   guestAddresses.mount();
   measureChrome();
@@ -2038,7 +2083,10 @@ function guestEditor(guest = {}) {
   queueGuestMatches(document.querySelector("form[data-form=guest]"), 0);
 }
 function contactSelectionTargets() {
-  const selected = new Set(contactInviteSelection);
+  const active = new Set(state.data.guests.map((guest) => guest.id));
+  const selected = new Set(
+    [...contactInviteSelection].filter((id) => active.has(id)),
+  );
   if (contactInviteEventsOpen) {
     const guests = new Map(state.data.guests.map((g) => [g.id, g]));
     const children = new Map();
@@ -2050,7 +2098,8 @@ function contactSelectionTargets() {
     for (const id of contactInviteSelection) {
       const guest = guests.get(id);
       if (!guest) continue;
-      if (!contactUninvite && guest.parent) selected.add(guest.parent);
+      if (!contactUninvite && guest.parent && guests.has(guest.parent))
+        selected.add(guest.parent);
       if (contactUninvite && !guest.parent)
         for (const child of children.get(id) || []) selected.add(child);
     }
@@ -2061,9 +2110,14 @@ function restoreEventInviteDraft(apply) {
   const draft = state.eventInviteDraft;
   if (!draft) return;
   if (apply) {
-    const selected = new Set(contactInviteSelection);
+    const selected = contactSelectionTargets();
     for (const guest of state.data.guests)
-      if (selected.has(guest.id) && guest.parent) selected.add(guest.parent);
+      if (
+        selected.has(guest.id) &&
+        guest.parent &&
+        !contactByID(guest.parent)?.deceased
+      )
+        selected.add(guest.parent);
     draft.form.querySelector("[data-invitation-values]").innerHTML = [
       ...selected,
     ]
@@ -2160,12 +2214,23 @@ function openContactEventPicker() {
   );
 }
 function addressBookContacts() {
-  const contacts = state.data.guests;
+  const contacts = [
+    ...state.data.guests,
+    ...(!state.eventInviteDraft ? state.data.deceasedContacts || [] : []),
+  ];
   const byID = new Map(contacts.map((contact) => [contact.id, contact]));
   return contacts.map((contact) => {
     const parent = byID.get(contact.parent);
     return parent ? { ...contact, address: parent.address } : contact;
   });
+}
+function addressBookFamily() {
+  if (!state.hostOnly || !canManageHouseholdMembers() || state.eventInviteDraft)
+    return "";
+  const profile = state.data.personal?.profile;
+  const address = profile?.physical;
+  const lines = addressLines(addressParts(address));
+  return ui`<section class="address-book-family" aria-label="${H("Your Family")}"><div class="address-title-content">${button("address-book-family", H("Your Family"), `aria-expanded="${!!state.addressBookFamilyOpen}" aria-controls="address-book-family-details"`, "quiet")}${profile ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(state.data.personal.account.householdId || profile.publicCode)}</code></span>` : ""}${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}</div><div id="address-book-family-details" ${state.addressBookFamilyOpen ? "" : "hidden"}>${state.addressBookFamilyOpen && profile ? ui`<form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form><section id="address-book-family-members" aria-labelledby="address-book-family-members-title">${homeSectionTitle("Family Members", "address-book-family-members-title", 3)}${personal.familyPage(true)}</section>` : ""}</div></section>`;
 }
 function contactsPage() {
   const contacts = addressBookContacts();
@@ -2190,30 +2255,47 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${addressBookFamily()}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
     grouped
       .map(({ key, people: rows, address, label }) => {
-        const members = households.get(key);
+        const members = households.get(key).filter((guest) => !guest.deceased);
+        const householdID = members.find(
+          (guest) => guest.inviteCode,
+        )?.inviteCode;
         const selected = members.filter((guest) =>
           selectedContacts.has(guest.id),
         ).length;
-        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && rows[0]?.inviteCode ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(rows[0].inviteCode)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>${rows
+        return ui`<li class="browse-category" data-address-group="${key}"><div class="address-title-row"><div class="address-title-content"><span data-address-title>${escape(key ? label : C("No shared address"))}</span>${key && householdID ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(householdID)}</code></span>` : ""}</div>${notePencil(address)}</div>${key ? ui`<small class="contact-mailing-address">${escape(address?.lines || "")}</small>${householdNotes(address)}${members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}` : ""}</li>${rows
           .map(
             (g) =>
               row({
                 title: escape(fullName(g)),
-                meta: escape(g.phone || ""),
+                meta: escape(g.deceased ? C("Deceased") : g.phone || ""),
                 symbol: g.parent ? "child" : "contacts",
                 action: "edit-guest",
                 id: g.id,
                 attributes:
                   `data-contact-kind="${g.parent ? "child" : "adult"}" ` + "",
                 controls:
-                  ui`<label class="check"><input type="checkbox" data-contact-invite="${g.id}" aria-label="${H("Select")} ${escape(fullName(g))}" ${selectedContacts.has(g.id) ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` +
+                  (g.deceased
+                    ? ""
+                    : ui`<label class="check"><input type="checkbox" data-contact-invite="${g.id}" aria-label="${H("Select")} ${escape(fullName(g))}" ${selectedContacts.has(g.id) ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`) +
                   tool("edit-guest", "Edit contact", g.id, "edit") +
                   menu("Contact actions", "more", [
-                    { action: "contact-invite", label: "Invite", id: g.id },
-                    { action: "contact-uninvite", label: "Uninvite", id: g.id },
+                    ...(g.deceased
+                      ? []
+                      : [
+                          {
+                            action: "contact-invite",
+                            label: "Invite",
+                            id: g.id,
+                          },
+                          {
+                            action: "contact-uninvite",
+                            label: "Uninvite",
+                            id: g.id,
+                          },
+                        ]),
                     { action: "delete-guest", label: "Remove", id: g.id },
                   ]),
               }) +
@@ -2400,16 +2482,13 @@ function readFoodPreferences(container) {
 }
 const foodKey = (value) =>
   value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-function dishPreferences(name, ingredients, invited) {
-  if (!name.trim()) return "";
-  const ids = new Set(invited);
-  if (!ids.size) return C("Invite guests to see food preferences.");
+function dishPreferenceSummary(name, ingredients, people) {
   const dish = foodKey(name);
   const tags = new Set([dish, ...ingredients.map(foodKey)]);
   const count = { allergic: 0, disliked: 0, fine: 0 };
-  for (const guest of state.data.guests || []) {
-    const preferences = guest.foodPreferences;
-    if (!ids.has(guest.id) || !preferences) continue;
+  for (const person of people) {
+    const preferences = person?.foodPreferences;
+    if (!preferences) continue;
     if (
       preferences.allergic?.some((name) => foodKey(name) === dish) ||
       preferences.allergens?.some((name) => tags.has(foodKey(name)))
@@ -2420,8 +2499,27 @@ function dishPreferences(name, ingredients, invited) {
     else if (preferences.fine?.some((name) => foodKey(name) === dish))
       count.fine++;
   }
-  const unknown = ids.size - count.allergic - count.disliked - count.fine;
-  return `${count.allergic}/${ids.size} ${C("allergic")} · ${count.disliked}/${ids.size} ${C("dislike")} · ${count.fine}/${ids.size} ${C("confirmed OK")} · ${unknown}/${ids.size} ${C("unknown")}`;
+  const total = people.length;
+  const unknown = total - count.allergic - count.disliked - count.fine;
+  return `${count.allergic}/${total} ${C("allergic")} · ${count.disliked}/${total} ${C("dislike")} · ${count.fine}/${total} ${C("confirmed OK")} · ${unknown}/${total} ${C("unknown")}`;
+}
+function dishPreferences(name, ingredients, invited) {
+  if (!name.trim()) return "";
+  const guests = new Map(
+    (state.data.guests || []).map((guest) => [guest.id, guest]),
+  );
+  const invitees = [...new Set(invited)].map((id) => guests.get(id));
+  const familyMembers = state.hostOnly
+    ? (state.data.personal?.profile?.members || []).filter(
+        (member) => !member.archived,
+      )
+    : [];
+  const guestSummary = invitees.length
+    ? dishPreferenceSummary(name, ingredients, invitees)
+    : C("Invite guests to see food preferences.");
+  return familyMembers.length
+    ? `${C("Invited guests")}: ${guestSummary} | ${C("Your family")}: ${dishPreferenceSummary(name, ingredients, familyMembers)}`
+    : guestSummary;
 }
 function updateDishPreferences(form, row) {
   const invited = new FormData(form).getAll("invited");
@@ -2514,7 +2612,7 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const addPastDish = pastDishes.length
     ? ui`<div class="row">${select(H("Dish from your menus"), "pastDish", [["", C("Choose a dish")], ...pastDishes.map((dish) => [dish.name, dish.name])], "")}${button("add-past-dish", H("Add dish to menu"))}</div>`
     : "";
-  const menuItems = ui`<p class="small muted">Counts use the current invite list. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}${addPastDish}`;
+  const menuItems = ui`<p class="small muted">Guest counts use the current invite list. Family counts cover your current family roster. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}${addPastDish}`;
   return ui`${
     grouped
       ? ui`<div class="event-settings-panels" ${hidden("details")}>${eventSettingsPanel("Event title and description", overview)}${eventSettingsPanel("Information", information)}${eventSettingsPanel("Second information container", secondaryInformation)}${eventSettingsPanel("Date and location", dateAndLocation)}${eventSettingsPanel("RSVP settings", ui`${deadline}${rsvp}`)}${eventSettingsPanel("Event artwork and invitation", artwork)}</div><div ${hidden("photos")}><div class="panel">${photos}</div></div><div ${hidden("registries")}><div class="panel">${registries}</div></div><div class="event-settings-panels" ${hidden("food")}>${eventSettingsPanel("Potluck & drinks", ui`${menuOptions}${menuItems}`)}${eventSettingsPanel("Table templates", templates)}</div>`
@@ -2525,10 +2623,9 @@ function eventEditor(existing, focus = "") {
   state.editingEvent = existing || {
     design: {},
     invited: [],
-    menu: (state.data.savedMenu || []).map((item) => ({
-      ...item,
-      id: crypto.randomUUID(),
-    })),
+    menu: (state.data.savedMenu || [])
+      .filter((item) => !item.manual)
+      .map((item) => ({ ...item, id: crypto.randomUUID() })),
     registries: [],
   };
   const e = state.editingEvent;
@@ -2548,6 +2645,25 @@ function eventEditor(existing, focus = "") {
     input.scrollIntoView({ block: "center" });
     input.focus({ preventScroll: true });
   }
+}
+function recipientFamilyMember(person = {}) {
+  return ui`<fieldset data-recipient-family-member="${escape(person.id || "")}"><legend>${C(person.id ? (person.child ? "Child" : "Adult") : "New family member")}</legend>${
+    person.id
+      ? ""
+      : select(
+          H("Adult or child"),
+          "memberType",
+          [
+            ["adult", C("Adult")],
+            ["child", C("Child")],
+          ],
+          "adult",
+        )
+  }${field(H("First name"), "memberFirst", person.first || "", "text", 'required maxlength="80"')}<div data-recipient-adult-fields ${person.child ? "hidden" : ""}>${field(H("Last name"), "memberLast", person.last || "", "text", 'maxlength="80"')}${field(H("New phone number"), "memberPhone", "", "tel", 'maxlength="50" autocomplete="tel"')}</div>${field(H("Suffix (optional)"), "memberSuffix", person.suffix || "", "text", 'maxlength="30"')}</fieldset>`;
+}
+function recipientFamilyPage() {
+  const family = state.visitor.family;
+  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Leave the new address and phone fields blank to keep what is already on file.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("New household address"), "familyAddress", "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p><div class="row"><button>${C("Save family information")}</button>${button("recipient-family-cancel", H("Cancel"))}</div></form></section>`;
 }
 function rsvpFields(event, manual = false) {
   return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
@@ -2744,6 +2860,19 @@ async function submit(form) {
   )
     return;
   if (state.hostOnly && (await hostAuth.submit(form))) return;
+  if (kind === "saved-dish") {
+    const dish = await api("/api/host/saved-menu", {
+      method: "POST",
+      data: {
+        name: value.name,
+        kind: value.kind,
+        ingredients: foodList(value.ingredients),
+      },
+    });
+    state.data.savedMenu = [...(state.data.savedMenu || []), dish];
+    await savedSettings(form, "Dish saved.");
+    return;
+  }
   if (kind === "rsvp-cards") return rsvpCards.submit(form);
   if (kind === "passwordless-step-up") return passwordless.stepUp(form);
   if (kind === "recovery-list" || kind === "recovery-action")
@@ -2897,7 +3026,11 @@ async function submit(form) {
   }
   if (kind === "guest") {
     const addressDraft = guestAddresses.value(form);
-    if (kind === "guest" && !(await findGuestMatches(form)))
+    if (
+      !state.editingGuest?.deceased &&
+      !data.has("deceased") &&
+      !(await findGuestMatches(form))
+    )
       throw new Error(
         "Choose Use Existing Guest or Create Separate Guest before saving. Existing shared links are corrected with the separate confirmation action.",
       );
@@ -2912,6 +3045,9 @@ async function submit(form) {
               ...value,
               addressDraft,
               foodPreferences: readFoodPreferences(form),
+              ...(form.elements.deceased
+                ? { deceased: data.has("deceased") }
+                : {}),
               ...(state.hostOnly ? { plusOne: data.has("plusOne") } : {}),
               matchTicket: form.dataset.matchTicket || undefined,
             }
@@ -2984,6 +3120,36 @@ async function submit(form) {
       data: { notes: value.notes },
     });
     await saved("Household notes saved.");
+    return;
+  }
+  if (kind === "recipient-family") {
+    const { reference, grant, family } = state.visitor;
+    const members = [
+      ...form.querySelectorAll("[data-recipient-family-member]"),
+    ].map((row) => ({
+      id: row.dataset.recipientFamilyMember || undefined,
+      first: row.querySelector('[name="memberFirst"]').value,
+      last: row.querySelector('[name="memberLast"]').value,
+      suffix: row.querySelector('[name="memberSuffix"]').value,
+      phone: row.querySelector('[name="memberPhone"]').value,
+      child: row.querySelector('[name="memberType"]')?.value === "child",
+    }));
+    const { event } = await api(`/api/public/events/${reference}/family`, {
+      method: "PUT",
+      data: {
+        grant,
+        revision: family.revision,
+        members,
+        address: value.familyAddress,
+      },
+    });
+    if (state.visitor?.grant !== grant || state.view !== "recipient-family")
+      return;
+    state.data.events = [event];
+    delete state.visitor.family;
+    state.view = "home";
+    render();
+    notify(C("Family information saved."));
     return;
   }
   if (kind === "recipient-access") {
@@ -3446,14 +3612,21 @@ async function runAction(target) {
       householdDetails();
       return;
     }
-    if (action === "event-settings-section" && inlineHostSettings()) {
-      if (
-        key === "household" &&
-        canManageHouseholdMembers() &&
-        !(await loadHouseholdFamily())
-      )
+    if (action === "address-book-family") {
+      if (!state.addressBookFamilyOpen && !(await loadHouseholdFamily()))
         return;
-      if (key === "food" && !(await ensureWorkspace())) return;
+      state.addressBookFamilyOpen = !state.addressBookFamilyOpen;
+      state.familyMemberEditing = null;
+      state.familyMemberDraft = null;
+      render();
+      document
+        .querySelector('[data-action="address-book-family"]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === "event-settings-section" && inlineHostSettings()) {
+      if (["food", "saved-dishes"].includes(key) && !(await ensureWorkspace()))
+        return;
       selectSettingsSection(key);
       return;
     }
@@ -4046,7 +4219,7 @@ async function runAction(target) {
       await api(`/api/host/guests/${key}/unlink`, {
         method: "POST",
         version: g.version,
-        data: { confirm: fullName(g) },
+        data: { confirm: memberName(g, state.hostOnly, "") },
       });
       await saved(
         "Guest link corrected. This address’s invite code is unchanged.",
@@ -4062,7 +4235,8 @@ async function runAction(target) {
       return;
     }
     if (action === "edit-guest") {
-      guestEditor(state.data.guests.find((g) => g.id === key));
+      const contact = contactByID(key);
+      if (contact) guestEditor(contact);
       return;
     }
     if (action === "addresses") {
@@ -4290,6 +4464,39 @@ async function runAction(target) {
       guestList();
       return;
     }
+    if (action === "recipient-family" && state.session.role === "visitor") {
+      const { reference, grant } = state.visitor;
+      if (!grant || !selectedEvent()?.recipientVerified) return;
+      const { family } = await api(`/api/public/events/${reference}/family`, {
+        method: "POST",
+        data: { grant },
+      });
+      if (state.visitor?.grant !== grant || !target.isConnected) return;
+      state.visitor.family = family;
+      state.view = "recipient-family";
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (
+      action === "recipient-family-add" &&
+      state.view === "recipient-family"
+    ) {
+      const rows = document.querySelector("[data-recipient-family-members]");
+      rows.insertAdjacentHTML("beforeend", recipientFamilyMember());
+      rows.lastElementChild.querySelector('[name="memberFirst"]').focus();
+      return;
+    }
+    if (
+      action === "recipient-family-cancel" &&
+      state.view === "recipient-family"
+    ) {
+      delete state.visitor.family;
+      state.view = "home";
+      render();
+      document.querySelector('[data-action="recipient-family"]')?.focus();
+      return;
+    }
     if (action === "recipient-pages-access" || action === "rsvp") {
       if (state.session.role === "visitor") {
         if (state.hostOnly && selectedEvent()?.recipientVerified) {
@@ -4382,9 +4589,9 @@ async function runAction(target) {
         record =
           kind === "event"
             ? selectedEvent()
-            : state.data[kind === "guest" ? "guests" : "addresses"].find(
-                (r) => r.id === key,
-              );
+            : kind === "guest"
+              ? contactByID(key)
+              : state.data.addresses.find((r) => r.id === key);
       if (
         !confirm(
           `Remove this ${kind}${kind === "event" ? C(" and all its RSVPs") : ""}? This cannot be undone.`,
@@ -4418,6 +4625,18 @@ async function runAction(target) {
     target.removeAttribute("aria-busy");
   }
 }
+document.addEventListener("change", (event) => {
+  if (
+    !event.target.matches(
+      'form[data-form="recipient-family"] [name="memberType"]',
+    )
+  )
+    return;
+  event.target
+    .closest("fieldset")
+    .querySelector("[data-recipient-adult-fields]").hidden =
+    event.target.value === "child";
+});
 document.addEventListener("input", (event) => {
   const form = event.target.closest("#recipient-rsvp form");
   if (form) form.dataset.dirty = "true";
@@ -4864,10 +5083,10 @@ const family = familyTools({
             : "")
         : state.session.role === "host"
           ? row({
-              title: "Household Details",
+              title: C("Saved Dishes"),
               action: "event-settings-section",
-              id: "household",
-              symbol: "home",
+              id: "saved-dishes",
+              symbol: "list",
             })
           : "",
   openFamilyProfile: async () => {
@@ -4891,9 +5110,18 @@ const family = familyTools({
   load,
 });
 family.bind();
-const rsvpCards = rsvpCardsUI({ state, api, button, escape, render, field });
+const rsvpCards = rsvpCardsUI({
+  state,
+  api,
+  button,
+  escape,
+  render,
+  field,
+  fullName,
+});
 const recoveryQueue = recoveryUI({ state, api, field, button, render });
 const extraPages = eventPagesUI({
+  fullName,
   state,
   api,
   field,
@@ -4977,6 +5205,8 @@ const accounts = accountControls({
 });
 const personal = personalTools({
   signInControls: () => family.signInControls(),
+  foodPreferenceFields,
+  readFoodPreferences,
   state,
   api,
   field,
@@ -4995,6 +5225,7 @@ async function ensureTools() {
     toolsRequest = import("/editor-tools.js")
       .then(({ featureTools }) => {
         loadedTools = featureTools({
+          fullName,
           openRSVPCards: (event, card) => rsvpCards.open(event, card),
           state,
           api,

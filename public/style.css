@@ -2170,7 +2170,6 @@ body #app .address-missing {
   color: #b42318;
 }
 .address-guest-id {
-  margin-inline-start: 12px;
   white-space: nowrap;
 }
 .browse-category {
@@ -2501,14 +2500,14 @@ body
   padding-top: 14px;
 }
 .address-title-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 8px;
   width: 100%;
-  flex-wrap: wrap;
 }
 .address-title-row [data-action="address-notes"] {
-  margin-left: auto;
+  grid-column: 3;
+  justify-self: end;
 }
 .address-title-row [data-action="address-notes"] span {
   position: absolute;
@@ -2521,6 +2520,10 @@ body
   display: block;
   white-space: pre-wrap;
   font-weight: normal;
+}
+.address-book-panel .browse-category > .contact-mailing-address {
+  width: 100%;
+  text-align: center;
 }
 .contacts-invite-tools > .row {
   flex-wrap: nowrap;
@@ -2599,12 +2602,28 @@ body #app .contacts-select-event {
   border-color: #1f7a3f;
 }
 
-.address-title-row {
-  flex-wrap: nowrap;
-}
 .address-title-content {
+  grid-column: 2;
+  display: grid;
+  gap: 4px;
   min-width: 0;
+  text-align: center;
   overflow-wrap: anywhere;
+}
+
+.address-book-family {
+  margin-block: 12px;
+}
+.address-book-family > .address-title-content > button {
+  justify-self: center;
+}
+.address-book-family .address-guest-id {
+  white-space: normal;
+}
+#address-book-family-details:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 #contacts-sync-status:empty {
@@ -3848,7 +3867,7 @@ body
   z-index: 10;
   max-width: calc(100% - 24px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-end;
   gap: 8px;
 }

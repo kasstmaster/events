@@ -1,4 +1,5 @@
 import { id, text, fail } from "./model.js";
+import { foodPreferences } from "./food-preferences.js";
 import { addressInput } from "./addresses.js";
 import { contactPhone } from "./features.js";
 import { revokeUserSessions } from "./device-sessions.js";
@@ -141,6 +142,9 @@ export function saveHostRoster(store, session, input, version) {
         phone: parent ? "" : contactPhone(value.phone || ""),
         parent,
         sharedAddress,
+        ...(value.foodPreferences === undefined
+          ? {}
+          : { foodPreferences: foodPreferences(value.foodPreferences) }),
         archived: false,
       };
     });

@@ -1124,3 +1124,174 @@ test("account mail has fixed transport, bounded ownership-only links and no even
   );
   assert.equal(sent.length, 1);
 });
+
+test("deceased contacts are private and their existing event history is retained", async (t) => {
+  const f = await fixture(t);
+  const adult = await f.guest(f.a, { first: "Private Contact" });
+  const other = await f.guest(f.a, { first: "Current Contact" });
+  const event = await f.event(f.a, [adult, other]);
+  const household = f.a.household.id;
+  const link =
+    "/api/public/events/" + publicEventReference(f.store, household, event.id);
+  const access = () =>
+    f.request(link + "/access", {
+      method: "POST",
+      data: { householdID: adult.inviteCode },
+    });
+  const invite = (guest, version) =>
+    f.request("/api/host/events/invitations", {
+      method: "POST",
+      cookie: f.a.cookie,
+      data: {
+        action: "invite",
+        events: [{ id: event.id, version }],
+        guestIds: [guest.id],
+      },
+    });
+  const opened = await access();
+  assert.equal(opened.status, 200);
+  const key = event.id + ":" + adult.id;
+  f.store.put("response", key, household, {
+    event: event.id,
+    guest: adult.id,
+    attendance: { [adult.id]: "yes" },
+    claims: {},
+    customItems: [],
+  });
+  const update = (deceased, version, cookie = f.a.cookie) =>
+    f.request("/api/host/guests/" + adult.id, {
+      method: "PUT",
+      cookie,
+      version,
+      data: { first: adult.first, last: adult.last, deceased },
+    });
+  assert.equal((await update(true, adult.version, f.b.cookie)).status, 404);
+  const marked = await update(true, adult.version);
+  assert.equal(marked.status, 200);
+  const workspace = await f.request("/api/host/workspace", {
+    cookie: f.a.cookie,
+  });
+  assert.equal(
+    workspace.body.guests.some((guest) => guest.id === adult.id),
+    false,
+  );
+  assert.equal(
+    workspace.body.deceasedContacts.find((guest) => guest.id === adult.id)
+      .deceased,
+    true,
+  );
+  const dashboard = await f.request(
+    "/api/host/events/" + event.id + "/dashboard",
+    { cookie: f.a.cookie },
+  );
+  assert.deepEqual(dashboard.body.event.invited, [other.id]);
+  assert.equal(dashboard.body.totals.attending, 0);
+  assert.equal(dashboard.body.responses.length, 0);
+  assert.equal((await access()).status, 404);
+  assert.equal(
+    (
+      await f.request(link + "/pages", {
+        method: "POST",
+        data: { householdGrant: opened.body.grant },
+      })
+    ).status,
+    404,
+  );
+  assert.equal((await invite(adult, event.version)).status, 400);
+  assert.equal(
+    f.store.get("response", key, household).attendance[adult.id],
+    "yes",
+  );
+  assert.equal((await update(false, marked.body.version)).status, 200);
+  assert.equal((await access()).status, 200);
+  assert.equal(f.store.totals(event, household).attending, 1);
+});
+
+test("verified households can update only their own contacts without seeing host-only flags", async (t) => {
+  const f = await fixture(t);
+  const adult = await f.guest(f.a, { first: "Pat" });
+  const child = await f.guest(f.a, {
+    first: "Robin",
+    parent: adult.id,
+    deceased: true,
+  });
+  const other = await f.guest(f.a, { first: "Unrelated" });
+  const event = await f.event(f.a, [adult, other]);
+  const household = f.a.household.id;
+  const path =
+    "/api/public/events/" + publicEventReference(f.store, household, event.id);
+  const unlock = () =>
+    f.request(path + "/access", {
+      method: "POST",
+      data: { householdID: adult.inviteCode },
+    });
+  const opened = await unlock();
+  assert.equal(opened.status, 200);
+  const grant = opened.body.grant;
+  const family = (method, data) =>
+    f.request(path + "/family", { method, data });
+  assert.equal((await family("POST", { grant: "x" })).status, 404);
+  const view = await family("POST", { grant });
+  assert.equal(view.status, 200);
+  assert.deepEqual(
+    view.body.family.members.map((member) => member.id),
+    [adult.id, child.id],
+  );
+  for (const member of view.body.family.members) {
+    assert.equal(Object.hasOwn(member, "deceased"), false);
+    assert.equal(Object.hasOwn(member, "phone"), false);
+  }
+  const { revision } = view.body.family;
+  const changes = {
+    grant,
+    revision,
+    address: "9 Example Road",
+    members: [
+      {
+        id: adult.id,
+        first: "Patrick",
+        last: adult.last,
+        phone: "+14155550123",
+      },
+      { id: child.id, first: "Robyn", last: "Ignored", deceased: false },
+      { first: "Taylor", child: true },
+      { first: "Alex", last: "Example" },
+    ],
+  };
+  assert.equal(
+    (
+      await family("PUT", {
+        ...changes,
+        members: [...changes.members, { id: other.id, first: "Wrong" }],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(f.store.get("guest", adult.id, household).first, "Pat");
+  const saved = await family("PUT", changes);
+  assert.equal(saved.status, 200, saved.body.error);
+  assert.deepEqual(
+    saved.body.event.members.map((member) => member.id),
+    [adult.id],
+  );
+  const patron = f.store.get("guest", adult.id, household);
+  assert.equal(patron.first, "Patrick");
+  assert.equal(patron.phone, "+14155550123");
+  assert.equal(
+    f.store.get("address", patron.address, household).lines,
+    "9 Example Road",
+  );
+  assert.equal(f.store.get("guest", child.id, household).deceased, true);
+  assert.equal(f.store.get("guest", child.id, household).last, "");
+  assert.equal((await family("PUT", changes)).status, 409);
+  assert.equal((await unlock()).status, 200);
+  const refreshed = await family("POST", { grant });
+  assert.deepEqual(
+    refreshed.body.family.members.map((member) => member.first),
+    ["Patrick", "Robyn", "Taylor", "Alex"],
+  );
+  assert.deepEqual(f.store.get("event", event.id, household).invited, [
+    adult.id,
+    other.id,
+  ]);
+});

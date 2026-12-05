@@ -371,6 +371,7 @@ export function completeGuestVerification(
       latest.version !== attempted.version ||
       !["pending", "unknown"].includes(latest.state) ||
       !guest ||
+      guest.deceased ||
       guest.parent ||
       identity !== current.identity ||
       store.one(

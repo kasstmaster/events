@@ -354,7 +354,11 @@ function orderedMarkup(entries, keys = []) {
     .join("");
 }
 
-export function memberName(member, hostOnly) {
+export function memberName(
+  member,
+  hostOnly,
+  householdName = member.householdName,
+) {
   return (
     [
       member.first,
@@ -365,7 +369,9 @@ export function memberName(member, hostOnly) {
         : [member.last, member.suffix]),
     ]
       .filter(Boolean)
-      .join(" ") + (member.plusOne && member.first !== "+1" ? " · +1" : "")
+      .join(" ") +
+    (member.parent && householdName ? " · " + householdName : "") +
+    (member.plusOne && member.first !== "+1" ? " · +1" : "")
   );
 }
 
@@ -420,6 +426,15 @@ export function eventActions(event, { role, hostOnly, layouts }) {
         : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
       : publicRSVP && !event.recipientVerified
         ? button("recipient-pages-access", C("View household pages"))
+        : "",
+    "recipient-family":
+      publicRSVP && event.recipientVerified
+        ? button(
+            "recipient-family",
+            C("Update family information"),
+            "",
+            "secondary",
+          )
         : "",
     "event-member-pages":
       role === "visitor"

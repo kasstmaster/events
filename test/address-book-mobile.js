@@ -240,6 +240,25 @@ try {
         );
       }),
     );
+    assert.ok(
+      await group.evaluate((header) => {
+        const center = (element) => {
+          const box = element.getBoundingClientRect();
+          return box.left + box.width / 2;
+        };
+        return [
+          "[data-address-title]",
+          ".address-guest-id",
+          ".contact-mailing-address",
+        ].every((selector) => {
+          const element = header.querySelector(selector);
+          return (
+            getComputedStyle(element).textAlign === "center" &&
+            Math.abs(center(element) - center(header)) < 1
+          );
+        });
+      }),
+    );
     const all = p.getByLabel("Select all in household", { exact: true });
     const individual = p.getByLabel("Select Casey Example", { exact: true });
     assert.ok(
@@ -263,7 +282,11 @@ try {
     assert.ok(
       await p.getByLabel("Select Casey Example", { exact: true }).isChecked(),
     );
-    assert.ok(await p.getByLabel("Select Riley", { exact: true }).isChecked());
+    assert.ok(
+      await p
+        .getByLabel("Select Riley · Example Household", { exact: true })
+        .isChecked(),
+    );
     assert.equal(
       await p.getByLabel("Select Taylor Keep", { exact: true }).isChecked(),
       false,
@@ -321,7 +344,11 @@ try {
         .count(),
       0,
     );
-    assert.ok(await p.getByLabel("Select Riley", { exact: true }).isChecked());
+    assert.ok(
+      await p
+        .getByLabel("Select Riley · Example Household", { exact: true })
+        .isChecked(),
+    );
     await p.locator("button.contacts-event-picker").click();
     await p
       .getByRole("dialog", { name: "Select an Event", exact: true })
@@ -398,7 +425,9 @@ try {
       siblingBefore,
     );
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
-    await p.getByLabel("Select Riley", { exact: true }).check();
+    await p
+      .getByLabel("Select Riley · Example Household", { exact: true })
+      .check();
     await p
       .locator(".contacts-selection-actions")
       .getByRole("button", { name: "Invite", exact: true })

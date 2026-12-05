@@ -21,6 +21,7 @@ export function featureTools(ctx) {
   const {
     state,
     api,
+    fullName,
     modal,
     button,
     field,
@@ -72,14 +73,7 @@ export function featureTools(ctx) {
     ...state.data.events.map((e) => [e.id, e.title]),
   ];
   const cardOptions = () =>
-    role() === "admin"
-      ? []
-      : state.data.guests.map((g) => [
-          g.id,
-          [g.first, ...(g.parent ? [] : [g.last, g.suffix])]
-            .filter(Boolean)
-            .join(" "),
-        ]);
+    role() === "admin" ? [] : state.data.guests.map((g) => [g.id, fullName(g)]);
   async function uiEditor(scope = "global", key = "") {
     if (role() !== "admin" || scope !== "global")
       throw new Error("Administrators edit page defaults only.");

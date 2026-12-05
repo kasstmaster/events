@@ -104,10 +104,12 @@ export function ensurePersonalProfile(store, session) {
         own.address && store.get("address", own.address, session.household);
       people = store
         .list("guest", session.household)
-        .filter((g) =>
-          address
-            ? g.address === address.id
-            : g.id === own.id || g.parent === own.id,
+        .filter(
+          (g) =>
+            !g.deceased &&
+            (address
+              ? g.address === address.id
+              : g.id === own.id || g.parent === own.id),
         );
       name =
         address?.label || [own.last, "Household"].filter(Boolean).join(" ");
@@ -534,6 +536,7 @@ function guestRelationsIncludingChildren(store, identity) {
     .filter(
       (r) =>
         r.record &&
+        !r.record.deceased &&
         !store.one(
           "SELECT household FROM household_deletions WHERE household=?",
           r.household,
