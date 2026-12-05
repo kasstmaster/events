@@ -170,7 +170,7 @@ try {
     q.on("pageerror", () => errors.push("script-error"));
     await q.getByRole("button", { name: "View Event", exact: true }).click();
     assert.match(
-      await q.locator("header .event-summary").innerText(),
+      await q.locator(".toolbar .event-summary").innerText(),
       /Attending[\s\S]*2\s+Invited/,
     );
     await q.locator('main [data-action="rsvp"]').click();
@@ -197,7 +197,7 @@ try {
       .waitFor();
     assert.equal(await q.locator('form[data-form="rsvp"]').count(), 0);
     assert.match(
-      await q.locator("header .event-summary").innerText(),
+      await q.locator(".toolbar .event-summary").innerText(),
       /4\s+Attending[\s\S]*2\s+Invited/,
     );
     await q.locator('main [data-action="rsvp"]').click();
