@@ -1212,6 +1212,14 @@ function applySettingsPalette(target) {
 }
 
 function render(target = $("#app"), example = false) {
+  if (
+    !example &&
+    currentPage?.view === "address-book-family" &&
+    state.view !== "address-book-family"
+  ) {
+    state.familyMemberEditing = null;
+    state.familyMemberDraft = null;
+  }
   if (!example && state.view === "recipient-family" && !state.visitor?.family)
     state.view = "home";
   if (!example) rememberPage();
@@ -1347,6 +1355,12 @@ function render(target = $("#app"), example = false) {
   else if (role && state.view === "settings") content = settingsPage();
   else if (role === "host" && state.view === "contacts")
     content = contactsPage();
+  else if (
+    state.view === "address-book-family" &&
+    canManageHouseholdMembers() &&
+    state.data.personal
+  )
+    content = ui`${topbar({ title: C("My Family"), back: "page-back" })}<section id="address-book-family-members" aria-labelledby="address-book-family-members-title" tabindex="-1">${homeSectionTitle("Family Members", "address-book-family-members-title")}${personal.familyPage(true)}</section>`;
   else if (!role) content = authPage(designTarget);
   else if (role === "family" || state.view === "family") {
     const navigation = family.navigation();
@@ -1992,9 +2006,9 @@ function inlineHouseholdDetails() {
     state.editingEvent = event;
     return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
   }
-  if (state.hostOnly) return "";
+  if (state.hostOnly && state.settingsSection !== "household") return "";
   const members =
-    canManageHouseholdMembers() && state.data.personal
+    !state.hostOnly && canManageHouseholdMembers() && state.data.personal
       ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title">${homeSectionTitle("Family Members", "settings-family-members-title", 3)}${personal.familyPage(true)}</section>`
       : "";
   return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${homeSectionTitle(inlineHostSettings() ? "Household Details" : "Details", "settings-section-title")}<form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form>${members}</section>`;
@@ -2238,7 +2252,7 @@ function addressBookFamily() {
   const profile = state.data.personal?.profile;
   const address = profile?.physical;
   const lines = addressLines(addressParts(address));
-  return ui`<section class="address-book-family" aria-label="${H("Your Family")}"><div class="address-title-content">${button("address-book-family", H("Your Family"), `aria-expanded="${!!state.addressBookFamilyOpen}" aria-controls="address-book-family-details"`, "quiet")}${profile ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(state.data.personal.account.householdId || profile.publicCode)}</code></span>` : ""}${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}</div><div id="address-book-family-details" ${state.addressBookFamilyOpen ? "" : "hidden"}>${state.addressBookFamilyOpen && profile ? ui`<form class="inline-household-details" data-form="household" data-version="${state.data.household.version}">${householdDetailsFields(true)}</form><section id="address-book-family-members" aria-labelledby="address-book-family-members-title">${homeSectionTitle("Family Members", "address-book-family-members-title", 3)}${personal.familyPage(true)}</section>` : ""}</div></section>`;
+  return ui`<li class="browse-category address-book-family"><div class="address-title-row"><div class="address-title-content">${button("address-book-family", H("My Family"), "", "quiet")}${profile ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(state.data.personal.account.householdId || profile.publicCode)}</code></span>` : ""}${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}</div></div></li>`;
 }
 function contactsPage() {
   const contacts = addressBookContacts();
@@ -2263,7 +2277,7 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${addressBookFamily()}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily()}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
     grouped
       .map(({ key, people: rows, address, label }) => {
         const members = households.get(key).filter((guest) => !guest.deceased);
@@ -3642,16 +3656,15 @@ async function runAction(target) {
       householdDetails();
       return;
     }
-    if (action === "address-book-family") {
-      if (!state.addressBookFamilyOpen && !(await loadHouseholdFamily()))
+    if (action === "address-book-family" && state.view === "contacts") {
+      if (!canManageHouseholdMembers() || !(await loadHouseholdFamily()))
         return;
-      state.addressBookFamilyOpen = !state.addressBookFamilyOpen;
       state.familyMemberEditing = null;
       state.familyMemberDraft = null;
+      state.view = "address-book-family";
       render();
-      document
-        .querySelector('[data-action="address-book-family"]')
-        ?.focus({ preventScroll: true });
+      $("#address-book-family-members")?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
       return;
     }
     if (action === "event-settings-section" && inlineHostSettings()) {
@@ -5124,6 +5137,12 @@ const family = familyTools({
             : "")
         : state.session.role === "host"
           ? row({
+              title: C("Household Details"),
+              action: "event-settings-section",
+              id: "household",
+              symbol: "home",
+            }) +
+            row({
               title: C("Saved Dishes"),
               action: "event-settings-section",
               id: "saved-dishes",
