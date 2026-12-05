@@ -451,7 +451,7 @@ try {
     await p.locator('.toolbar [data-action="new-card"]').click();
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
-    await click(p, "Cancel");
+    await p.locator('[data-action="card-editor-back"]').click();
     await click(p, "Home");
     await card
       .getByRole("button", { name: "Invitation Cards", exact: true })
@@ -463,7 +463,7 @@ try {
     await click(p, "Edit");
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
-    await click(p, "Cancel");
+    await p.locator('[data-action="card-editor-back"]').click();
     await click(p, "Close");
     await click(p, "Home");
   }
@@ -2070,7 +2070,7 @@ try {
     "Unsaved card draft",
   );
   p.once("dialog", (d) => d.accept());
-  await click(p, "Cancel");
+  await p.locator('[data-action="card-editor-back"]').click();
   const themedEvents = (await api(owner, "/api/host")).body.events;
   assert.deepEqual(
     themedEvents.find((e) => e.id === e1.id).ui.design,
