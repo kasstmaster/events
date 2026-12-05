@@ -3731,7 +3731,10 @@ async function runAction(target) {
         state.data.integrations.anylistStatus = result;
         if (
           (state.view === "contacts" ||
-            state.settingsSection === "saved-dishes") &&
+            (state.settingsSection === "saved-dishes" &&
+              !document.querySelector(
+                'form[data-form="saved-dish"][data-dirty="true"]',
+              ))) &&
           !state.editingGuest &&
           !contactInviteMode
         ) {

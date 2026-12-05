@@ -51,7 +51,14 @@ const includesFood = (ingredient, term) => {
     : /(?:s|x|z|ch|sh)$/.test(last)
       ? term + "es"
       : term + "s";
-  return [term, plural].some((name) =>
+  const singular = /[^aeiou]ies$/.test(last)
+    ? term.slice(0, -3) + "y"
+    : /(?:ches|shes|xes|zes|sses)$/.test(last)
+      ? term.slice(0, -2)
+      : /[^suia]s$/.test(last)
+        ? term.slice(0, -1)
+        : term;
+  return [term, plural, singular].some((name) =>
     (" " + ingredient + " ").includes(" " + name + " "),
   );
 };

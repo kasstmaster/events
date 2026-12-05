@@ -1313,6 +1313,7 @@ test("ingredient families recognize citrus and dairy without matching obvious un
     allergens,
   );
   assert.deepEqual(ingredientAllergens(["whole milk"], allergens), ["dairy"]);
+  assert.deepEqual(ingredientAllergens(["beaten egg"], ["eggs"]), ["eggs"]);
   assert.deepEqual(
     ingredientAllergens(
       ["orange bell pepper", "oat milk", "cream of tartar", "butter beans"],

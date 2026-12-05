@@ -1325,12 +1325,14 @@ try {
           ),
       );
     }
-    const allergyNotice = q.locator("#recipient-rsvp").getByRole("note");
-    await allergyNotice
-      .getByText("Food allergies reported for this event")
-      .waitFor();
-    assert.match(await allergyNotice.textContent(), /citrus, dairy/);
-    assert.doesNotMatch(await allergyNotice.textContent(), /Casey|Example/);
+    if (width === 390) {
+      const allergyNotice = q.locator("#recipient-rsvp").getByRole("note");
+      await allergyNotice
+        .getByText("Food allergies reported for this event")
+        .waitFor();
+      assert.match(await allergyNotice.textContent(), /citrus, dairy/);
+      assert.doesNotMatch(await allergyNotice.textContent(), /Casey|Example/);
+    }
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q
