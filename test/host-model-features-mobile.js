@@ -92,7 +92,9 @@ const event = store.put("event", "test-event", host.household, {
   deadline: "",
   address: "19 Private Lane, Santa Rosa, CA 95401",
   invited: [guest.id],
-  menu: [],
+  menu: [{ id: "tea", name: "Iced tea", quantity: 2, kind: "drink" }],
+  customItemsEnabled: true,
+  requireMenuSelectionForCustomItems: true,
   registries: [
     { id: "gifts", title: "Registry", url: "https://example.test/gifts" },
   ],
@@ -720,6 +722,28 @@ try {
       .getByRole("heading", { name: event.title, exact: true })
       .waitFor();
     assert.equal(await background(page), "#554422");
+    if (width === 390) {
+      await page.locator('.toolbar [data-action="invite-guests"]').click();
+      await page.getByLabel("Select Casey Example", { exact: true }).check();
+      await page
+        .locator(".contacts-selection-actions")
+        .getByRole("button", { name: "Invite", exact: true })
+        .click();
+      const picker = page.getByRole("dialog", { name: "Select an Event" });
+      await picker.waitFor();
+      assert.equal(
+        await picker
+          .getByLabel("Event " + event.title, { exact: true })
+          .isChecked(),
+        true,
+      );
+      await picker.getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.locator('.toolbar [data-action="home"]').click();
+      await page.locator('[data-action="open-event"]').first().click();
+      await page
+        .getByRole("heading", { name: event.title, exact: true })
+        .waitFor();
+    }
     await page.locator('.toolbar [data-action="settings"]').click();
     assert.equal(await background(page), "#554422");
     if (width === 390) {
@@ -1308,18 +1332,10 @@ try {
     assert.equal(await background(q), "#554422");
     await input.fill(shortCode);
     await entry.getByRole("button", { name: "Continue", exact: true }).click();
-    await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
-    await q
-      .locator(".event-hero")
-      .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
-      .waitFor();
-    await q
-      .getByRole("button", { name: "Public details " + width, exact: true })
-      .waitFor();
+    const review = q.locator('[aria-labelledby="recipient-review-title"]');
+    await review.getByRole("heading", { name: "Is this correct?" }).waitFor();
     if (width === 390) {
-      await q
-        .getByRole("button", { name: "Update family information", exact: true })
-        .click();
+      await review.getByRole("button", { name: "Edit", exact: true }).click();
       const family = q.locator('form[data-form="recipient-family"]');
       await family
         .getByRole("button", { name: "Add family member", exact: true })
@@ -1327,6 +1343,12 @@ try {
       const newMember = family.locator("[data-recipient-family-member]").last();
       await newMember.getByLabel("Adult or child").selectOption("child");
       await newMember.getByLabel("First name").fill("Jamie Guest");
+      await family
+        .locator("[data-recipient-family-member]")
+        .first()
+        .getByLabel("Allergens", { exact: true })
+        .fill("citrus\ndairy\npeanuts");
+      await newMember.getByLabel("Allergens", { exact: true }).fill("soy");
       await family
         .getByRole("button", { name: "Save family information", exact: true })
         .click();
@@ -1343,12 +1365,29 @@ try {
           ),
       );
     }
+    await review.getByRole("button", { name: "Continue to event" }).click();
+    await q.getByRole("heading", { name: event.title, exact: true }).waitFor();
+    await q
+      .locator(".event-hero")
+      .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
+      .waitFor();
+    await q
+      .getByRole("button", { name: "Public details " + width, exact: true })
+      .waitFor();
     if (width === 390) {
+      const guestForm = q.locator("#recipient-rsvp form");
+      const custom = guestForm.getByLabel("Custom items · one per line");
+      const claim = guestForm.getByLabel("Quantity for Iced tea");
+      assert.equal(await custom.isEditable(), false);
+      await claim.fill("1");
+      assert.equal(await custom.isEditable(), true);
+      await claim.fill("0");
+      assert.equal(await custom.isEditable(), false);
       const allergyNotice = q.locator("#recipient-rsvp").getByRole("note");
       await allergyNotice
         .getByText("Food allergies reported for this event")
         .waitFor();
-      assert.match(await allergyNotice.textContent(), /citrus, dairy/);
+      assert.match(await allergyNotice.textContent(), /citrus, dairy, peanuts/);
       assert.doesNotMatch(await allergyNotice.textContent(), /Casey|Example/);
     }
     await assertRSVPActionWidths(q);

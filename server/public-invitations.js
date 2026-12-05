@@ -202,6 +202,7 @@ export function publicEventView(
     "viewURL",
     "informationLayout",
     "customItemsEnabled",
+    "requireMenuSelectionForCustomItems",
   ];
   const result = Object.fromEntries(
     fields
@@ -534,6 +535,9 @@ export async function publicInvitationsAPI(ctx) {
     });
     json(res, {
       grant,
+      ...(hostOnlyMode(env)
+        ? { family: recipientFamilyView(store, subject) }
+        : {}),
       event: partyView(
         store,
         event,
@@ -580,6 +584,7 @@ export async function publicInvitationsAPI(ctx) {
         );
         if (address) moveRecipientAddress(store, subject, address);
         return {
+          family: recipientFamilyView(store, subject),
           event: partyView(
             store,
             current,

@@ -1130,6 +1130,21 @@ export class Store {
             return { name, quantity };
           })
         : [];
+      if (
+        current.customItemsEnabled &&
+        current.requireMenuSelectionForCustomItems &&
+        !hostFamily &&
+        !allowClosed &&
+        !Object.keys(claims).length &&
+        custom.some(
+          (item) =>
+            !(previous?.customItems || []).some(
+              (saved) =>
+                saved.name === item.name && saved.quantity === item.quantity,
+            ),
+        )
+      )
+        fail(400, "Select at least one menu item to add a custom item.");
       if (current.saveCustomItems)
         for (const item of custom) {
           const normalized = normalizeName(item.name);

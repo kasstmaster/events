@@ -645,7 +645,7 @@ test(
         );
         assert.deepEqual(
           privateEvent.before.footer.map(([id]) => id),
-          ["invite-guests", "print", "home", "share-details", "settings"],
+          ["invite-guests", "share-details", "home", "print", "settings"],
         );
         assert.ok(
           !privateEvent.before.actions.some(

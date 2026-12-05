@@ -1210,7 +1210,12 @@ test("deceased contacts are private and their existing event history is retained
 
 test("verified households can update only their own contacts without seeing host-only flags", async (t) => {
   const f = await fixture(t);
-  const adult = await f.guest(f.a, { first: "Pat" });
+  const adult = await f.guest(f.a, {
+    first: "Pat",
+    phone: "+14155550124",
+    notes: "Host only",
+    foodPreferences: { allergens: ["citrus"], disliked: ["Soup"] },
+  });
   const child = await f.guest(f.a, {
     first: "Robin",
     parent: adult.id,
@@ -1240,8 +1245,13 @@ test("verified households can update only their own contacts without seeing host
   );
   for (const member of view.body.family.members) {
     assert.equal(Object.hasOwn(member, "deceased"), false);
-    assert.equal(Object.hasOwn(member, "phone"), false);
+    assert.equal(Object.hasOwn(member, "notes"), false);
+    assert.equal(Object.hasOwn(member, "foodPreferences"), false);
   }
+  assert.deepEqual(opened.body.family, view.body.family);
+  assert.equal(opened.body.event.family, undefined);
+  assert.equal(view.body.family.members[0].phone, "+14155550124");
+  assert.deepEqual(view.body.family.members[0].allergens, ["citrus"]);
   const { revision } = view.body.family;
   const changes = {
     grant,
@@ -1253,6 +1263,8 @@ test("verified households can update only their own contacts without seeing host
         first: "Patrick",
         last: adult.last,
         phone: "+14155550123",
+        allergens: ["dairy"],
+        allergicDishes: ["Berry Pie"],
       },
       { id: child.id, first: "Robyn", last: "Ignored", deceased: false },
       { first: "Taylor", child: true },
@@ -1278,6 +1290,17 @@ test("verified households can update only their own contacts without seeing host
   const patron = f.store.get("guest", adult.id, household);
   assert.equal(patron.first, "Patrick");
   assert.equal(patron.phone, "+14155550123");
+  assert.deepEqual(patron.foodPreferences, {
+    allergens: ["dairy"],
+    allergic: ["Berry Pie"],
+    disliked: ["Soup"],
+    fine: [],
+  });
+  assert.equal(saved.body.family.address, "9 Example Road");
+  assert.deepEqual(saved.body.event.foodAllergies, {
+    ingredients: ["dairy"],
+    dishes: ["Berry Pie"],
+  });
   assert.equal(
     f.store.get("address", patron.address, household).lines,
     "9 Example Road",
@@ -1363,4 +1386,40 @@ test("verified RSVP receives only anonymous allergy labels for current invitees"
     JSON.stringify(access.body.event),
     /Unseen Guest|Olives|shellfish/,
   );
+});
+
+test("events can require a claimed menu item before guests add custom dishes", async (t) => {
+  const f = await fixture(t);
+  const guest = await f.guest(f.a);
+  const event = await f.event(f.a, [guest], {
+    customItemsEnabled: true,
+    requireMenuSelectionForCustomItems: true,
+    menu: [{ id: "salad", name: "Salad", quantity: 2, kind: "potluck" }],
+  });
+  const household = f.a.household.id;
+  const route =
+    "/api/public/events/" + publicEventReference(f.store, household, event.id);
+  const access = await f.request(route + "/access", {
+    method: "POST",
+    data: { householdID: guest.inviteCode },
+  });
+  assert.equal(access.body.event.requireMenuSelectionForCustomItems, true);
+  const send = (version, claims, name) =>
+    f.request(route + "/rsvp", {
+      method: "PUT",
+      data: {
+        grant: access.body.grant,
+        version,
+        attendance: { [guest.id]: "yes" },
+        claims,
+        customItems: [{ name, quantity: 1 }],
+      },
+    });
+  assert.equal((await send(0, { salad: 0 }, "Pie")).status, 400);
+  assert.equal(f.store.eventResponses(event, household).length, 0);
+  const saved = await send(0, { salad: 1 }, "Pie");
+  assert.equal(saved.status, 200);
+  const version = saved.body.event.response.version;
+  assert.equal((await send(version, { salad: 0 }, "Cake")).status, 400);
+  assert.equal((await send(version, { salad: 0 }, "Pie")).status, 200);
 });
