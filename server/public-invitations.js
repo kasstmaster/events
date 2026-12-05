@@ -1,4 +1,8 @@
 import {
+  recipientFamilyView,
+  saveRecipientFamily,
+} from "./recipient-family.js";
+import {
   displayMedia,
   mediaPath,
   sendDisplayMedia,
@@ -81,6 +85,52 @@ export function recipientHouseholdID(store, household, guest, short = false) {
     );
     return record;
   });
+}
+// An address created by the verified party represents the same household.
+function moveRecipientAddress(store, subject, address) {
+  const { household, guest } = subject;
+  const previous = store.get(
+    "invitation-household",
+    "adult:" + guest,
+    household,
+  );
+  const group = "address:" + address;
+  store.put("invitation-household", group, household, previous);
+  const indexKey = digest(previous.code.replaceAll("-", ""));
+  const index = store.get("invitation-household-index", indexKey, household);
+  store.put(
+    "invitation-household-index",
+    indexKey,
+    household,
+    { group },
+    index.version,
+  );
+  if (previous.shortCode) {
+    const key = shortCodeKey(household, previous.shortCode);
+    const short = store.get("invitation-short-code", key, household);
+    store.put(
+      "invitation-short-code",
+      key,
+      household,
+      { ...short, group },
+      short.version,
+    );
+  }
+  for (const grant of store.list("invitation-rsvp-grant", household))
+    if (grant.group === previous.id)
+      store.put(
+        "invitation-rsvp-grant",
+        grant.id,
+        household,
+        { ...grant, group },
+        grant.version,
+      );
+  store.remove(
+    "invitation-household",
+    previous.id,
+    household,
+    previous.version,
+  );
 }
 export function publicEventReference(store, household, event) {
   if (!store.get("event", event, household)) unavailable();
@@ -352,6 +402,7 @@ export async function publicInvitationsAPI(ctx) {
     session,
     requireRole,
     selected,
+    validateGuest,
   } = ctx;
   const legacy = path.match(
     /^\/api\/public\/invitations\/([A-Za-z0-9_-]{43})$/,
@@ -374,7 +425,7 @@ export async function publicInvitationsAPI(ctx) {
     /^\/api\/host\/events\/([A-Za-z0-9-]+)\/public-invitation$/,
   );
   const visitor = path.match(
-    /^\/api\/public\/events\/([A-Za-z0-9_-]{43})(?:\/(access|rsvp))?$/,
+    /^\/api\/public\/events\/([A-Za-z0-9_-]{43})(?:\/(access|rsvp|family))?$/,
   );
   if (!host && !visitor) return false;
   if (!publicInvitationsEnabled(env)) unavailable();
@@ -510,6 +561,37 @@ export async function publicInvitationsAPI(ctx) {
         );
     }
     json(res, { ok: true });
+    return true;
+  }
+  if (visitor[2] === "family" && ["POST", "PUT"].includes(method)) {
+    if (!hostOnlyMode(env)) unavailable();
+    const input = await body(req);
+    const result = store.transaction(() => {
+      const current = store.get("event", event.id, link.household);
+      if (!current) unavailable();
+      const subject = authorizedRecipient(store, link, current, input.grant);
+      if (method === "PUT") {
+        const address = saveRecipientFamily(
+          store,
+          subject,
+          input,
+          validateGuest,
+        );
+        if (address) moveRecipientAddress(store, subject, address);
+        return {
+          event: partyView(
+            store,
+            current,
+            household,
+            subject,
+            visitor[1],
+            true,
+          ),
+        };
+      }
+      return { family: recipientFamilyView(store, subject) };
+    });
+    json(res, result);
     return true;
   }
   if (visitor[2] === "rsvp" && ["PUT", "POST"].includes(method)) {

@@ -427,6 +427,15 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       : publicRSVP && !event.recipientVerified
         ? button("recipient-pages-access", C("View household pages"))
         : "",
+    "recipient-family":
+      publicRSVP && event.recipientVerified
+        ? button(
+            "recipient-family",
+            C("Update family information"),
+            "",
+            "secondary",
+          )
+        : "",
     "event-member-pages":
       role === "visitor"
         ? (event.pageMembers || [])

@@ -245,13 +245,13 @@ function guestInput(input, store, household, existing) {
   }
   if (
     existing &&
-    parent !== existing.parent &&
+    parent !== (existing.parent || "") &&
     store.list("guest", household).some((g) => g.parent === existing.id)
   )
     fail(400, "Move this adult’s children first.");
   if (
     existing &&
-    parent !== existing.parent &&
+    parent !== (existing.parent || "") &&
     store.list("event", household).some((e) => e.invited.includes(existing.id))
   )
     fail(
@@ -929,6 +929,7 @@ export function createHandler({
           selected,
           body,
           json,
+          validateGuest: guestInput,
         }))
       )
         return;

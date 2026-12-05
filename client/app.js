@@ -282,6 +282,7 @@ const isEditing = () =>
     "own-account",
   ].includes(state.view) ||
   state.view === "rsvp-page" ||
+  state.view === "recipient-family" ||
   state.view === "event-pages-manage" ||
   !!state.familyMemberEditing ||
   !!state.eventLayoutDraft ||
@@ -1205,6 +1206,8 @@ function applySettingsPalette(target) {
 }
 
 function render(target = $("#app"), example = false) {
+  if (!example && state.view === "recipient-family" && !state.visitor?.family)
+    state.view = "home";
   if (!example) rememberPage();
   const designTarget = example ? target : document.documentElement;
   const existingEditor = !example && document.querySelector("#editor");
@@ -1325,6 +1328,8 @@ function render(target = $("#app"), example = false) {
     content = passwordless.securityPage();
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
+  else if (role === "visitor" && state.view === "recipient-family")
+    content = recipientFamilyPage();
   else if (role && state.view === "rsvp-page")
     content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
@@ -1437,7 +1442,9 @@ function render(target = $("#app"), example = false) {
       showBrand:
         !event &&
         !state.view.startsWith("event-") &&
-        !["recipient-access", "rsvp-page"].includes(state.view),
+        !["recipient-access", "recipient-family", "rsvp-page"].includes(
+          state.view,
+        ),
       navigation: standardHome
         ? homeTopbar(state.session.platformAdmin)
         : standardFamily
@@ -2639,6 +2646,25 @@ function eventEditor(existing, focus = "") {
     input.focus({ preventScroll: true });
   }
 }
+function recipientFamilyMember(person = {}) {
+  return ui`<fieldset data-recipient-family-member="${escape(person.id || "")}"><legend>${C(person.id ? (person.child ? "Child" : "Adult") : "New family member")}</legend>${
+    person.id
+      ? ""
+      : select(
+          H("Adult or child"),
+          "memberType",
+          [
+            ["adult", C("Adult")],
+            ["child", C("Child")],
+          ],
+          "adult",
+        )
+  }${field(H("First name"), "memberFirst", person.first || "", "text", 'required maxlength="80"')}<div data-recipient-adult-fields ${person.child ? "hidden" : ""}>${field(H("Last name"), "memberLast", person.last || "", "text", 'maxlength="80"')}${field(H("New phone number"), "memberPhone", "", "tel", 'maxlength="50" autocomplete="tel"')}</div>${field(H("Suffix (optional)"), "memberSuffix", person.suffix || "", "text", 'maxlength="30"')}</fieldset>`;
+}
+function recipientFamilyPage() {
+  const family = state.visitor.family;
+  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Leave the new address and phone fields blank to keep what is already on file.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("New household address"), "familyAddress", "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p><div class="row"><button>${C("Save family information")}</button>${button("recipient-family-cancel", H("Cancel"))}</div></form></section>`;
+}
 function rsvpFields(event, manual = false) {
   return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
     .map((m) =>
@@ -3094,6 +3120,36 @@ async function submit(form) {
       data: { notes: value.notes },
     });
     await saved("Household notes saved.");
+    return;
+  }
+  if (kind === "recipient-family") {
+    const { reference, grant, family } = state.visitor;
+    const members = [
+      ...form.querySelectorAll("[data-recipient-family-member]"),
+    ].map((row) => ({
+      id: row.dataset.recipientFamilyMember || undefined,
+      first: row.querySelector('[name="memberFirst"]').value,
+      last: row.querySelector('[name="memberLast"]').value,
+      suffix: row.querySelector('[name="memberSuffix"]').value,
+      phone: row.querySelector('[name="memberPhone"]').value,
+      child: row.querySelector('[name="memberType"]')?.value === "child",
+    }));
+    const { event } = await api(`/api/public/events/${reference}/family`, {
+      method: "PUT",
+      data: {
+        grant,
+        revision: family.revision,
+        members,
+        address: value.familyAddress,
+      },
+    });
+    if (state.visitor?.grant !== grant || state.view !== "recipient-family")
+      return;
+    state.data.events = [event];
+    delete state.visitor.family;
+    state.view = "home";
+    render();
+    notify(C("Family information saved."));
     return;
   }
   if (kind === "recipient-access") {
@@ -4408,6 +4464,39 @@ async function runAction(target) {
       guestList();
       return;
     }
+    if (action === "recipient-family" && state.session.role === "visitor") {
+      const { reference, grant } = state.visitor;
+      if (!grant || !selectedEvent()?.recipientVerified) return;
+      const { family } = await api(`/api/public/events/${reference}/family`, {
+        method: "POST",
+        data: { grant },
+      });
+      if (state.visitor?.grant !== grant || !target.isConnected) return;
+      state.visitor.family = family;
+      state.view = "recipient-family";
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (
+      action === "recipient-family-add" &&
+      state.view === "recipient-family"
+    ) {
+      const rows = document.querySelector("[data-recipient-family-members]");
+      rows.insertAdjacentHTML("beforeend", recipientFamilyMember());
+      rows.lastElementChild.querySelector('[name="memberFirst"]').focus();
+      return;
+    }
+    if (
+      action === "recipient-family-cancel" &&
+      state.view === "recipient-family"
+    ) {
+      delete state.visitor.family;
+      state.view = "home";
+      render();
+      document.querySelector('[data-action="recipient-family"]')?.focus();
+      return;
+    }
     if (action === "recipient-pages-access" || action === "rsvp") {
       if (state.session.role === "visitor") {
         if (state.hostOnly && selectedEvent()?.recipientVerified) {
@@ -4536,6 +4625,18 @@ async function runAction(target) {
     target.removeAttribute("aria-busy");
   }
 }
+document.addEventListener("change", (event) => {
+  if (
+    !event.target.matches(
+      'form[data-form="recipient-family"] [name="memberType"]',
+    )
+  )
+    return;
+  event.target
+    .closest("fieldset")
+    .querySelector("[data-recipient-adult-fields]").hidden =
+    event.target.value === "child";
+});
 document.addEventListener("input", (event) => {
   const form = event.target.closest("#recipient-rsvp form");
   if (form) form.dataset.dirty = "true";

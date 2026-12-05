@@ -1293,6 +1293,33 @@ try {
     await q
       .getByRole("button", { name: "Public details " + width, exact: true })
       .waitFor();
+    if (width === 390) {
+      await q
+        .getByRole("button", { name: "Update family information", exact: true })
+        .click();
+      const family = q.locator('form[data-form="recipient-family"]');
+      await family
+        .getByRole("button", { name: "Add family member", exact: true })
+        .click();
+      const newMember = family.locator("[data-recipient-family-member]").last();
+      await newMember.getByLabel("Adult or child").selectOption("child");
+      await newMember.getByLabel("First name").fill("Jamie Guest");
+      await family
+        .getByRole("button", { name: "Save family information", exact: true })
+        .click();
+      await family.waitFor({ state: "detached" }).catch(async (error) => {
+        throw new Error(
+          (await family.locator(".form-error").textContent()) || error.message,
+        );
+      });
+      assert.ok(
+        store
+          .list("guest", host.household)
+          .some(
+            (row) => row.first === "Jamie Guest" && row.parent === guest.id,
+          ),
+      );
+    }
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q
