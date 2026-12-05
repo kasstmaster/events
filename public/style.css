@@ -2611,21 +2611,12 @@ body #app .contacts-select-event {
   overflow-wrap: anywhere;
 }
 
-.address-book-family {
-  margin-block: 12px;
-}
-.address-book-family > .address-title-content > button {
+.address-book-family .address-title-content > button {
   justify-self: center;
 }
 .address-book-family .address-guest-id {
   white-space: normal;
 }
-#address-book-family-details:not([hidden]) {
-  display: grid;
-  gap: 12px;
-  margin-top: 12px;
-}
-
 #contacts-sync-status:empty {
   display: none;
 }

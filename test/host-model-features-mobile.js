@@ -452,6 +452,7 @@ try {
       );
       const details = settings.locator(".settings-details");
       const labels = [
+        "Household Details",
         "Saved Dishes",
         "Workspace Notification Settings",
         "Change Password",
@@ -559,32 +560,16 @@ try {
             /M5 10h14v11/,
           );
       }
+      await settings
+        .getByRole("button", { name: "Household Details", exact: true })
+        .click();
+      const household = details.locator('form[data-form="household"]');
       assert.equal(
-        await settings
-          .getByRole("button", { name: "Household Details", exact: true })
+        await details
+          .getByRole("heading", { name: "Family Members", exact: true })
           .count(),
         0,
       );
-      await page
-        .locator('[data-home-card="contacts"] [data-action="addresses"]')
-        .first()
-        .click();
-      const familyCard = page.locator(".address-book-family");
-      assert.ok(
-        await familyCard.evaluate(
-          (node) =>
-            !!(
-              node.compareDocumentPosition(
-                node.parentElement.querySelector(".browse-rows"),
-              ) & Node.DOCUMENT_POSITION_FOLLOWING
-            ),
-        ),
-      );
-      await familyCard
-        .getByRole("button", { name: "Your Family", exact: true })
-        .click();
-      const household = familyCard.locator('form[data-form="household"]');
-      const familyMembers = familyCard.locator("#address-book-family-members");
       await household
         .getByLabel("Family household name", { exact: true })
         .waitFor();
@@ -603,6 +588,10 @@ try {
         await household
           .getByRole("button", { name: "Save", exact: true })
           .click();
+        await details.waitFor({ state: "detached" });
+        await settings
+          .getByRole("button", { name: "Household Details", exact: true })
+          .click();
         await household
           .getByText("No family logo has been saved.", { exact: true })
           .waitFor();
@@ -616,8 +605,33 @@ try {
         await household
           .getByRole("button", { name: "Save", exact: true })
           .click();
+        await details.waitFor({ state: "detached" });
+        await settings
+          .getByRole("button", { name: "Household Details", exact: true })
+          .click();
         await logo.waitFor();
       }
+      await page
+        .locator('[data-home-card="contacts"] [data-action="addresses"]')
+        .first()
+        .click();
+      const familyCard = page.locator(".address-book-family");
+      assert.ok(
+        await familyCard.evaluate(
+          (node) => node.parentElement.firstElementChild === node,
+        ),
+      );
+      await familyCard
+        .getByRole("button", { name: "My Family", exact: true })
+        .click();
+      await page
+        .getByRole("heading", { name: "My Family", exact: true })
+        .waitFor();
+      const familyMembers = page.locator("#address-book-family-members");
+      assert.equal(
+        await page.locator('form[data-form="household"]').count(),
+        0,
+      );
       await familyMembers
         .getByRole("button", { name: "Edit family information", exact: true })
         .click();
@@ -628,10 +642,14 @@ try {
       await familyMembers
         .getByRole("button", { name: "Save", exact: true })
         .click();
-      await familyCard
-        .locator(".contact-mailing-address")
-        .getByText("15 Family Lane", { exact: true })
+      await familyMembers
+        .getByRole("button", { name: "Edit family information", exact: true })
         .waitFor();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await familyCard.getByText("15 Family Lane", { exact: true }).waitFor();
+      await familyCard
+        .getByRole("button", { name: "My Family", exact: true })
+        .click();
       await familyMembers
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
