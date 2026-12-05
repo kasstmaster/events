@@ -169,6 +169,68 @@ export async function featureAPI({
     json(res, saved, 201);
     return true;
   }
+  const eventTemplate = path.match(
+    /^\/api\/host\/event-templates(?:\/([a-zA-Z0-9-]+))?$/,
+  );
+  if (eventTemplate) {
+    requireRole("host");
+    const household = session.household;
+    const key = eventTemplate[1];
+    if (method === "GET" && key) {
+      json(res, owned("event-template", key));
+      return true;
+    }
+    if (method === "POST" && !key) {
+      const input = await body(req);
+      const name = text(input.name, 160, true);
+      const saved = store.transaction(() => {
+        const event = owned("event", text(input.event, 80, true));
+        if (event.version !== version(req))
+          fail(409, "The event changed. Reopen it before saving a template.");
+        const templates = store.list("event-template", household);
+        if (templates.length >= 50) fail(409, "Use up to 50 event templates.");
+        if (
+          templates.some(
+            (template) => normalizeName(template.name) === normalizeName(name),
+          )
+        )
+          fail(409, "An event template with this name already exists.");
+        const fields = [
+          "title",
+          "description",
+          "information",
+          "secondaryInformation",
+          "secondaryInformationTitle",
+          "time",
+          "address",
+          "icon",
+          "design",
+          "appearanceMode",
+          "ui",
+          "template",
+          "menu",
+          "hideGuestTotals",
+          "customItemsEnabled",
+          "requireMenuSelectionForCustomItems",
+          "saveCustomItems",
+          "rsvpConfirmation",
+          "uploadURL",
+          "viewURL",
+          "registries",
+          "informationLayout",
+        ];
+        const details = Object.fromEntries(
+          fields
+            .filter((field) => Object.hasOwn(event, field))
+            .map((field) => [field, event[field]]),
+        );
+        return store.put("event-template", id(), household, { name, details });
+      });
+      json(res, { id: saved.id, name: saved.name }, 201);
+      return true;
+    }
+    fail(405, "Method not allowed.");
+  }
   const tableTemplate = path.match(
     /^\/api\/host\/table-templates(?:\/([a-zA-Z0-9-]+))?$/,
   );

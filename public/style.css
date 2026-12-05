@@ -2505,11 +2505,14 @@ body
   align-items: center;
   width: 100%;
 }
-.address-title-row [data-action="address-notes"] {
+.address-title-row
+  :is([data-action="address-notes"], .address-book-family-edit) {
   grid-column: 3;
   justify-self: end;
 }
-.address-title-row [data-action="address-notes"] span {
+.address-title-row
+  :is([data-action="address-notes"], .address-book-family-edit)
+  span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2557,7 +2560,10 @@ body #app .brand span {
   color: var(--toolbar-label-color);
   font-family: var(--toolbar-label-font);
 }
-body #app .address-title-row [data-action="address-notes"] {
+body
+  #app
+  .address-title-row
+  :is([data-action="address-notes"], .address-book-family-edit) {
   background: transparent;
   border: 0;
 }

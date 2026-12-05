@@ -1423,3 +1423,59 @@ test("events can require a claimed menu item before guests add custom dishes", a
   assert.equal((await send(version, { salad: 0 }, "Cake")).status, 400);
   assert.equal((await send(version, { salad: 0 }, "Pie")).status, 200);
 });
+
+test("saved event templates are household snapshots without dates, invitations, responses or private notes", async (t) => {
+  const f = await fixture(t);
+  const guest = await f.guest(f.a);
+  const event = await f.event(f.a, [guest], {
+    title: "Holiday dinner",
+    date: "2027-12-25",
+    deadline: "2027-12-20",
+    notes: "Private host note",
+    description: "Dinner at home",
+    menu: [
+      {
+        id: "pie",
+        name: "Pie",
+        quantity: 2,
+        kind: "potluck",
+        ingredients: ["butter"],
+      },
+    ],
+  });
+  const path = "/api/host/event-templates";
+  const saved = await f.request(path, {
+    method: "POST",
+    cookie: f.a.cookie,
+    version: event.version,
+    data: { event: event.id, name: "Holidays" },
+  });
+  assert.equal(saved.status, 201);
+  const templatePath = path + "/" + saved.body.id;
+  assert.equal(
+    (await f.request(templatePath, { cookie: f.b.cookie })).status,
+    404,
+  );
+  const {
+    body: { details },
+  } = await f.request(templatePath, { cookie: f.a.cookie });
+  for (const field of [
+    "id",
+    "date",
+    "deadline",
+    "invited",
+    "response",
+    "notes",
+  ])
+    assert.equal(Object.hasOwn(details, field), false);
+  assert.equal(details.description, "Dinner at home");
+  assert.deepEqual(details.menu[0].ingredients, ["butter"]);
+  const recreated = await f.request("/api/host/events", {
+    method: "POST",
+    cookie: f.a.cookie,
+    data: { ...details, invited: [], date: "2028-12-25" },
+  });
+  assert.equal(recreated.status, 201);
+  assert.notEqual(recreated.body.id, event.id);
+  assert.deepEqual(recreated.body.invited, []);
+});
