@@ -532,6 +532,9 @@ function eventInput(input, store, household, existing) {
     design: input.appearanceMode === "inherit" ? {} : nextDesign,
     ...(appearanceMode ? { appearanceMode } : {}),
     invited,
+    ...(existing?.familyInvited
+      ? { familyInvited: existing.familyInvited }
+      : {}),
     menu,
     template,
     hideGuestTotals:
@@ -2457,7 +2460,14 @@ export function createHandler({
                   },
                   version(req),
                 );
-                if (input.personal)
+                if (input.personal && replacement)
+                  saveHostRoster(
+                    store,
+                    session,
+                    input.personal,
+                    input.personalVersion,
+                  );
+                else if (input.personal)
                   savePersonalProfile(
                     store,
                     session,
@@ -2573,7 +2583,7 @@ export function createHandler({
                     guestContact(store, guest, household, undefined, true),
                   )
                 : guests,
-              hostFamily: hostFamilyMembers(store, household),
+              hostFamily: store.invitedHostFamily(existing, household),
               addresses: store
                 .list("address", household)
                 .filter((a) => addresses.has(a.id)),

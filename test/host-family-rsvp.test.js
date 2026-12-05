@@ -51,10 +51,6 @@ test("host family is automatically projected, optional and counted only when att
     (await save(f, a, event, 0, { "family-foreign": "yes" })).status,
     400,
   );
-  assert.equal(
-    (await save(f, a, event, 0, { ["family-" + child.id]: "yes" })).status,
-    400,
-  );
   assert.equal(f.store.list("response", a.household.id).length, 0);
   const attendance = Object.fromEntries(
     get.body.members.map((m) => [m.id, "yes"]),
@@ -154,6 +150,19 @@ test("host family is automatically projected, optional and counted only when att
     (await f.request(path(another), { cookie: a.cookie })).body.totals,
     { invited: 0, attending: 0, declined: 0, noResponse: 0 },
   );
+  const childOnly = await save(
+    f,
+    a,
+    event,
+    declinedFamily.body.response.version,
+    {
+      [get.body.members[0].id]: "no",
+      ["family-" + adult.id]: "no",
+      ["family-" + child.id]: "yes",
+    },
+  );
+  assert.equal(childOnly.status, 200);
+  assert.equal(childOnly.body.response.attendance["family-" + child.id], "yes");
 });
 
 test("host family uses the shared transactional menu limits, preserves deadlines and guest responses, and releases its own claims", async (t) => {
@@ -444,4 +453,57 @@ test("roster-only family members can receive optional sign-ins without duplicate
   assert.equal(final.members.length, 1);
   assert.equal(final.totals.attending, 1);
   assert.equal(final.response.attendance[participant.id], "yes");
+});
+
+test("explicit family invitations include family in totals and uninviting releases their claims", async (t) => {
+  const f = await application(t);
+  const host = await f.host("Invitations");
+  const guest = await f.guest(host);
+  const event = await f.event(host, [guest]);
+  const { body: family } = await f.request(path(event), {
+    cookie: host.cookie,
+  });
+  const [person] = family.members;
+  const change = (action, version) =>
+    f.request("/api/host/events/invitations", {
+      method: "POST",
+      cookie: host.cookie,
+      data: {
+        action,
+        guestIds: [person.id],
+        events: [{ id: event.id, version }],
+      },
+    });
+  const invited = await change("invite", event.version);
+  assert.equal(invited.status, 200);
+  assert.equal(invited.body.added, 1);
+  const confirmed = await save(
+    f,
+    host,
+    event,
+    0,
+    { [person.id]: "yes" },
+    event.menu[0] ? { [event.menu[0].id]: 1 } : {},
+  );
+  assert.equal(confirmed.status, 200);
+  assert.deepEqual(confirmed.body.totals, {
+    invited: 2,
+    attending: 1,
+    declined: 0,
+    noResponse: 1,
+  });
+  const removed = await change("uninvite", invited.body.events[0].version);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.removed, 1);
+  const { body: result } = await f.request(path(event), {
+    cookie: host.cookie,
+  });
+  assert.deepEqual(result.members, []);
+  assert.deepEqual(result.response.claims, {});
+  assert.deepEqual(result.totals, {
+    invited: 1,
+    attending: 0,
+    declined: 0,
+    noResponse: 1,
+  });
 });

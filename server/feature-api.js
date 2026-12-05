@@ -1,3 +1,4 @@
+import { hostFamilyMembers } from "./host-family.js";
 import { hostOnlyMode } from "./host-model.js";
 import { recipientHouseholdID } from "./public-invitations.js";
 import {
@@ -54,12 +55,78 @@ function changeEventInvitations(
       .filter((g) => !g.deceased)
       .map((g) => g.id),
   );
-  if (guestIds.some((key) => !available.has(key)))
+  const family = hostFamilyMembers(store, household);
+  const familyIds = new Set(family.map(({ id }) => id));
+  if (guestIds.some((key) => !available.has(key) && !familyIds.has(key)))
     fail(400, "Choose contacts in your household.");
   const selected = new Set(guestIds);
+  const selectedFamily = guestIds.filter((key) => familyIds.has(key));
+  const oldFamily = event.familyInvited || [];
+  let familyInvited = oldFamily;
+  if (selectedFamily.length) {
+    const changedFamily = new Set(oldFamily);
+    if (!event.familyInvited) {
+      const response = store.get(
+        "response",
+        `${event.id}:host-family`,
+        household,
+      );
+      for (const person of family)
+        if (response?.attendance[person.id]) changedFamily.add(person.id);
+    }
+    for (const key of selectedFamily) {
+      if (uninvite) changedFamily.delete(key);
+      else changedFamily.add(key);
+    }
+    for (const { id, parent } of family) {
+      if (!parent || !changedFamily.has(id)) continue;
+      if (uninvite && selected.has(parent)) changedFamily.delete(id);
+      else changedFamily.add(parent);
+    }
+    familyInvited = [...changedFamily];
+    const response = store.get(
+      "response",
+      `${event.id}:host-family`,
+      household,
+    );
+    if (uninvite && response) {
+      const attendance = Object.fromEntries(
+        Object.entries(response.attendance).filter(([key]) =>
+          changedFamily.has(key),
+        ),
+      );
+      const attending = Object.values(attendance).includes("yes");
+      store.put("response-history", id(), household, {
+        event: event.id,
+        response,
+        removed: Object.keys(response.attendance).filter(
+          (key) => !changedFamily.has(key),
+        ),
+        reason: "uninvited",
+        archivedAt: new Date().toISOString(),
+      });
+      store.put(
+        "response",
+        response.id,
+        household,
+        {
+          ...response,
+          attendance,
+          claims: attending ? response.claims : {},
+          customItems: attending ? response.customItems : [],
+        },
+        response.version,
+      );
+    }
+  }
   const invited = uninvite
     ? event.invited.filter((key) => !selected.has(key))
-    : [...new Set([...event.invited, ...guestIds])];
+    : [
+        ...new Set([
+          ...event.invited,
+          ...guestIds.filter((key) => available.has(key)),
+        ]),
+      ];
   validateInvited(invited, store, household, event, {
     allowRecordedRemovals: uninvite,
   });
@@ -113,10 +180,29 @@ function changeEventInvitations(
           response.version,
         );
     }
-  const changed = Math.abs(invited.length - event.invited.length);
-  const saved = changed
-    ? store.put("event", event.id, household, { ...event, invited }, expected)
-    : event;
+  const familyChanged = uninvite
+    ? family.filter(
+        ({ id }) =>
+          !familyInvited.includes(id) &&
+          (event.familyInvited ? oldFamily.includes(id) : selected.has(id)),
+      ).length
+    : familyInvited.filter((key) => !oldFamily.includes(key)).length;
+  const changed =
+    Math.abs(invited.length - event.invited.length) + familyChanged;
+  const saved =
+    changed || selectedFamily.length
+      ? store.put(
+          "event",
+          event.id,
+          household,
+          {
+            ...event,
+            invited,
+            ...(selectedFamily.length ? { familyInvited } : {}),
+          },
+          expected,
+        )
+      : event;
   return {
     id: saved.id,
     version: saved.version,

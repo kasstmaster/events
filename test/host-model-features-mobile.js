@@ -348,9 +348,7 @@ try {
       await page
         .getByLabel("Share template with other hosts", { exact: true })
         .check();
-      await page
-        .locator('#appearance-toolbar [data-action="card-save"]')
-        .click();
+      await page.locator('.editor-actions [data-action="card-save"]').click();
       await page
         .locator('[data-action="edit-private-template"][data-id]')
         .filter({ hasText: "Untitled card" })
@@ -376,9 +374,7 @@ try {
       await page
         .getByLabel("Populate from event", { exact: true })
         .selectOption(event.id);
-      await page
-        .locator('#appearance-toolbar [data-action="card-save"]')
-        .click();
+      await page.locator('.editor-actions [data-action="card-save"]').click();
       await page.locator('[data-action="rsvp-card-open"]').click();
       await page.getByLabel("Include a separate RSVP card").uncheck();
       await page
@@ -572,9 +568,12 @@ try {
           .count(),
         0,
       );
-      await household
-        .getByLabel("Family household name", { exact: true })
-        .waitFor();
+      assert.equal(
+        await household
+          .getByLabel("Family household name", { exact: true })
+          .count(),
+        0,
+      );
       await household
         .getByLabel("Family logo / icon", { exact: true })
         .waitFor();
@@ -635,7 +634,7 @@ try {
       );
       assert.equal(
         await page.locator('[data-action="contacts-invite"]').count(),
-        0,
+        1,
       );
       const selectFamily = familyCard.getByRole("checkbox");
       await selectFamily.check();
@@ -645,48 +644,38 @@ try {
       await familyContact
         .getByRole("button", { name: "Edit contact", exact: true })
         .click();
-      await page
-        .locator(
-          '#address-book-family-members form[data-form="personal-family"]',
-        )
-        .waitFor();
-      await page.getByRole("button", { name: "Back", exact: true }).click();
-      await familyCard
-        .getByRole("button", { name: "My Family", exact: true })
-        .click();
-      await page
-        .getByRole("heading", { name: "My Family", exact: true })
-        .waitFor();
-      const familyMembers = page.locator("#address-book-family-members");
-      assert.equal(
-        await page.locator('form[data-form="household"]').count(),
-        0,
+      const familyMembers = page.locator(".address-book-panel");
+      const inlineFamily = familyMembers.locator(
+        'form[data-form="personal-family"]',
       );
-      await familyMembers
-        .getByRole("button", { name: "Edit family information", exact: true })
+      await inlineFamily.waitFor();
+      await inlineFamily
+        .getByRole("button", { name: "Cancel", exact: true })
         .click();
-      await familyMembers
+      await inlineFamily.waitFor({ state: "detached" });
+      await familyCard
+        .getByRole("button", { name: "Edit household", exact: true })
+        .click();
+      await inlineFamily.getByLabel("Family logo / icon").waitFor();
+      await inlineFamily
         .getByLabel("Street / PO Box")
         .first()
         .fill("15 Family Lane");
-      await familyMembers
+      await inlineFamily
         .getByRole("button", { name: "Save", exact: true })
         .click();
-      await familyMembers
-        .getByRole("button", { name: "Edit family information", exact: true })
-        .waitFor();
-      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await inlineFamily.waitFor({ state: "detached" }).catch(async (error) => {
+        throw new Error(
+          (await inlineFamily.locator(".form-error").textContent()) ||
+            error.message,
+        );
+      });
       await familyCard.getByText("15 Family Lane", { exact: true }).waitFor();
-      await familyCard
-        .getByRole("button", { name: "My Family", exact: true })
-        .click();
       await familyMembers
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
-      await familyMembers
-        .locator('form[data-form="personal-family"]')
-        .waitFor();
-      await familyMembers
+      await inlineFamily.waitFor();
+      await inlineFamily
         .getByRole("button", { name: "Cancel", exact: true })
         .click();
       if (width === 390) {
@@ -715,7 +704,7 @@ try {
           .getByRole("button", { name: "Save", exact: true })
           .click();
         await family
-          .getByText("Jamie · Synthetic Household · child", { exact: true })
+          .getByText("Jamie · Synthetic Household", { exact: true })
           .waitFor();
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
@@ -1286,7 +1275,7 @@ try {
     await form
       .locator("[data-information-input]")
       .fill("Individual instructions " + width);
-    await page.locator('[data-action="event-page-save"]').click();
+    await form.getByRole("button", { name: "Save page", exact: true }).click();
     const currentPage = page.locator(".browse-row").filter({
       has: page.getByRole("button", {
         name: "Private instructions " + width,
@@ -1309,6 +1298,13 @@ try {
     if (width === 390 || width === 1366) {
       await page.getByRole("button", { name: "Back", exact: true }).click();
       const roleButton = page.getByRole("button", { name: "View as Role" });
+      const activeSettingsEditor = page.locator(
+        '.settings-details [data-action="settings-editor-cancel"]',
+      );
+      if (await activeSettingsEditor.isVisible()) {
+        assert.equal(await roleButton.isVisible(), false);
+        await activeSettingsEditor.click();
+      }
       await page.setViewportSize({ width, height: 480 });
       await roleButton.waitFor();
       const toolbar = page.locator(".top-shell");
@@ -1362,6 +1358,10 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
+    await q
+      .locator(".top-shell .event-household-name")
+      .getByText("Synthetic Household", { exact: true })
+      .waitFor();
     await q
       .locator(".event-hero")
       .getByText("Santa Rosa, CA", { exact: true })
@@ -1439,7 +1439,7 @@ try {
       name: "Declines with regret",
     });
     const toMenu = async (checkAllergies = false) => {
-      await review.getByRole("button", { name: "Continue to RSVP" }).click();
+      await review.getByRole("button", { name: "It Looks Good" }).click();
       await step.getByRole("heading", { name: "People to RSVP" }).waitFor();
       await step.getByRole("button", { name: "Continue", exact: true }).click();
       await step.getByRole("heading", { name: "Allergy notice" }).waitFor();
@@ -1495,7 +1495,10 @@ try {
       "https://example.com/directions",
     );
     assert.ok(await inline.locator(".event-additional-content strong").count());
-    await inline.getByRole("button", { name: "Back", exact: true }).click();
+    await q
+      .locator("#top-navigation")
+      .getByRole("button", { name: "Back", exact: true })
+      .click();
     await inline
       .getByRole("heading", { name: "Information", exact: true })
       .waitFor();
@@ -1603,6 +1606,52 @@ try {
       .getByText("Riley " + width + " Jr.", { exact: true })
       .first()
       .waitFor();
+    if (width === 390) {
+      const empty = store.put("event", "empty-menu-event", host.household, {
+        ...event,
+        title: "No menu gathering",
+        hideGuestTotals: false,
+        menu: [],
+        customItemsEnabled: false,
+      });
+      const emptyReference = publicEventReference(
+        store,
+        host.household,
+        empty.id,
+      );
+      await q.goto(origin + "/event/" + emptyReference);
+      await q.getByRole("button", { name: "RSVP", exact: true }).click();
+      await input.fill(shortCode);
+      await entry
+        .getByRole("button", { name: "Continue", exact: true })
+        .click();
+      await review.getByRole("button", { name: "It Looks Good" }).click();
+      await accept.check();
+      await step.getByRole("button", { name: "Continue", exact: true }).click();
+      await step.getByRole("heading", { name: "Allergy notice" }).waitFor();
+      assert.equal(
+        await step
+          .getByRole("button", { name: "Continue", exact: true })
+          .count(),
+        0,
+      );
+      await step
+        .getByRole("button", { name: "Save RSVP", exact: true })
+        .click();
+      await q
+        .getByRole("heading", { name: "No menu gathering", exact: true })
+        .waitFor();
+      await q
+        .locator(".toolbar .event-summary")
+        .getByText("Attending", { exact: true })
+        .waitFor();
+      assert.equal(await q.locator(".top-shell .event-summary").count(), 0);
+      assert.equal(
+        store.get("response", empty.id + ":" + guest.id, host.household)
+          .attendance[guest.id],
+        "yes",
+      );
+    }
     await visitor.close();
     await context.close();
     console.log(

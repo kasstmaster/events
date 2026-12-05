@@ -1,5 +1,5 @@
 import { ui, C, H } from "./ui-runtime.js";
-import { topbar } from "./browse-ui.js";
+import { topbar, editorActions } from "./browse-ui.js";
 export function recipientManagementUI({
   state,
   api,
@@ -34,7 +34,7 @@ export function recipientManagementUI({
                 contacts().find((p) => p.id === g.parent)?.address) === address
             : g.parent === person.id),
       );
-      return ui`${topbar({ title: C("Children"), back: "page-back" })}<section class="panel"><form data-form="contact-children">${select(H("Shared address"), "childrenAddress", [["", C("Current household")], ...state.data.addresses.map((a) => [a.id, a.label])], address)}<div data-contact-children>${(children.length ? children : [{}]).map(childRow).join("")}</div>${button("recipient-add-child", H("Add another child"))}<p class="form-error" role="alert"></p><button>Save children</button></form></section>`;
+      return ui`${topbar({ title: C("Children"), back: "page-back" })}<section class="panel"><form data-form="contact-children">${select(H("Shared address"), "childrenAddress", [["", C("Current household")], ...state.data.addresses.map((a) => [a.id, a.label])], address)}<div data-contact-children>${(children.length ? children : [{}]).map(childRow).join("")}</div>${button("recipient-add-child", H("Add another child"))}<p class="form-error" role="alert"></p>${editorActions("Save children", "page-back")}</form></section>`;
     },
     async action(action, target) {
       if (action === "recipient-add-child") {

@@ -349,9 +349,9 @@ try {
     await trigger.focus();
     await trigger.press("Enter");
     await dialog.waitFor();
-    await dialog
-      .getByRole("button", { name: "Close editor", exact: true })
-      .click();
+    await g.goBack();
+    await dialog.waitFor({ state: "hidden" });
+    await trigger.waitFor();
     assert.equal(store.list("response", host.household).length, 0);
     assert.deepEqual(errors, []);
     await p.locator('.toolbar [data-action="settings"]').click();

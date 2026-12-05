@@ -162,7 +162,7 @@ try {
       await control(p, "Card", "Name", "Card name")
     ).fill(`Edited snapshot ${width}`);
     p.once("dialog", (d) => d.dismiss());
-    await click(p, "Close");
+    await click(p, "Cancel");
     assert.ok(await p.locator("#card-editor-form").isVisible());
     await (
       await control(p, "Variables", "Select", "Selected item")
@@ -453,7 +453,7 @@ try {
     false,
   );
   p.once("dialog", (d) => d.accept());
-  await click(p, "Close");
+  await click(p, "Cancel");
   await p
     .getByRole("heading", { name: "Your Cards & Templates", exact: true })
     .waitFor();

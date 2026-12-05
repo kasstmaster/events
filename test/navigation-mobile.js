@@ -1974,8 +1974,8 @@ try {
   await offered();
   await click(p, "Settings");
   const nameField = p.getByLabel("Family household name", { exact: true });
-  const savedName = await nameField.inputValue();
-  assert.equal(await nameField.getAttribute("readonly"), "");
+  assert.equal(await nameField.count(), 0);
+  const savedName = (await api(owner, "/api/host")).body.household.name;
   const detailsName = p.getByLabel("Household IANA timezone", { exact: true });
   await detailsName.fill("America/New_York");
   const unchangedDetailsVersion = await p
@@ -2070,7 +2070,7 @@ try {
     "Unsaved card draft",
   );
   p.once("dialog", (d) => d.accept());
-  await click(p, "Close");
+  await click(p, "Cancel");
   const themedEvents = (await api(owner, "/api/host")).body.events;
   assert.deepEqual(
     themedEvents.find((e) => e.id === e1.id).ui.design,
