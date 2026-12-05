@@ -1,4 +1,4 @@
-import { ingredientAllergens } from "/allergen-matching.js";
+import { ingredientAllergens } from "./allergen-matching.js";
 import {
   bindEventConfirmations,
   requestRecipientAccess,

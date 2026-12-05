@@ -1,4 +1,4 @@
-import { ingredientAllergens } from "../public/allergen-matching.js";
+import { ingredientAllergens } from "../client/allergen-matching.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { application, password } from "./helpers/application.js";

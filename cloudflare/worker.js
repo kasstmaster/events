@@ -201,7 +201,6 @@ export class EventsDatabase extends DurableObject {
             "/rsvp-cards-ui.js",
             "/address-picker.js",
             "/address-system.js",
-            "/allergen-matching.js",
             "/browse-ui.js",
             "/appearance-editor.js",
             "/api/public/context",

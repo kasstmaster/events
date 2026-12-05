@@ -172,7 +172,6 @@ const files = new Map([
     "default-examples.js",
     "address-picker.js",
     "address-system.js",
-    "allergen-matching.js",
     "browse-ui.js",
     "appearance-editor.js",
     "host-auth-ui.js",
