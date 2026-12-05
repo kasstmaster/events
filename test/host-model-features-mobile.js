@@ -82,6 +82,7 @@ const guest = store.put("guest", "test-recipient", host.household, {
   last: "Example",
   suffix: "",
   address: "",
+  foodPreferences: { allergens: ["citrus", "dairy"] },
 });
 const event = store.put("event", "test-event", host.household, {
   title: "Synthetic event",
@@ -110,7 +111,7 @@ store.put("event", "archived-event", host.household, {
       name: "Lime punch",
       kind: "drink",
       quantity: 5,
-      ingredients: ["citrus"],
+      ingredients: ["lime juice"],
     },
   ],
   date: "2000-01-01",
@@ -782,7 +783,7 @@ try {
         );
         assert.equal(
           await dish.getByLabel("Ingredients and allergens").inputValue(),
-          "citrus",
+          "lime juice",
         );
         assert.equal(
           await dish.locator('[name="menuKind"]').inputValue(),
@@ -793,6 +794,10 @@ try {
         assert.match(
           await dish.locator("[data-dish-preferences]").textContent(),
           /Your family: 1\/2 allergic/,
+        );
+        assert.match(
+          await dish.locator("[data-dish-preferences]").textContent(),
+          /Ingredient allergy alert: citrus/,
         );
         await dish.getByRole("button", { name: "Remove", exact: true }).click();
       }
@@ -1320,6 +1325,12 @@ try {
           ),
       );
     }
+    const allergyNotice = q.locator("#recipient-rsvp").getByRole("note");
+    await allergyNotice
+      .getByText("Food allergies reported for this event")
+      .waitFor();
+    assert.match(await allergyNotice.textContent(), /citrus, dairy/);
+    assert.doesNotMatch(await allergyNotice.textContent(), /Casey|Example/);
     await assertRSVPActionWidths(q);
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q

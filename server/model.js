@@ -1,3 +1,4 @@
+import { eventFoodAllergies } from "./food-preferences.js";
 import {
   DEVICE_COOKIE_SECONDS,
   DEVICE_SESSION_EXPIRY,
@@ -991,6 +992,7 @@ export class Store {
       ...safe,
       totals: this.guestTotals(event, session.household),
       menu: this.menuView(event, session.household),
+      foodAllergies: eventFoodAllergies(this, event, session.household),
       members: members.map(({ id, first, last, suffix, parent, plusOne }) => ({
         ...(plusOne ? { plusOne: true } : {}),
         id,

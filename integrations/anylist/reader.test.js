@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readAddressBook, responseType } from "./reader.js";
+import { openAddressBook, readAddressBook, responseType } from "./reader.js";
 const fixture = {
   shoppingListsResponse: {
     newLists: [
@@ -108,4 +108,46 @@ test("oversized provider responses stop before decoding", async () => {
     ),
     /response too large/,
   );
+});
+
+test("recipe sync reads ingredient names and raw lines without selecting a contact list", async () => {
+  const paths = [];
+  const client = await openAddressBook(
+    { email: "synthetic", password: "synthetic" },
+    async (url) => {
+      paths.push(url);
+      return url.endsWith("/auth/token")
+        ? Response.json({ access_token: "synthetic" })
+        : new Response(
+            responseType
+              .encode({
+                recipeDataResponse: {
+                  recipes: [
+                    {
+                      identifier: "recipe-1",
+                      name: "Lemon tart",
+                      ingredients: [
+                        { name: "Crust", isHeading: true },
+                        {
+                          name: "Butter",
+                          rawIngredient: "2 sticks unsalted butter",
+                        },
+                        { rawIngredient: "zest of 2 lemons" },
+                      ],
+                    },
+                  ],
+                },
+              })
+              .finish(),
+          );
+    },
+  );
+  assert.deepEqual(await client.readRecipes(), [
+    {
+      id: "recipe-1",
+      name: "Lemon tart",
+      ingredients: ["Butter", "zest of 2 lemons"],
+    },
+  ]);
+  assert.equal(paths.length, 2);
 });

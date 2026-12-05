@@ -32,6 +32,13 @@ async function run() {
     password: process.env.ANYLIST_PASSWORD,
     listName: process.env.ANYLIST_LIST_NAME || "Address Book",
   });
+  if (process.env.SYNC_MODE === "recipes") {
+    const result = await report({ recipes: await client.readRecipes() });
+    if (result.state !== "complete")
+      throw Error("Recipe sync did not complete.");
+    console.log("Recipe sync completed.");
+    return;
+  }
   const snapshot = await client.read(),
     plan = await report({
       prepare: true,
@@ -62,7 +69,7 @@ run().catch(async () => {
     await report(prepared ? { phase: "fail" } : { failed: true });
   } catch {}
   console.error(
-    "Contact sync failed. Check sync status before starting a fresh sync.",
+    "AnyList sync failed. Check sync status before starting a fresh sync.",
   );
   process.exitCode = 1;
 });

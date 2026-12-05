@@ -1,3 +1,4 @@
+import { ingredientAllergens } from "/allergen-matching.js";
 import {
   bindEventConfirmations,
   requestRecipientAccess,
@@ -288,8 +289,8 @@ const isEditing = () =>
   !!state.eventLayoutDraft ||
   !!state.eventInviteDraft ||
   !!state.eventRolePreview ||
-  (inlineHostSettings() &&
-    ["notifications", "saved-dishes"].includes(state.settingsSection)) ||
+  (inlineHostSettings() && state.settingsSection === "notifications") ||
+  !!document.querySelector('form[data-form="saved-dish"][data-dirty="true"]') ||
   pointerInteraction ||
   pendingActions > 0 ||
   state.view === "card-editor" ||
@@ -419,6 +420,9 @@ async function load({ background = false, routeHome = false } = {}) {
         state.session?.role === "host" &&
         (state.view !== "home" ||
           state.settingsOpen ||
+          state.settingsSection === "saved-dishes" ||
+          (state.data?.integrations?.anylistStatus?.mode === "recipes" &&
+            state.data.integrations.anylistStatus.state === "running") ||
           (!background && Object.hasOwn(state.data || {}, "guests"))),
     });
     let { publicReference } = route;
@@ -806,7 +810,9 @@ async function load({ background = false, routeHome = false } = {}) {
     )
       renderRefresh(preserveScroll);
     else $("#sync-status")?.replaceChildren();
-    if (syncCompleted && state.view === "contacts")
+    if (syncCompleted && nextSync.mode === "recipes")
+      notify(C("AnyList recipes synced."));
+    else if (syncCompleted && state.view === "contacts")
       notify(C("Contacts synced."));
   } catch (error) {
     if (generation !== loadGeneration) return;
@@ -1945,7 +1951,7 @@ function hostSettingsContent() {
   if (section === "saved-dishes")
     return {
       title: "Saved Dishes",
-      content: ui`<div class="panel"><form data-form="saved-dish">${field(H("Dish name"), "name", "", "text", 'required maxlength="160"')}${select(
+      content: ui`<div class="panel">${state.data.integrations?.anylist ? ui`${button("contacts-anylist-recipes", H("Sync AnyList recipes"), state.data.integrations.anylistStatus?.state === "running" ? "disabled" : "")}<p class="small" role="status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<form data-form="saved-dish">${field(H("Dish name"), "name", "", "text", 'required maxlength="160"')}${select(
         H("Menu"),
         "kind",
         [
@@ -2171,7 +2177,9 @@ function contactsInviteTools() {
 function anyListStatusMessage(status) {
   return (
     {
-      running: C("Syncing contacts…"),
+      running: C(
+        status?.mode === "recipes" ? "Syncing recipes…" : "Syncing contacts…",
+      ),
       conflict: C(
         "Contacts changed while syncing. No import was applied. Start a new sync when editing is finished.",
       ),
@@ -2413,16 +2421,17 @@ function dishesFromMenus() {
       (template) => template.menu || [],
     ),
   ]) {
-    if (!dishes.has(dish.name)) dishes.set(dish.name, dish);
+    const key = dish.anyListRecipe ? "recipe:" + dish.id : dish.name;
+    if (!dishes.has(key)) dishes.set(key, dish);
   }
-  return [...dishes.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...dishes].sort(([, a], [, b]) => a.name.localeCompare(b.name));
 }
 function dishPreferenceItem(dish, status) {
   return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} <button type="button" class="quiet" data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}">Remove</button></li>`;
 }
 function foodPreferenceFields(preferences = {}) {
   const id = "food-dishes-" + crypto.randomUUID();
-  const names = dishesFromMenus().map((dish) => dish.name);
+  const names = [...new Set(dishesFromMenus().map(([, dish]) => dish.name))];
   const items = Object.keys(dishStatuses)
     .flatMap((status) =>
       (preferences[status] || []).map((dish) =>
@@ -2484,14 +2493,19 @@ const foodKey = (value) =>
   value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 function dishPreferenceSummary(name, ingredients, people) {
   const dish = foodKey(name);
-  const tags = new Set([dish, ...ingredients.map(foodKey)]);
+  const flagged = new Set();
   const count = { allergic: 0, disliked: 0, fine: 0 };
   for (const person of people) {
     const preferences = person?.foodPreferences;
     if (!preferences) continue;
+    const matches = ingredientAllergens(
+      [name, ...ingredients],
+      preferences.allergens || [],
+    );
+    for (const match of matches) flagged.add(match);
     if (
       preferences.allergic?.some((name) => foodKey(name) === dish) ||
-      preferences.allergens?.some((name) => tags.has(foodKey(name)))
+      matches.length
     )
       count.allergic++;
     else if (preferences.disliked?.some((name) => foodKey(name) === dish))
@@ -2501,7 +2515,7 @@ function dishPreferenceSummary(name, ingredients, people) {
   }
   const total = people.length;
   const unknown = total - count.allergic - count.disliked - count.fine;
-  return `${count.allergic}/${total} ${C("allergic")} · ${count.disliked}/${total} ${C("dislike")} · ${count.fine}/${total} ${C("confirmed OK")} · ${unknown}/${total} ${C("unknown")}`;
+  return `${count.allergic}/${total} ${C("allergic")} · ${count.disliked}/${total} ${C("dislike")} · ${count.fine}/${total} ${C("confirmed OK")} · ${unknown}/${total} ${C("unknown")}${flagged.size ? " · " + C("Ingredient allergy alert") + ": " + [...flagged].join(", ") : ""}`;
 }
 function dishPreferences(name, ingredients, invited) {
   if (!name.trim()) return "";
@@ -2610,9 +2624,9 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
   const pastDishes = dishesFromMenus();
   const addPastDish = pastDishes.length
-    ? ui`<div class="row">${select(H("Dish from your menus"), "pastDish", [["", C("Choose a dish")], ...pastDishes.map((dish) => [dish.name, dish.name])], "")}${button("add-past-dish", H("Add dish to menu"))}</div>`
+    ? ui`<div class="row">${select(H("Dish from your menus"), "pastDish", [["", C("Choose a dish")], ...pastDishes.map(([key, dish]) => [key, dish.anyListRecipe ? dish.name + " · AnyList" : dish.name])], "")}${button("add-past-dish", H("Add dish to menu"))}</div>`
     : "";
-  const menuItems = ui`<p class="small muted">Guest counts use the current invite list. Family counts cover your current family roster. Ingredients match recorded allergies by name. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}${addPastDish}`;
+  const menuItems = ui`<p class="small muted">Guest counts use the current invite list. Family counts cover your current family roster. Ingredient alerts use recorded allergies and known ingredient families. Unknown means no preference is recorded for this dish.</p><div id="menu-rows">${e.menu.map(menuRow).join("")}</div>${button("add-menu", H("＋ Add item"))}${addPastDish}`;
   return ui`${
     grouped
       ? ui`<div class="event-settings-panels" ${hidden("details")}>${eventSettingsPanel("Event title and description", overview)}${eventSettingsPanel("Information", information)}${eventSettingsPanel("Second information container", secondaryInformation)}${eventSettingsPanel("Date and location", dateAndLocation)}${eventSettingsPanel("RSVP settings", ui`${deadline}${rsvp}`)}${eventSettingsPanel("Event artwork and invitation", artwork)}</div><div ${hidden("photos")}><div class="panel">${photos}</div></div><div ${hidden("registries")}><div class="panel">${registries}</div></div><div class="event-settings-panels" ${hidden("food")}>${eventSettingsPanel("Potluck & drinks", ui`${menuOptions}${menuItems}`)}${eventSettingsPanel("Table templates", templates)}</div>`
@@ -2666,6 +2680,8 @@ function recipientFamilyPage() {
   return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Leave the new address and phone fields blank to keep what is already on file.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("New household address"), "familyAddress", "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p><div class="row"><button>${C("Save family information")}</button>${button("recipient-family-cancel", H("Cancel"))}</div></form></section>`;
 }
 function rsvpFields(event, manual = false) {
+  const allergies = event.foodAllergies || { ingredients: [], dishes: [] };
+  const listed = [...new Set([...allergies.ingredients, ...allergies.dishes])];
   return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
     .map((m) =>
       select(
@@ -2680,11 +2696,25 @@ function rsvpFields(event, manual = false) {
         "",
       ),
     )
-    .join("")}</fieldset><fieldset><legend>Something to bring</legend>${
+    .join(
+      "",
+    )}</fieldset><fieldset><legend>Something to bring</legend>${listed.length ? ui`<p class="panel" role="note"><strong>${C("Food allergies reported for this event")}</strong><br>${escape(listed.join(", "))}<br>${C("Check ingredient labels and preparation for cross-contact.")}</p>` : ""}${
     event.menu
       .map((item) => {
         const mine = event.response.claims[item.id] || 0;
-        return ui`<div class="menu-item"><label class="grow">${escape(item.name)}<small>${item.kind === "drink" ? C("Drinks") : C("Potluck")} · ${Math.max(0, item.quantity - item.claimed)} remaining</small></label>${field(M('<span class="sr-only">Quantity for ') + escape(item.name) + "</span>", "claim:" + item.id, mine, "number", `min="0" max="${Math.max(mine, item.quantity - item.claimed + mine)}" required`)}</div>`;
+        const matches = ingredientAllergens(
+          [item.name, ...(item.ingredients || [])],
+          allergies.ingredients,
+        );
+        const alerts = [
+          ...new Set([
+            ...matches,
+            ...allergies.dishes.filter(
+              (dish) => foodKey(dish) === foodKey(item.name),
+            ),
+          ]),
+        ];
+        return ui`<div class="menu-item"><label class="grow">${escape(item.name)}<small>${item.kind === "drink" ? C("Drinks") : C("Potluck")} · ${Math.max(0, item.quantity - item.claimed)} remaining</small>${alerts.length ? ui`<small><strong>${C("Allergy alert")}:</strong> ${escape(alerts.join(", "))}</small>` : ""}</label>${field(M('<span class="sr-only">Quantity for ') + escape(item.name) + "</span>", "claim:" + item.id, mine, "number", `min="0" max="${Math.max(mine, item.quantity - item.claimed + mine)}" required`)}</div>`;
       })
       .join("") || M("<p>No menu items yet.</p>")
   }</fieldset>${event.customItemsEnabled ? area(H("Custom items · one per line"), "customItems", (event.response.customItems || []).map((i) => i.name).join("\n"), 'maxlength="5000"') : ""}`;
@@ -3669,6 +3699,7 @@ async function runAction(target) {
         "contacts-anylist-pull",
         "contacts-anylist-push",
         "contacts-anylist-both",
+        "contacts-anylist-recipes",
         "contacts-anylist-status",
       ].includes(action)
     ) {
@@ -3699,7 +3730,8 @@ async function runAction(target) {
           return;
         state.data.integrations.anylistStatus = result;
         if (
-          state.view === "contacts" &&
+          (state.view === "contacts" ||
+            state.settingsSection === "saved-dishes") &&
           !state.editingGuest &&
           !contactInviteMode
         ) {
@@ -3708,7 +3740,11 @@ async function runAction(target) {
         }
         notify(
           result.state === "complete"
-            ? C("Contacts synced.")
+            ? C(
+                result.mode === "recipes"
+                  ? "AnyList recipes synced."
+                  : "Contacts synced.",
+              )
             : anyListStatusMessage(result),
         );
       } finally {
@@ -4269,7 +4305,7 @@ async function runAction(target) {
     if (action === "add-past-dish") {
       const form = target.closest("form");
       const picker = form.elements.pastDish;
-      const dish = dishesFromMenus().find((item) => item.name === picker.value);
+      const dish = new Map(dishesFromMenus()).get(picker.value);
       if (!dish) {
         picker.focus();
         return;
@@ -4638,7 +4674,9 @@ document.addEventListener("change", (event) => {
     event.target.value === "child";
 });
 document.addEventListener("input", (event) => {
-  const form = event.target.closest("#recipient-rsvp form");
+  const form = event.target.closest(
+    '#recipient-rsvp form, form[data-form="saved-dish"]',
+  );
   if (form) form.dataset.dirty = "true";
 });
 function updateContactSearch(event) {

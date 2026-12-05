@@ -276,6 +276,7 @@ function partyView(store, event, household, subject, reference, short) {
       display.platform,
     ),
     members,
+    foodAllergies: party.foodAllergies,
     ...(short
       ? {
           recipientVerified: true,

@@ -12,6 +12,10 @@ A job snapshots contact/address versions before dispatch. Any edit during the re
 
 The callback accepts only the Events canonical origin, the private import secret, a current job ID and the configured existing target household. It cannot choose another household. Secrets and provider tokens never reach browser payloads or logs. The reader disables credential-file caching and suppresses dependency diagnostics; workflow logs contain fixed outcomes only. No workflow artifact contains contact data. The whole reader runs in GitHub Actions; it is not bundled into the Worker or exposed as a public asset.
 
+## Recipe import
+
+The configured host can select **Sync AnyList recipes** from Home Settings under **Saved Dishes**. This read-only job imports titles and ingredients into that household’s dish picker, keyed by AnyList recipe ID. Existing event menus and templates keep their own copies when a recipe is synced again. Recipe steps, photos, and other AnyList data are excluded.
+
 ## Secure activation after review
 
 The implementation is disabled until configured. Existing Gatherings secrets cannot be read or transferred through GitHub APIs. Configure the existing values privately in Events; never paste them into chat or source files.
