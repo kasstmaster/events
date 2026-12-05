@@ -798,3 +798,38 @@ test("AnyList imports use the shared registered-contact association without gran
     /anylist.private|15005550199/,
   );
 });
+
+test("recipe jobs import only into the configured host's saved dishes and update by source ID", async (t) => {
+  const env = configuration(),
+    f = await application(t, env);
+  const host = await f.host("Alpha"),
+    other = await f.host("Beta");
+  const startRecipes = () =>
+    startAnyListSync(
+      f.store,
+      env,
+      host.household.id,
+      async (_url, init) => {
+        assert.equal(JSON.parse(init.body).inputs.sync_mode, "recipes");
+        return new Response(null, { status: 204 });
+      },
+      "recipes",
+    );
+  const sync = async (name, ingredients) => {
+    const job = await startRecipes();
+    const result = await deliver(f, env, job, [], {
+      recipes: [{ id: "tart", name, ingredients }],
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.state, "complete");
+  };
+  await sync("Lemon tart", ["lemon zest", "unsalted butter"]);
+  const [initial] = f.store.list("menu-saved", host.household.id);
+  assert.deepEqual(initial.ingredients, ["lemon zest", "unsalted butter"]);
+  await sync("Orange tart", ["orange zest"]);
+  const [updated] = f.store.list("menu-saved", host.household.id);
+  assert.equal(updated.id, initial.id);
+  assert.deepEqual(updated.ingredients, ["orange zest"]);
+  assert.equal(f.store.list("menu-saved", other.household.id).length, 0);
+  assert.equal(f.store.list("guest", host.household.id).length, 0);
+});

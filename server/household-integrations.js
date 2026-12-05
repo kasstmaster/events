@@ -8,6 +8,7 @@ import {
 import { mergeAnyListFields } from "./anylist-merge.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { fail, id, text, normalizeName } from "./model.js";
+import { foodTerms } from "./food-preferences.js";
 import { addressInput } from "./addresses.js";
 import { identityFor, guestContact } from "./guest-identities.js";
 
@@ -81,6 +82,7 @@ export function syncStatus(store, household) {
     updated: job.updated || 0,
     skipped: job.skipped || 0,
     pushed: job.pushed || 0,
+    ...(job.direction === "recipes" ? { mode: "recipes" } : {}),
   };
 }
 export async function startAnyListSync(
@@ -90,7 +92,8 @@ export async function startAnyListSync(
   fetcher = fetch,
   mode = "pull",
 ) {
-  if (!["pull", "push", "both"].includes(mode)) fail(400, "Invalid sync mode.");
+  if (!["pull", "push", "both", "recipes"].includes(mode))
+    fail(400, "Invalid sync mode.");
   if (integrationHousehold(store, env) !== household)
     fail(403, "This integration is unavailable.");
   if (!integrationCapabilities(store, env, household).anylistConfigured)
@@ -142,7 +145,13 @@ export async function startAnyListSync(
           "X-GitHub-Api-Version": "2022-11-28",
           "User-Agent": "events-contact-sync",
         },
-        body: JSON.stringify({ ref: "main", inputs: { sync_id: job.id } }),
+        body: JSON.stringify({
+          ref: "main",
+          inputs: {
+            sync_id: job.id,
+            ...(mode === "recipes" ? { sync_mode: mode } : {}),
+          },
+        }),
         signal: AbortSignal.timeout(20000),
         // Cloudflare supports manual/follow only. Reject every redirect below.
         redirect: "manual",
@@ -173,6 +182,49 @@ export async function startAnyListSync(
 }
 const personKey = (g) =>
   [g.first, g.last, g.suffix || ""].map(normalizeName).join("|");
+function importMenuRecipes(store, household, job, input) {
+  if (!Array.isArray(input.recipes) || input.recipes.length > 2000)
+    fail(400, "Invalid AnyList menu import.");
+  const sourceIds = new Set();
+  let added = 0;
+  let updated = 0;
+  for (const recipe of input.recipes) {
+    const source = text(recipe?.id, 200, true);
+    if (sourceIds.has(source) || !Array.isArray(recipe.ingredients))
+      fail(400, "Invalid AnyList menu import.");
+    sourceIds.add(source);
+    const key = digest(["menu-recipe", source]);
+    const previous = store.get("menu-saved", key, household);
+    const dish = {
+      name: text(recipe.name, 160, true),
+      ingredients: foodTerms(recipe.ingredients),
+      kind: "potluck",
+      quantity: 1,
+      manual: true,
+      anyListRecipe: true,
+    };
+    if (
+      previous &&
+      Object.keys(dish).every(
+        (field) =>
+          JSON.stringify(previous[field]) === JSON.stringify(dish[field]),
+      )
+    )
+      continue;
+    store.put("menu-saved", key, household, dish, previous?.version);
+    if (previous) updated++;
+    else added++;
+  }
+  store.put(
+    "anylist-job",
+    job.id,
+    household,
+    { ...job, state: "complete", added, updated },
+    job.version,
+  );
+  return syncStatus(store, household);
+}
+
 export function importAnyList(store, env, input, validateGuest) {
   const household = integrationHousehold(store, env);
   if (!household) fail(403, "This integration is unavailable.");
@@ -187,7 +239,11 @@ export function importAnyList(store, env, input, validateGuest) {
       fail(409, "Contact sync has expired.");
     if (job.state === "complete") return syncStatus(store, household);
     if (job.state !== "running") fail(409, "Start a new contact sync.");
-    if (input.failed === true || job.revision !== revision(store, household)) {
+    if (
+      input.failed === true ||
+      (job.direction !== "recipes" &&
+        job.revision !== revision(store, household))
+    ) {
       store.put(
         "anylist-job",
         job.id,
@@ -197,6 +253,8 @@ export function importAnyList(store, env, input, validateGuest) {
       );
       return syncStatus(store, household);
     }
+    if (job.direction === "recipes")
+      return importMenuRecipes(store, household, job, input);
     if (!Array.isArray(input.addresses) || input.addresses.length > 2000)
       fail(400, "Invalid contact import.");
     if (

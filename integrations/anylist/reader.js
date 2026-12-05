@@ -9,7 +9,10 @@ import { convertAddressBook } from "./convert.js";
 export const responseType = protobuf
   .parse(
     `syntax = "proto2";
-message PBUserDataResponse { optional ShoppingListsResponse shoppingListsResponse = 1; }
+message PBUserDataResponse { optional ShoppingListsResponse shoppingListsResponse = 1; optional PBRecipeDataResponse recipeDataResponse = 3; }
+message PBRecipeDataResponse { repeated PBRecipe recipes = 3; }
+message PBRecipe { required string identifier = 1; optional string name = 3; repeated PBIngredient ingredients = 8; }
+message PBIngredient { optional string rawIngredient = 1; optional string name = 2; optional bool isHeading = 7; }
 message ShoppingListsResponse { repeated ShoppingList newLists = 1; repeated ShoppingList modifiedLists = 2; repeated PBListResponse listResponses = 6; }
 message ShoppingList { required string identifier = 1; optional string name = 3; repeated ListItem items = 4; }
 message ListItem { required string identifier = 1; optional string listId = 3; optional string name = 4; optional string details = 5; optional bool checked = 6; optional string category = 11; optional string userId = 12; optional string categoryMatchId = 13; repeated PBListItemCategoryAssignment categoryAssignments = 20; }
@@ -59,19 +62,38 @@ export async function openAddressBook(
     "X-AnyLeaf-Client-Identifier": randomUUID().replaceAll("-", ""),
   };
   let selectedList = "";
+  const readData = async () => {
+    const response = await fetcher(
+      "https://www.anylist.com/data/user-data/get",
+      {
+        method: "POST",
+        headers: authenticated,
+        redirect: "error",
+        signal: AbortSignal.timeout(30000),
+      },
+    );
+    if (!response.ok) throw Error("AnyList read failed.");
+    return boundedBytes(response);
+  };
   return {
+    async readRecipes() {
+      const data = responseType.decode(await readData());
+      if (!data.recipeDataResponse) throw Error("AnyList recipes unavailable.");
+      return data.recipeDataResponse.recipes
+        .filter((recipe) => recipe.name?.trim())
+        .map((recipe) => ({
+          id: recipe.identifier,
+          name: recipe.name.trim(),
+          ingredients: recipe.ingredients
+            .filter((ingredient) => !ingredient.isHeading)
+            .map((ingredient) =>
+              (ingredient.name || ingredient.rawIngredient || "").trim(),
+            )
+            .filter(Boolean),
+        }));
+    },
     async read() {
-      const response = await fetcher(
-        "https://www.anylist.com/data/user-data/get",
-        {
-          method: "POST",
-          headers: authenticated,
-          redirect: "error",
-          signal: AbortSignal.timeout(30000),
-        },
-      );
-      if (!response.ok) throw Error("AnyList read failed.");
-      const bytes = await boundedBytes(response),
+      const bytes = await readData(),
         data = responseType.decode(bytes);
       const norm = (value) =>
         String(value || "")

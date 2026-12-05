@@ -1,10 +1,17 @@
-name: Sync Meyer AnyList contacts
+name: Sync Meyer AnyList contacts and recipes
 on:
   workflow_dispatch:
     inputs:
       sync_id:
         description: Job ID supplied by the authenticated Events host
         required: true
+      sync_mode:
+        description: AnyList data to sync
+        type: choice
+        default: contacts
+        options:
+          - contacts
+          - recipes
 permissions:
   contents: read
 concurrency:
@@ -16,18 +23,25 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        if: inputs.sync_mode != 'recipes'
         with:
           ref: 925c25ad0f89b6deb85838ae36f13d168444b1d0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        if: inputs.sync_mode == 'recipes'
+        with:
+          ref: eb5e02c56cde4470fc0e32c3edde04d34eea9f1d
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
         working-directory: integrations/anylist
-      - name: Reconcile the selected Address Book with the configured Events household
+      - name: Sync selected AnyList data with the configured Events household
         working-directory: integrations/anylist
         env:
           SYNC_ID: ${{ inputs.sync_id }}
+          SYNC_MODE: ${{ inputs.sync_mode }}
           ANYLIST_EMAIL: ${{ secrets.ANYLIST_EMAIL }}
           ANYLIST_PASSWORD: ${{ secrets.ANYLIST_PASSWORD }}
           ANYLIST_IMPORT_SECRET: ${{ secrets.ANYLIST_IMPORT_SECRET }}

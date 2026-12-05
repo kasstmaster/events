@@ -25,3 +25,22 @@ export function foodPreferences(value) {
     ]),
   );
 }
+
+export function eventFoodAllergies(store, event, household) {
+  const invited = new Set(event.invited);
+  const people = store
+    .list("guest", household)
+    .filter((person) => !person.deceased && invited.has(person.id));
+  const labels = (key) =>
+    [
+      ...new Map(
+        people
+          .flatMap((person) => person.foodPreferences?.[key] || [])
+          .map((term) => [
+            term.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase(),
+            term,
+          ]),
+      ).values(),
+    ].sort((a, b) => a.localeCompare(b));
+  return { ingredients: labels("allergens"), dishes: labels("allergic") };
+}

@@ -1,3 +1,4 @@
+import { ingredientAllergens } from "../client/allergen-matching.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { application, password } from "./helpers/application.js";
@@ -1294,4 +1295,72 @@ test("verified households can update only their own contacts without seeing host
     adult.id,
     other.id,
   ]);
+});
+
+test("ingredient families recognize citrus and dairy without matching obvious unrelated ingredients", () => {
+  const allergens = ["citrus", "dairy", "peanut"];
+  assert.deepEqual(
+    ingredientAllergens(
+      [
+        "zest of lemons",
+        "orange juice",
+        "unsalted butter",
+        "cheddar cheese",
+        "peanuts",
+      ],
+      allergens,
+    ),
+    allergens,
+  );
+  assert.deepEqual(ingredientAllergens(["whole milk"], allergens), ["dairy"]);
+  assert.deepEqual(ingredientAllergens(["beaten egg"], ["eggs"]), ["eggs"]);
+  assert.deepEqual(
+    ingredientAllergens(
+      ["orange bell pepper", "oat milk", "cream of tartar", "butter beans"],
+      allergens,
+    ),
+    [],
+  );
+});
+
+test("verified RSVP receives only anonymous allergy labels for current invitees", async (t) => {
+  const f = await fixture(t);
+  const adult = await f.guest(f.a);
+  const sensitive = await f.guest(f.a, {
+    first: "Unseen Guest",
+    foodPreferences: {
+      allergens: ["citrus", "Dairy"],
+      allergic: ["Berry pie"],
+      disliked: ["Olives"],
+    },
+  });
+  const deceased = await f.guest(f.a, {
+    deceased: true,
+    foodPreferences: { allergens: ["shellfish"] },
+  });
+  const event = await f.event(f.a, [adult, sensitive]);
+  // Keep an old invitation to a contact the host has since marked deceased.
+  f.store.put(
+    "event",
+    event.id,
+    f.a.household.id,
+    { ...event, invited: [...event.invited, deceased.id] },
+    event.version,
+  );
+  const ref = publicEventReference(f.store, f.a.household.id, event.id);
+  const path = "/api/public/events/" + ref;
+  assert.equal((await f.request(path)).body.events[0].foodAllergies, undefined);
+  const access = await f.request(path + "/access", {
+    method: "POST",
+    data: { householdID: adult.inviteCode },
+  });
+  assert.equal(access.status, 200);
+  assert.deepEqual(access.body.event.foodAllergies, {
+    ingredients: ["citrus", "Dairy"],
+    dishes: ["Berry pie"],
+  });
+  assert.doesNotMatch(
+    JSON.stringify(access.body.event),
+    /Unseen Guest|Olives|shellfish/,
+  );
 });
