@@ -971,7 +971,7 @@ try {
   assert.equal(await admin.locator("#editor[open]").count(), 0);
   await admin.getByLabel("Create", { exact: true }).click();
   await admin.locator("#card-editor-form").waitFor();
-  await click(admin, "Close");
+  await click(admin, "Cancel");
   await admin.getByText("Shared card templates", { exact: true }).waitFor();
   await admin.getByLabel("Create", { exact: true }).click();
   await admin.locator("#card-editor-form").waitFor();
