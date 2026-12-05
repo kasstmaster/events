@@ -451,7 +451,7 @@ try {
     await p.locator('.toolbar [data-action="new-card"]').click();
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
-    await click(p, "Close");
+    await click(p, "Cancel");
     await click(p, "Home");
     await card
       .getByRole("button", { name: "Invitation Cards", exact: true })
@@ -463,7 +463,7 @@ try {
     await click(p, "Edit");
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
-    await click(p, "Close");
+    await click(p, "Cancel");
     await click(p, "Close");
     await click(p, "Home");
   }
