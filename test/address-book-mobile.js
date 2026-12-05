@@ -410,6 +410,15 @@ try {
     await p
       .getByText("Guests uninvited. No messages were sent.", { exact: true })
       .waitFor();
+    assert.equal(
+      await p
+        .locator(
+          "[data-contact-invite]:checked, [data-contact-household]:checked",
+        )
+        .count(),
+      0,
+    );
+
     for (const event of events.slice(0, 2)) {
       assert.deepEqual(store.get("event", event.id, host.household).invited, [
         keep.id,
@@ -442,6 +451,15 @@ try {
     await p
       .getByText("Guests invited. No messages were sent.", { exact: true })
       .waitFor();
+    assert.equal(
+      await p
+        .locator(
+          "[data-contact-invite]:checked, [data-contact-household]:checked",
+        )
+        .count(),
+      0,
+    );
+
     assert.equal(await p.locator(".contacts-event-picker").count(), 0);
     for (const event of events.slice(0, 2)) {
       assert.equal(

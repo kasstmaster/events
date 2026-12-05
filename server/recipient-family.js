@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { addressInput } from "./addresses.js";
+import { foodTerms } from "./food-preferences.js";
 import { fail, id, text } from "./model.js";
 
 function roster(store, subject) {
@@ -33,16 +34,22 @@ function roster(store, subject) {
 }
 
 export function recipientFamilyView(store, subject) {
-  const { members, revision } = roster(store, subject);
+  const { address, members, revision } = roster(store, subject);
   return {
     revision,
-    members: members.map(({ id, first, last, suffix, parent }) => ({
-      id,
-      first,
-      last: parent ? "" : last,
-      suffix,
-      child: !!parent,
-    })),
+    address: address?.lines || "",
+    members: members.map(
+      ({ id, first, last, suffix, parent, phone, foodPreferences }) => ({
+        id,
+        first,
+        last: parent ? "" : last,
+        suffix,
+        child: !!parent,
+        phone: parent ? "" : phone || "",
+        allergens: foodPreferences?.allergens || [],
+        allergicDishes: foodPreferences?.allergic || [],
+      }),
+    ),
   };
 }
 
@@ -73,14 +80,32 @@ export function saveRecipientFamily(store, subject, input, validateGuest) {
       first: text(value.first, 80, true),
       last: parent ? "" : text(value.last || "", 80),
       suffix: text(value.suffix || "", 30),
-      phone: parent ? "" : text(value.phone || "", 50),
+      ...(value.phone === undefined
+        ? {}
+        : { phone: parent ? "" : text(value.phone, 50) }),
       parent,
+      ...(value.allergens !== undefined || value.allergicDishes !== undefined
+        ? {
+            foodPreferences: {
+              ...previous?.foodPreferences,
+              ...(value.allergens === undefined
+                ? {}
+                : { allergens: foodTerms(value.allergens) }),
+              ...(value.allergicDishes === undefined
+                ? {}
+                : { allergic: foodTerms(value.allergicDishes) }),
+            },
+          }
+        : {}),
     });
   }
-  const addressLines = text(input.address || "", 500);
+  const addressLines =
+    input.address === undefined
+      ? address?.lines || ""
+      : text(input.address, 500);
   let destination = address?.id || "";
   if (
-    addressLines ||
+    addressLines !== (address?.lines || "") ||
     (!address &&
       [...updates].some(
         ([key, member]) => !existing.has(key) && !member.parent,
@@ -94,10 +119,7 @@ export function saveRecipientFamily(store, subject, input, validateGuest) {
       "address",
       destination,
       household,
-      addressInput(
-        { label, ...(addressLines ? { lines: addressLines } : {}) },
-        address || {},
-      ),
+      addressInput({ label, lines: addressLines }, address || {}),
       address?.version,
     );
   }
@@ -109,7 +131,7 @@ export function saveRecipientFamily(store, subject, input, validateGuest) {
       ...before,
       ...update,
       address: destination,
-      phone: update?.phone || before?.phone || "",
+      phone: update?.phone ?? before?.phone ?? "",
     };
     const next = validateGuest(raw, store, household, before);
     if (

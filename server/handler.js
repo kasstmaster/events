@@ -537,6 +537,10 @@ function eventInput(input, store, household, existing) {
     hideGuestTotals:
       (input.hideGuestTotals ?? existing?.hideGuestTotals) === true,
     customItemsEnabled: input.customItemsEnabled === true,
+    requireMenuSelectionForCustomItems:
+      input.customItemsEnabled === true &&
+      (input.requireMenuSelectionForCustomItems ??
+        existing?.requireMenuSelectionForCustomItems) === true,
     saveCustomItems:
       input.customItemsEnabled === true && input.saveCustomItems === true,
     notes: text(input.notes ?? existing?.notes ?? "", 20000),
@@ -1251,6 +1255,9 @@ export function createHandler({
         hostFamily: hostFamilyMembers(store, household),
         savedMenu: store.list("menu-saved", household),
         tableTemplates: store.list("table-template", household),
+        eventTemplates: store
+          .list("event-template", household)
+          .map(({ id, name }) => ({ id, name })),
         addresses: store.list("address", household),
         templates: templates(compact, household),
       });

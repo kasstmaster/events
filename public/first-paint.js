@@ -108,13 +108,7 @@ export function pageToolbarExtras(
   if (role === "host")
     return [
       ...(eventPage
-        ? [
-            {
-              action: "share-details",
-              label: "Share Invitation",
-              icon: "share",
-            },
-          ]
+        ? [{ action: "print", label: "Print", icon: "print" }]
         : []),
       { action: "settings", label: "Settings", icon: "settings" },
     ];
@@ -131,14 +125,27 @@ export function pageToolbarExtras(
 
 export function pageToolbar(
   event,
-  { role, preview, guestNeedsUsername, recipientGrant, home, create },
+  {
+    role,
+    preview,
+    guestNeedsUsername,
+    recipientGrant,
+    home,
+    create,
+    eventPage = !!event,
+  },
   complete = false,
 ) {
   const render = (items) => {
     if (complete && !preview) {
       if (create) items.push({ action: create, label: "Create", icon: "plus" });
       items.push(
-        ...pageToolbarExtras(role, recipientGrant, guestNeedsUsername, !!event),
+        ...pageToolbarExtras(
+          role,
+          recipientGrant,
+          guestNeedsUsername,
+          eventPage,
+        ),
       );
       if (items[0]?.action === "home") {
         const center = Math.floor((items.length - 1) / 2);
@@ -171,7 +178,17 @@ export function pageToolbar(
       ...(event && !event.invitingHousehold
         ? [{ action: "invite-guests", label: "Invite", icon: "invite" }]
         : []),
-      ...(event ? [{ action: "print", label: "Print", icon: "print" }] : []),
+      ...(eventPage
+        ? [
+            {
+              action: "share-details",
+              label: "Share Invitation",
+              icon: "share",
+            },
+          ]
+        : event
+          ? [{ action: "print", label: "Print", icon: "print" }]
+          : []),
     ]);
   if (role === "admin")
     return render([
