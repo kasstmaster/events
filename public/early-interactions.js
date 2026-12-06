@@ -21,6 +21,7 @@ export function bindEventConfirmations() {
   const popup = "dialog:not(.inline-management)";
   const root = document.documentElement;
   let historyDialog;
+  let closingPopupHistory = false;
   const closesOnBack = (dialog) =>
     dialog.matches?.("dialog:not(.inline-management)");
   document.addEventListener(
@@ -39,6 +40,14 @@ export function bindEventConfirmations() {
   window.addEventListener(
     "popstate",
     (event) => {
+      if (closingPopupHistory) {
+        closingPopupHistory = false;
+        if (!event.state?.gatherPopup && historyDialog?.open) {
+          history.pushState({ ...event.state, gatherPopup: true }, "");
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
       if (event.state?.gatherPopup || !historyDialog?.open) return;
       const dialog = historyDialog;
       historyDialog = null;
@@ -52,7 +61,10 @@ export function bindEventConfirmations() {
     (event) => {
       if (event.target !== historyDialog || historyDialog.open) return;
       historyDialog = null;
-      if (history.state?.gatherPopup) history.back();
+      if (history.state?.gatherPopup) {
+        closingPopupHistory = true;
+        history.back();
+      }
     },
     true,
   );
@@ -132,7 +144,9 @@ export function bindEventConfirmations() {
 
   document.addEventListener(
     "close",
-    (event) => clearLayout(event.target),
+    (event) => {
+      if (!event.target.open) clearLayout(event.target);
+    },
     true,
   );
 
