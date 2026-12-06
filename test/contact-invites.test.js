@@ -533,3 +533,37 @@ test("explicit uninvite removes all answer statuses and claims only in selected 
     409,
   );
 });
+
+test("event plus ones are scoped to selected guests and count toward RSVP totals", async (t) => {
+  const f = await application(t);
+  const host = await f.host("Extras");
+  const guest = await f.guest(host);
+  const event = await f.event(host, []);
+  const invitation = await f.request("/api/host/events/invitations", {
+    method: "POST",
+    cookie: host.cookie,
+    data: {
+      action: "invite",
+      guestIds: [guest.id],
+      plusOnes: [guest.id],
+      events: [{ id: event.id, version: event.version }],
+    },
+  });
+  assert.equal(invitation.status, 200);
+  const record = f.store.get("event", event.id, host.household.id);
+  const plusOne = "plus-one:" + guest.id;
+  assert.equal(f.store.totals(record, host.household.id).invited, 2);
+  const login = await f.guestLogin(host, guest);
+  const response = await f.request("/api/guest/events/" + event.id + "/rsvp", {
+    method: "PUT",
+    cookie: login.cookie,
+    data: {
+      version: 0,
+      attendance: { [guest.id]: "yes", [plusOne]: "yes" },
+      claims: {},
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(f.store.totals(record, host.household.id).attending, 2);
+  assert.equal(response.body.plusOnes, undefined);
+});

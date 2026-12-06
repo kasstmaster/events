@@ -1349,16 +1349,27 @@ try {
     await note.press("Enter");
     await page.keyboard.insertText("Second   line");
     await note.press("ControlOrMeta+a");
-    await form.getByRole("button", { name: "Bold", exact: true }).click();
+    const textToolbar = page.locator(
+      "#appearance-toolbar .information-top-toolbar",
+    );
+    await textToolbar
+      .getByRole("button", { name: "Bold", exact: true })
+      .click();
     assert.ok(await note.locator("b, strong").count());
-    await form.getByRole("button", { name: "Add button", exact: true }).click();
+    await textToolbar
+      .getByRole("button", { name: "Add button", exact: true })
+      .click();
     await form
       .getByLabel("Button label", { exact: true })
       .fill("Open directions");
     await form
       .getByLabel("Button link", { exact: true })
       .fill("https://example.com/directions");
-    await form.getByRole("button", { name: "Add button", exact: true }).click();
+    assert.equal(await textToolbar.count(), 0);
+    await note.focus();
+    await textToolbar
+      .getByRole("button", { name: "Add button", exact: true })
+      .click();
     await form
       .getByRole("button", { name: "Remove button", exact: true })
       .last()
