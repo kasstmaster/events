@@ -146,6 +146,7 @@ export function pageToolbar(
   },
   complete = false,
 ) {
+  const guestEvent = guestEventToolbar(event, role);
   const render = (items) => {
     if (complete && !preview) {
       if (create) items.push({ action: create, label: "Create", icon: "plus" });
@@ -173,7 +174,8 @@ export function pageToolbar(
     return bottom(
       items,
       "Main navigation",
-      guestEventToolbar(event, role) ? eventSummary(event, "guest") : "",
+      guestEvent ? eventSummary(event, "guest") : "",
+      guestEvent ? "guest-event-bottom-toolbar" : "",
     );
   };
   if (preview)
@@ -192,15 +194,9 @@ export function pageToolbar(
       ...(event && !event.invitingHousehold
         ? [{ action: "invite-guests", label: "Invite", icon: "invite" }]
         : []),
-      ...(eventPage
-        ? [
-            {
-              action: "share-details",
-              label: "Evite",
-              icon: "share",
-            },
-          ]
-        : event
+      ...(eventPage && !guestEvent
+        ? [{ action: "share-details", label: "Evite", icon: "share" }]
+        : event && !eventPage
           ? [{ action: "print", label: "Print", icon: "print" }]
           : []),
     ]);
@@ -255,7 +251,7 @@ function eventSummary(event, role) {
           : []),
       ];
   if (!items.length) return "";
-  return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => `<div><strong>${value}</strong><span>${H(label)}</span></div>`).join("")}</div></div>`;
+  return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => `<div data-event-total="${label.toLowerCase().replaceAll(" ", "-")}"><strong>${value}</strong><span>${H(label)}</span></div>`).join("")}</div></div>`;
 }
 
 function orderedInvitations(events) {

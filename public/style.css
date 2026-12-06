@@ -1620,24 +1620,69 @@ body.card-editor-active {
   grid-row: 1;
   justify-self: start;
 }
-.toolbar .event-summary {
-  flex: 0 1 auto;
+#app .toolbar.guest-event-bottom-toolbar.no-print {
+  --guest-toolbar-columns: repeat(3, minmax(0, 1fr)) minmax(44px, 1fr)
+    repeat(3, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: var(--guest-toolbar-columns);
+  grid-template-rows: max(58px, calc(3.7 * var(--toolbar-label-size) + 20px));
+  gap: 0;
+}
+.guest-event-bottom-toolbar > * {
+  grid-row: 1;
+}
+.guest-event-bottom-toolbar .event-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.guest-event-bottom-toolbar .event-summary .totals {
+  display: grid;
+  grid-template-columns: var(--guest-toolbar-columns);
+  align-items: center;
+  height: 100%;
+  gap: 0;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.guest-event-bottom-toolbar .event-summary [data-event-total] {
+  grid-row: 1;
   min-width: 0;
   max-width: 100%;
+  font-size: min(3.8vw, var(--toolbar-label-size));
 }
-.toolbar .event-summary .totals {
-  gap: clamp(6px, 2vw, 18px);
-  margin-inline: 0;
-  justify-content: center;
-  text-align: center;
+.guest-event-bottom-toolbar [data-event-total="attending"] {
+  grid-column: 2;
 }
-.toolbar:has(> .event-summary) {
-  justify-content: center;
-  gap: clamp(6px, 2vw, 20px);
+.guest-event-bottom-toolbar [data-event-total="items-needed"] {
+  grid-column: 3;
 }
-.toolbar:has(> .event-summary) > .nav-control {
-  flex: 0 1 auto;
-  min-width: 44px;
+.guest-event-bottom-toolbar [data-action="print"] {
+  grid-column: 4;
+  align-self: center;
+}
+.guest-event-bottom-toolbar [data-event-total="your-items"] {
+  grid-column: 5;
+}
+.guest-event-bottom-toolbar
+  :is(
+    [data-action="logout"],
+    [data-action="recipient-sign-out"],
+    [data-action="settings"]
+  ) {
+  grid-column: 6;
+}
+.guest-event-bottom-toolbar [data-event-total="invited"] {
+  grid-column: 7;
+  justify-self: end;
+}
+.guest-event-bottom-toolbar
+  :is(
+    [data-action="home"],
+    [data-action="exit-preview"],
+    [data-action="share-details"]
+  ) {
+  grid-column: 1;
 }
 .top-shell .event-summary {
   padding: 4px 0 10px;
@@ -3308,6 +3353,7 @@ body #notice {
   --address-book-inset: 25px;
   --contact-row-inset: 16px;
   --contact-action-width: 44px;
+  --contact-checkbox-width: 22px;
   padding-inline: var(--address-book-inset);
 }
 body .address-book-panel .browse-category {
@@ -3318,6 +3364,28 @@ body .address-book-panel .browse-category {
 }
 body .address-book-panel .browse-row {
   padding-inline: var(--contact-row-inset);
+}
+/* Keep the name column aligned when a contact has fewer available actions. */
+.address-book-panel [data-contact-kind] > .browse-row-actions {
+  display: grid;
+  flex: none;
+  grid-template-columns:
+    var(--contact-checkbox-width)
+    repeat(2, var(--contact-action-width));
+  gap: var(--action-gap);
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > * {
+  grid-row: 1;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .check {
+  grid-column: 1;
+  justify-content: center;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .nav-control {
+  grid-column: 2;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .browse-menu {
+  grid-column: 3;
 }
 .address-book-panel .browse-row-actions > :is(.nav-control, .browse-menu) {
   width: var(--contact-action-width);
@@ -3330,6 +3398,10 @@ label.contact-household-select {
   );
   font-weight: normal;
   text-align: right;
+}
+.contact-household-select input,
+.address-book-panel [data-contact-invite] {
+  margin-inline: 0;
 }
 .contact-household-select input {
   flex: none;
@@ -3606,19 +3678,11 @@ body
   white-space: normal;
   overflow-wrap: anywhere;
 }
-body
-  #app
-  #appearance-toolbar
-  .appearance-actions
-  > [data-action="appearance-save"] {
+body :is(#app, #editor) .editor-actions > [data-editor-command="save"] {
   background: #166534;
   color: #fff;
 }
-body
-  #app
-  #appearance-toolbar
-  .appearance-actions
-  > [data-action="appearance-cancel"] {
+body :is(#app, #editor) .editor-actions > [data-editor-command="cancel"] {
   background: #991b1b;
   color: #fff;
 }
@@ -3902,22 +3966,24 @@ body
   justify-content: flex-end;
   gap: 8px;
 }
+#app:has(#appearance-toolbar .editor-actions)
+  :is(
+    #main .editor-actions,
+    #top-navigation .editor-actions,
+    .event-role-preview-control
+  ),
 #main:has(.editor-actions) .event-role-preview-control,
 body:has(dialog[open] .editor-actions) .event-role-preview-control {
   display: none;
 }
-dialog .editor-actions {
-  position: sticky;
-  top: 0;
-  right: auto;
-  max-width: none;
-  padding: 8px var(--dialog-padding, 16px);
-  background: var(--panel);
-  order: -1;
-}
-dialog form:has(> .editor-actions) {
-  display: flex;
-  flex-direction: column;
+body:has(> dialog[open] .editor-actions) #app .editor-actions,
+#app:has(#main .editor-actions) #top-navigation .editor-actions,
+#app:has(.event-layout-editor)
+  :is(#top-navigation, .settings-details)
+  .editor-actions,
+#app:has([data-template-save-confirm]) #top-navigation .editor-actions,
+form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
+  display: none;
 }
 .event-role-preview-control span {
   min-width: 0;
