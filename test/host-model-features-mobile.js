@@ -1421,6 +1421,13 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
+    const print = q.locator(".toolbar [data-action=print]");
+    await print.waitFor();
+    const initialPrint = await print.boundingBox();
+    assert.ok(
+      Math.abs(initialPrint.x + initialPrint.width / 2 - width / 2) < 1,
+    );
+
     await q
       .locator(".top-shell .event-household-name")
       .getByText("Synthetic Household", { exact: true })
@@ -1709,6 +1716,26 @@ try {
         .getByText("Attending", { exact: true })
         .waitFor();
       assert.equal(await q.locator(".top-shell .event-summary").count(), 0);
+      const currentPrint = await print.boundingBox();
+      assert.ok(
+        Math.abs(currentPrint.x + currentPrint.width / 2 - width / 2) < 1,
+      );
+      const summary = q.locator(".toolbar .event-summary");
+      await summary.evaluate((node) => {
+        node.style.display = "none";
+      });
+      assert.deepEqual(await print.boundingBox(), currentPrint);
+      await summary.evaluate((node) => {
+        node.style.removeProperty("display");
+      });
+      const invited = await q
+        .locator('.toolbar [data-event-total="invited"]')
+        .boundingBox();
+      const signOut = await q
+        .locator('.toolbar [data-action="recipient-sign-out"]')
+        .boundingBox();
+      assert.ok(invited.x >= signOut.x + signOut.width - 1);
+
       assert.equal(
         store.get("response", empty.id + ":" + guest.id, host.household)
           .attendance[guest.id],

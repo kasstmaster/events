@@ -1620,24 +1620,69 @@ body.card-editor-active {
   grid-row: 1;
   justify-self: start;
 }
-.toolbar .event-summary {
-  flex: 0 1 auto;
+#app .toolbar.guest-event-bottom-toolbar.no-print {
+  --guest-toolbar-columns: repeat(3, minmax(0, 1fr)) minmax(44px, 1fr)
+    repeat(3, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: var(--guest-toolbar-columns);
+  grid-template-rows: max(58px, calc(3.7 * var(--toolbar-label-size) + 20px));
+  gap: 0;
+}
+.guest-event-bottom-toolbar > * {
+  grid-row: 1;
+}
+.guest-event-bottom-toolbar .event-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.guest-event-bottom-toolbar .event-summary .totals {
+  display: grid;
+  grid-template-columns: var(--guest-toolbar-columns);
+  align-items: center;
+  height: 100%;
+  gap: 0;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.guest-event-bottom-toolbar .event-summary [data-event-total] {
+  grid-row: 1;
   min-width: 0;
   max-width: 100%;
+  font-size: min(3.8vw, var(--toolbar-label-size));
 }
-.toolbar .event-summary .totals {
-  gap: clamp(6px, 2vw, 18px);
-  margin-inline: 0;
-  justify-content: center;
-  text-align: center;
+.guest-event-bottom-toolbar [data-event-total="attending"] {
+  grid-column: 2;
 }
-.toolbar:has(> .event-summary) {
-  justify-content: center;
-  gap: clamp(6px, 2vw, 20px);
+.guest-event-bottom-toolbar [data-event-total="items-needed"] {
+  grid-column: 3;
 }
-.toolbar:has(> .event-summary) > .nav-control {
-  flex: 0 1 auto;
-  min-width: 44px;
+.guest-event-bottom-toolbar [data-action="print"] {
+  grid-column: 4;
+  align-self: center;
+}
+.guest-event-bottom-toolbar [data-event-total="your-items"] {
+  grid-column: 5;
+}
+.guest-event-bottom-toolbar
+  :is(
+    [data-action="logout"],
+    [data-action="recipient-sign-out"],
+    [data-action="settings"]
+  ) {
+  grid-column: 6;
+}
+.guest-event-bottom-toolbar [data-event-total="invited"] {
+  grid-column: 7;
+  justify-self: end;
+}
+.guest-event-bottom-toolbar
+  :is(
+    [data-action="home"],
+    [data-action="exit-preview"],
+    [data-action="share-details"]
+  ) {
+  grid-column: 1;
 }
 .top-shell .event-summary {
   padding: 4px 0 10px;
