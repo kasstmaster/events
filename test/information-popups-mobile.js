@@ -68,6 +68,7 @@ async function page(cookie, width) {
   return { context, page };
 }
 async function highlight(page) {
+  await page.locator("[data-information-input]").focus();
   await page.locator("[data-information-input]").evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -136,9 +137,11 @@ try {
       name: "Information formatting",
       exact: true,
     });
+    assert.equal(await tools.count(), 0);
+    await p.locator("[data-information-input]").focus();
     await tools
       .getByRole("button", { name: "Pop-up text", exact: true })
-      .waitFor({ state: "visible" });
+      .waitFor();
     await tools
       .getByRole("button", { name: "Add link", exact: true })
       .waitFor({ state: "visible" });
@@ -182,8 +185,8 @@ try {
     const formatPopup = width === 1280;
     if (formatPopup) {
       await popupInput.press("Control+a");
-      await popupInput
-        .locator("..")
+      const formatToolbar = p.locator(".information-top-toolbar");
+      await formatToolbar
         .getByRole("button", { name: "Bold", exact: true })
         .click();
       const bold = popupInput.locator("b, strong").first();
@@ -192,13 +195,13 @@ try {
         "700",
       );
       const popupEditor = popupInput.locator("..");
-      await popupEditor
+      await formatToolbar
         .getByRole("button", { name: "Add two columns" })
         .click();
       const columns = popupInput.locator("[data-information-column]");
       await columns.first().click();
       const chooser = p.waitForEvent("filechooser");
-      await popupEditor.getByRole("button", { name: "Add image" }).click();
+      await formatToolbar.getByRole("button", { name: "Add image" }).click();
       await (
         await chooser
       ).setFiles({
@@ -223,7 +226,7 @@ try {
         getSelection().removeAllRanges();
         getSelection().addRange(range);
       });
-      await popupEditor
+      await formatToolbar
         .getByRole("button", { name: "Add link", exact: true })
         .click();
       await popupEditor

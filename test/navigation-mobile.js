@@ -1788,10 +1788,14 @@ try {
   }
   for (const label of ["Bold", "Italic", "Underline"]) {
     await selectInformation("Bring a jacket.");
-    await richField.getByRole("button", { name: label, exact: true }).click();
+    await p
+      .locator(".information-top-toolbar")
+      .getByRole("button", { name: label, exact: true })
+      .click();
   }
   await selectInformation("Email the host");
-  await richField
+  await p
+    .locator(".information-top-toolbar")
     .getByRole("button", { name: "Add link", exact: true })
     .click();
   await richField

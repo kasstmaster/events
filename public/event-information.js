@@ -466,9 +466,77 @@ function applyTextSize(editor, range, size) {
 
 export function bindInformationEditor(
   doc = document,
-  { showPopup, readImage } = {},
+  { showPopup, readImage, changedToolbar = () => {} } = {},
 ) {
   const ranges = new WeakMap();
+  let toolbar, activeField;
+  const hideToolbar = () => {
+    if (!toolbar) return;
+    toolbar.remove();
+    toolbar = activeField = null;
+    changedToolbar();
+  };
+  const fieldFor = (control) =>
+    control.closest("[data-information-editor]") ||
+    (toolbar?.contains(control) ? activeField : null);
+  const showToolbar = (editor) => {
+    const field = editor.closest("[data-information-editor]");
+    if (field === activeField && toolbar?.isConnected) return;
+    hideToolbar();
+    const template = field?.querySelector(
+      ":scope > [data-information-toolbar]",
+    );
+    const dialog = editor.closest("dialog[open]:not(.inline-management)");
+    const mount = dialog || doc.querySelector("#appearance-toolbar");
+    if (!template || !mount) return;
+    activeField = field;
+    toolbar = doc.createElement("div");
+    toolbar.className = "information-top-toolbar no-print";
+    toolbar.append(template.content.cloneNode(true));
+    const addButton = toolbar.querySelector(
+      '[data-action="event-page-button-add"]',
+    );
+    if (addButton)
+      addButton.disabled =
+        field.closest("form").querySelector("[data-event-page-buttons]")
+          .childElementCount >= 10;
+    if (dialog) mount.prepend(toolbar);
+    else mount.append(toolbar);
+    changedToolbar();
+  };
+  const updateToolbar = (event) => {
+    const editor = event.target.closest?.("[data-rich-text-input]");
+    if (editor?.closest("[data-information-editor]")) showToolbar(editor);
+    else if (
+      toolbar &&
+      !toolbar.contains(event.target) &&
+      !(
+        activeField?.contains(event.target) &&
+        event.target.closest?.(
+          "[data-information-links], [data-information-popups], [data-information-image-controls]",
+        )
+      )
+    )
+      hideToolbar();
+  };
+  doc.addEventListener("focusin", updateToolbar);
+  doc.addEventListener("pointerdown", updateToolbar, true);
+  const observer = new MutationObserver(() => {
+    if (
+      activeField &&
+      (!activeField.isConnected ||
+        !toolbar.isConnected ||
+        activeField.closest("[hidden]"))
+    )
+      hideToolbar();
+  });
+  observer.observe(doc.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
+
   const selectedRange = (editor) => {
     const selection = doc.getSelection();
     if (
@@ -561,7 +629,7 @@ export function bindInformationEditor(
     }
     const button = event.target.closest?.("[data-information-layout-action]");
     if (!button) return;
-    const owner = button.closest("[data-information-editor]");
+    const owner = fieldFor(button);
     const editor = editorFor(owner);
     const action = button.dataset.informationLayoutAction;
     const range = selectedRange(editor) || ranges.get(editor);
@@ -635,8 +703,11 @@ export function bindInformationEditor(
     const file = input.files[0];
     input.value = "";
     input.setAttribute("aria-busy", "true");
-    const add = field.querySelector('[data-information-layout-action="image"]');
-    add.disabled = true;
+    const add =
+      activeField === field
+        ? toolbar?.querySelector('[data-information-layout-action="image"]')
+        : null;
+    if (add) add.disabled = true;
     try {
       let source = await readImage({ files: [file] });
       if (file.size > imageFileLimit) {
@@ -680,7 +751,7 @@ export function bindInformationEditor(
       errorFor(field).textContent = problem.message;
     } finally {
       input.removeAttribute("aria-busy");
-      add.disabled = false;
+      if (add) add.disabled = false;
     }
   });
 
@@ -800,8 +871,9 @@ export function bindInformationEditor(
     const button = event.target.closest("[data-information-action]");
     if (!button) return;
     event.preventDefault();
-    const field = button.closest("[data-information-editor]"),
-      editor = field.querySelector(":scope > [data-rich-text-input]"),
+    const field = fieldFor(button);
+    if (!field) return;
+    const editor = field.querySelector(":scope > [data-rich-text-input]"),
       controls = field.querySelector(":scope > [data-information-links]"),
       input = controls?.querySelector("input"),
       error = field.querySelector(":scope > [data-information-error]"),
@@ -957,9 +1029,9 @@ export function bindInformationEditor(
   doc.addEventListener("change", (event) => {
     const control = event.target.closest("[data-information-format]");
     if (!control?.value) return;
-    const editor = control
-      .closest("[data-information-editor]")
-      .querySelector(":scope > [data-rich-text-input]");
+    const field = fieldFor(control);
+    if (!field) return;
+    const editor = editorFor(field);
     const liveRange = selectedRange(editor);
     const range =
       liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);

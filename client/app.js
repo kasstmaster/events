@@ -89,6 +89,7 @@ bindBrowseMenus();
 bindEventConfirmations();
 bindInformationEditor(document, {
   readImage: fileData,
+  changedToolbar: () => requestAnimationFrame(measureChrome),
   showPopup: (title, text) =>
     modal(
       title,
@@ -2295,9 +2296,13 @@ function contactEventPicker() {
   );
 }
 function openContactEventPicker() {
+  const selected = contactSelectionTargets();
+  const adults = state.data.guests.filter(
+    (guest) => selected.has(guest.id) && !guest.parent && !guest.plusOne,
+  );
   modal(
     C("Select an Event"),
-    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`<label class="check"><input type="checkbox" data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}" ${contactEventSelection.has(event.id) ? "checked" : ""}>${escape(event.title)}</label>`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div><p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
+    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`<label class="check"><input type="checkbox" data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}" ${contactEventSelection.has(event.id) ? "checked" : ""}>${escape(event.title)}</label>`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div>${!contactUninvite && adults.length ? ui`<fieldset><legend>${C("Allow a plus one")}</legend>${adults.map((guest) => ui`<label class="check"><input type="checkbox" data-invite-plus-one value="${escape(guest.id)}">${escape(fullName(guest))}</label>`).join("")}</fieldset>` : ""}<p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
     "",
     C("Save"),
     true,
@@ -2754,8 +2759,9 @@ function informationEditor(
   label = "Information text",
   popup = false,
   secondary = false,
+  actions = "",
 ) {
-  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><div class="row information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${[
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${[
     ["bold", "Bold"],
     ["italic", "Italic"],
     ["underline", "Underline"],
@@ -2773,7 +2779,7 @@ function informationEditor(
     )
     .join(
       "",
-    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="row information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button></div><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="appearance-actions information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button>${actions}</div></template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -2942,8 +2948,18 @@ function recipientRSVPPage() {
             const name = fullName(member);
             const response = draft.attendance[member.id];
             return ui`<div class="panel" role="group" aria-label="${escape(name)}"><strong>${escape(name)}</strong><div class="row">${[
-              ["yes", "Accepts with pleasure"],
-              ["no", "Declines with regret"],
+              [
+                "yes",
+                member.plusOneFor
+                  ? "Bringing a plus one"
+                  : "Accepts with pleasure",
+              ],
+              [
+                "no",
+                member.plusOneFor
+                  ? "Not bringing a plus one"
+                  : "Declines with regret",
+              ],
             ]
               .map(
                 ([choice, label]) =>
@@ -2978,14 +2994,28 @@ function rsvp(event = selectedEvent(), manual = false) {
   render();
   window.scrollTo(0, 0);
 }
-function hostFamilyList(people, attendance = {}) {
+function hostFamilyList(people, attendance = {}, notes) {
   if (!people.length) return "";
-  return ui`<section class="rsvp-household host-family"><h3>${C("Your family")}</h3>${people.map((person) => ui`<div class="rsvp-person"><span>${escape(fullName(person))}<small>${attendance[person.id] === "yes" ? C("Attending") : attendance[person.id] === "no" ? C("Not attending") : C("Not recorded")}</small></span></div>`).join("")}${button("host-family-rsvp", H("RSVP for your family"))}</section>`;
+  return ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(notes)}${people.map((person) => ui`<div class="rsvp-person"><span>${escape(fullName(person))}<small>${attendance[person.id] === "yes" ? C("Attending") : attendance[person.id] === "no" ? C("Not attending") : C("Not recorded")}</small></span>${button("host-family-rsvp", H("RSVP"), `data-id="${escape(person.id)}" aria-label="${H("RSVP")} · ${escape(fullName(person))}"`)}</div>`).join("")}</section>`;
 }
 async function dashboard() {
   const e = selectedEvent(),
     d = await api(`/api/host/events/${e.id}/dashboard`),
     attendance = Object.assign({}, ...d.responses.map((r) => r.attendance));
+  const plusOnes = new Set(d.event.plusOnes || []);
+  const withPlusOnes = (people) =>
+    people.flatMap((person) =>
+      plusOnes.has(person.id)
+        ? [
+            person,
+            {
+              id: "plus-one:" + person.id,
+              first: "Plus one for " + fullName(person),
+              plusOneFor: person.id,
+            },
+          ]
+        : [person],
+    );
   modal(
     C("RSVP dashboard"),
     ui`<p>${escape(e.title)}</p><div class="rsvp-totals">${[
@@ -2996,7 +3026,7 @@ async function dashboard() {
     ]
       .map(([status, label]) => {
         const people = [
-          ...d.guests,
+          ...withPlusOnes(d.guests),
           ...(status === "yes" || d.event.familyInvited
             ? d.hostFamily || []
             : []),
@@ -3005,11 +3035,18 @@ async function dashboard() {
       })
       .join(
         "",
-      )}</div>${hostFamilyList(d.hostFamily || [], attendance)}<ul class="browse-rows rsvp-households">${
+      )}</div>${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.people.map((g) => ui`<div class="rsvp-person"><span>${escape(fullName(g))}${eventHouseholdID(g.inviteCode)}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.id}"`)}</div>`).join("")}</li>`,
+            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.address ? ui`${notePencil(group.address)}${householdNotes(group.address)}` : ""}${withPlusOnes(
+              group.people,
+            )
+              .map(
+                (g) =>
+                  ui`<div class="rsvp-person"><span>${escape(fullName(g))}${eventHouseholdID(g.inviteCode)}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.plusOneFor || g.id}"`)}</div>`,
+              )
+              .join("")}</li>`,
         )
         .join("") || M("<li>No invited guests.</li>")
     }</ul><h3>Potluck & drinks</h3>${d.menu.map((item) => ui`<div class="menu-item"><strong>${escape(item.name)}</strong><span>${item.claimed} / ${item.quantity} · ${Math.max(0, item.quantity - item.claimed)} remaining</span></div>`).join("")}<h3>Custom menu items</h3><ul>${d.responses.flatMap((r) => (r.customItems || []).map((i) => ui`<li>${escape(r.hostFamily ? C("Your family") : fullName(d.guests.find((g) => g.id === r.guest)))}: ${escape(i.name)} × ${i.quantity}</li>`)).join("") || "<li>No custom items.</li>"}</ul><h3>Who’s bringing what</h3><ul>${
@@ -3027,7 +3064,7 @@ async function dashboard() {
               .join(", ")}</li>`,
         )
         .join("") || M("<li>No items claimed yet.</li>")
-    }</ul><h3>Private household notes</h3>${(d.addresses || []).map((a) => ui`<section><div class="address-title-row"><strong>${escape(a.label)}</strong>${notePencil(a)}</div>${householdNotes(a)}</section>`).join("")}${button("refresh-dashboard", H("Refresh totals"))}`,
+    }</ul>${button("refresh-dashboard", H("Refresh totals"))}`,
   );
 }
 async function copyHouseholdLink() {
@@ -4213,6 +4250,11 @@ async function runAction(target) {
         );
         if (!events.length || !contactSelectionTargets().size) return;
         const uninvite = contactUninvite;
+        const plusOnes = [
+          ...document.querySelectorAll(
+            "#editor [data-invite-plus-one]:checked",
+          ),
+        ].map((input) => input.value);
         const invitationHousehold = state.data.household.id;
         if (
           uninvite &&
@@ -4234,6 +4276,7 @@ async function runAction(target) {
             method: "POST",
             data: {
               action: uninvite ? "uninvite" : "invite",
+              ...(!uninvite ? { plusOnes } : {}),
               guestIds: [...contactSelectionTargets()].map(
                 (id) =>
                   addressBookFamilyMembers().find((member) => member.id === id)
@@ -4258,9 +4301,11 @@ async function runAction(target) {
                 : C("Selected guests were not invited. No messages were sent.")
               : result.added
                 ? C("Guests invited. No messages were sent.")
-                : C(
-                    "Selected guests are already invited. No messages were sent.",
-                  ),
+                : result.plusOnesAdded
+                  ? C("Plus ones added. No messages were sent.")
+                  : C(
+                      "Selected guests are already invited. No messages were sent.",
+                    ),
           );
         } catch (error) {
           if (
@@ -4888,7 +4933,8 @@ async function runAction(target) {
       const projection = await api(
         `/api/host/events/${selectedEvent().id}/family-rsvp`,
       );
-      rsvp(projection, true);
+      const members = projection.members.filter((member) => member.id === key);
+      if (members.length) rsvp({ ...projection, members }, true);
       return;
     }
     if (action === "manual-rsvp") {
@@ -5044,7 +5090,7 @@ async function runAction(target) {
         const e = selectedEvent();
         modal(
           C("Choose an invited guest"),
-          hostFamilyList(state.data.hostFamily || []) +
+          hostFamilyList(e.members || []) +
             householdGroups(
               state.data.guests.filter((g) => e.invited.includes(g.id)),
               state.data.addresses,

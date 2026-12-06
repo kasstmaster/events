@@ -233,7 +233,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       .nth(1);
     await message.fill("Please read before opening the registry.");
     await message.press("Control+a");
-    const formatting = message.locator("..");
+    const formatting = alpha.page.locator(".information-top-toolbar");
     await formatting.getByRole("button", { name: "Bold", exact: true }).click();
     await formatting
       .getByRole("button", { name: "Italic", exact: true })

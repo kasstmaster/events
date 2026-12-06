@@ -43,6 +43,7 @@ function changeEventInvitations(
   expected,
   uninvite,
   validateInvited,
+  plusOnes = [],
 ) {
   if (event.version !== expected)
     fail(
@@ -131,6 +132,25 @@ function changeEventInvitations(
     allowRecordedRemovals: uninvite,
   });
   const retained = new Set(invited);
+  const previousPlusOnes = event.plusOnes || [];
+  if (
+    plusOnes.some((key) => {
+      const guest = store.get("guest", key, household);
+      return (
+        !selected.has(key) ||
+        !available.has(key) ||
+        guest?.parent ||
+        guest?.plusOne
+      );
+    })
+  )
+    fail(400, "Choose plus ones for selected adult guests.");
+  const nextPlusOnes = [...new Set([...previousPlusOnes, ...plusOnes])].filter(
+    (key) => retained.has(key),
+  );
+  const plusOnesAdded = nextPlusOnes.filter(
+    (key) => !previousPlusOnes.includes(key),
+  ).length;
   const removed = new Set(event.invited.filter((key) => !retained.has(key)));
   if (removed.size)
     for (const response of store
@@ -190,7 +210,9 @@ function changeEventInvitations(
   const changed =
     Math.abs(invited.length - event.invited.length) + familyChanged;
   const saved =
-    changed || selectedFamily.length
+    changed ||
+    selectedFamily.length ||
+    nextPlusOnes.length !== previousPlusOnes.length
       ? store.put(
           "event",
           event.id,
@@ -198,6 +220,9 @@ function changeEventInvitations(
           {
             ...event,
             invited,
+            ...(nextPlusOnes.length || event.plusOnes
+              ? { plusOnes: nextPlusOnes }
+              : {}),
             ...(selectedFamily.length ? { familyInvited } : {}),
           },
           expected,
@@ -207,6 +232,7 @@ function changeEventInvitations(
     id: saved.id,
     version: saved.version,
     [uninvite ? "removed" : "added"]: changed,
+    ...(plusOnesAdded ? { plusOnesAdded } : {}),
   };
 }
 export async function featureAPI({
@@ -369,6 +395,10 @@ export async function featureAPI({
     invitationTargets(input);
     if (
       !["invite", "uninvite"].includes(input.action) ||
+      (input.plusOnes !== undefined &&
+        (input.action !== "invite" ||
+          !Array.isArray(input.plusOnes) ||
+          input.plusOnes.length > input.guestIds.length)) ||
       !Array.isArray(input.events) ||
       !input.events.length ||
       input.events.length > 100 ||
@@ -392,6 +422,7 @@ export async function featureAPI({
           event.version,
           input.action === "uninvite",
           validateInvited,
+          input.plusOnes,
         ),
       ),
     );
@@ -399,6 +430,14 @@ export async function featureAPI({
       events: results,
       added: results.reduce((n, e) => n + (e.added || 0), 0),
       removed: results.reduce((n, e) => n + (e.removed || 0), 0),
+      ...(input.plusOnes?.length
+        ? {
+            plusOnesAdded: results.reduce(
+              (n, e) => n + (e.plusOnesAdded || 0),
+              0,
+            ),
+          }
+        : {}),
     });
     return true;
   }

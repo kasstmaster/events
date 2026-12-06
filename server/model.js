@@ -920,8 +920,14 @@ export class Store {
     );
     return event.invited.filter((key) => !inactive.has(key));
   }
-  eventResponses(event, household) {
+  eventAttendanceIds(event, household) {
     const invited = new Set(this.activeEventInvitees(event, household));
+    for (const id of event.plusOnes || [])
+      if (invited.has(id)) invited.add("plus-one:" + id);
+    return invited;
+  }
+  eventResponses(event, household) {
+    const invited = this.eventAttendanceIds(event, household);
     return this.list("response", household)
       .filter(
         (response) =>
@@ -949,7 +955,7 @@ export class Store {
       : family;
   }
   totals(event, household) {
-    const invited = new Set(this.activeEventInvitees(event, household));
+    const invited = this.eventAttendanceIds(event, household);
     const answers = this.eventResponses(event, household);
     const attendance = Object.assign({}, ...answers.map((r) => r.attendance));
     const familyResponse = this.get(
@@ -998,25 +1004,36 @@ export class Store {
         !g.deceased && g.parent === guest.id && event.invited.includes(g.id),
     );
     const members = [guest, ...children];
+    if (event.plusOnes?.includes(guest.id))
+      members.push({
+        id: "plus-one:" + guest.id,
+        first:
+          "Plus one for " + [guest.first, guest.last].filter(Boolean).join(" "),
+        plusOneFor: guest.id,
+      });
     const response = this.get(
       "response",
       `${event.id}:${guest.id}`,
       session.household,
     );
-    const { invited, notes, reminders, familyInvited, ...safe } = event;
+    const { invited, notes, reminders, familyInvited, plusOnes, ...safe } =
+      event;
     return {
       ...safe,
       totals: this.guestTotals(event, session.household),
       menu: this.menuView(event, session.household),
       foodAllergies: eventFoodAllergies(this, event, session.household),
-      members: members.map(({ id, first, last, suffix, parent, plusOne }) => ({
-        ...(plusOne ? { plusOne: true } : {}),
-        id,
-        first,
-        last,
-        suffix,
-        parent,
-      })),
+      members: members.map(
+        ({ id, first, last, suffix, parent, plusOne, plusOneFor }) => ({
+          ...(plusOne ? { plusOne: true } : {}),
+          ...(plusOneFor ? { plusOneFor } : {}),
+          id,
+          first,
+          last,
+          suffix,
+          parent,
+        }),
+      ),
       response: response
         ? {
             ...response,
@@ -1032,7 +1049,8 @@ export class Store {
     };
   }
   hostFamilyEvent(event, household) {
-    const { invited, notes, reminders, familyInvited, ...safe } = event;
+    const { invited, notes, reminders, familyInvited, plusOnes, ...safe } =
+      event;
     return {
       ...safe,
       hostFamily: true,
@@ -1090,6 +1108,9 @@ export class Store {
           fail(400, "Choose attendance for each invited person.");
         attendance[member.id] = choice;
       }
+      for (const member of members)
+        if (member.plusOneFor && attendance[member.plusOneFor] === "no")
+          attendance[member.id] = "no";
       if (
         !input.claims ||
         typeof input.claims !== "object" ||

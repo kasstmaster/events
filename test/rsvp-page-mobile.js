@@ -109,7 +109,8 @@ try {
     await p.locator(".host-family").waitFor();
     assert.equal(await p.locator(".host-family .rsvp-person").count(), 2);
     await p
-      .getByRole("button", { name: "RSVP for your family", exact: true })
+      .locator(".host-family [data-action=host-family-rsvp]")
+      .first()
       .click();
     const form = p.locator('main form[data-form="rsvp"]');
     await form.waitFor();
@@ -117,10 +118,13 @@ try {
     const roster = (
       await api(`/api/host/events/${event.id}/family-rsvp`, undefined, owner)
     ).body;
-    for (const member of roster.members)
-      await form
-        .locator(`[name="attendance:${member.id}"]`)
-        .selectOption("yes");
+    await form
+      .locator(`[name="attendance:${roster.members[0].id}"]`)
+      .selectOption("yes");
+    assert.equal(
+      await form.locator(`[name="attendance:${roster.members[1].id}"]`).count(),
+      0,
+    );
     await form.getByLabel("Quantity for Salad").fill("1");
     assert.equal(
       await p.evaluate(
@@ -165,6 +169,16 @@ try {
     await p.locator('.toolbar [data-action="home"]').click();
     await p.getByRole("button", { name: "RSVPs", exact: true }).click();
     await p.getByText("Your family: Salad × 1", { exact: true }).waitFor();
+    await p
+      .locator(".host-family [data-action=host-family-rsvp]")
+      .nth(1)
+      .click();
+    await form
+      .locator(`[name="attendance:${roster.members[1].id}"]`)
+      .selectOption("yes");
+    await form.getByRole("button", { name: "RSVP", exact: true }).click();
+    await p.locator(".event-hero").waitFor();
+
     const g = await device(guest, width),
       q = g.page;
     q.on("pageerror", () => errors.push("script-error"));

@@ -4014,3 +4014,20 @@ form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
 .evite-message {
   white-space: pre-wrap;
 }
+
+.information-top-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+}
+.information-top-toolbar .information-formatting {
+  display: flex;
+  flex-wrap: wrap;
+}
+dialog > .information-top-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+}
