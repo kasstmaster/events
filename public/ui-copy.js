@@ -205,7 +205,6 @@ export const copyCatalog = [
   "Child workspace access cannot become host access.",
   "Children",
   "Children can add and check off items.",
-  "Children must attend with their designated adult.",
   "Children require child access; adults require adult access.",
   "Children saved.",
   "Choose Create event to plan your first gathering.",

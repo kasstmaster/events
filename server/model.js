@@ -580,7 +580,7 @@ export class Store {
       const applyMode = input.applyAppearanceMode === true;
       if (applyMode && input.appearanceMode === undefined)
         fail(400, "Choose an appearance mode.");
-      const nextDesign = design(input.design);
+      const nextDesign = design(input.design ?? existing.design);
       const before = resolveUI(
         this.get("ui", "defaults", "platform"),
         { design: existing.ui?.design },
@@ -635,7 +635,7 @@ export class Store {
         household,
         household,
         {
-          name: text(input.name, 100, true),
+          name: text(input.name ?? existing.name, 100, true),
           slug: existing.slug,
           logo: image(input.logo ?? existing.logo ?? ""),
           logoRequested:
@@ -942,6 +942,12 @@ export class Store {
             },
       );
   }
+  invitedHostFamily(event, household) {
+    const family = hostFamilyMembers(this, household);
+    return event.familyInvited
+      ? family.filter(({ id }) => event.familyInvited.includes(id))
+      : family;
+  }
   totals(event, household) {
     const invited = new Set(this.activeEventInvitees(event, household));
     const answers = this.eventResponses(event, household);
@@ -951,15 +957,25 @@ export class Store {
       `${event.id}:host-family`,
       household,
     );
+    const family = this.invitedHostFamily(event, household);
     return {
-      invited: invited.size,
+      invited: invited.size + (event.familyInvited ? family.length : 0),
       attending:
         [...invited].filter((key) => attendance[key] === "yes").length +
-        hostFamilyMembers(this, household).filter(
+        family.filter(
           (member) => familyResponse?.attendance[member.id] === "yes",
         ).length,
-      declined: [...invited].filter((key) => attendance[key] === "no").length,
-      noResponse: [...invited].filter((key) => !attendance[key]).length,
+      declined:
+        [...invited].filter((key) => attendance[key] === "no").length +
+        (event.familyInvited
+          ? family.filter(({ id }) => familyResponse?.attendance[id] === "no")
+              .length
+          : 0),
+      noResponse:
+        [...invited].filter((key) => !attendance[key]).length +
+        (event.familyInvited
+          ? family.filter(({ id }) => !familyResponse?.attendance[id]).length
+          : 0),
     };
   }
   menuView(event, household) {
@@ -987,7 +1003,7 @@ export class Store {
       `${event.id}:${guest.id}`,
       session.household,
     );
-    const { invited, notes, reminders, ...safe } = event;
+    const { invited, notes, reminders, familyInvited, ...safe } = event;
     return {
       ...safe,
       totals: this.guestTotals(event, session.household),
@@ -1016,11 +1032,11 @@ export class Store {
     };
   }
   hostFamilyEvent(event, household) {
-    const { invited, notes, reminders, ...safe } = event;
+    const { invited, notes, reminders, familyInvited, ...safe } = event;
     return {
       ...safe,
       hostFamily: true,
-      members: hostFamilyMembers(this, household),
+      members: this.invitedHostFamily(event, household),
       totals: this.totals(event, household),
       menu: this.menuView(event, household),
       response: this.get("response", `${event.id}:host-family`, household) || {
@@ -1051,7 +1067,7 @@ export class Store {
       )
         fail(409, "The RSVP deadline has passed. Responses are closed.");
       const members = hostFamily
-          ? hostFamilyMembers(this, session.household)
+          ? this.invitedHostFamily(current, session.household)
           : this.guestEvent(current, session).members,
         allowed = new Set(members.map((m) => m.id));
       if (
@@ -1074,13 +1090,6 @@ export class Store {
           fail(400, "Choose attendance for each invited person.");
         attendance[member.id] = choice;
       }
-      if (
-        (hostFamily
-          ? !members.some((m) => !m.parent && attendance[m.id] === "yes")
-          : attendance[session.guest] !== "yes") &&
-        members.some((m) => m.parent && attendance[m.id] === "yes")
-      )
-        fail(400, "Children must attend with their designated adult.");
       if (
         !input.claims ||
         typeof input.claims !== "object" ||

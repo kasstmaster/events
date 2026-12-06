@@ -1600,6 +1600,34 @@ body.card-editor-active {
 .top-shell .app-topbar .browse-heading h1 {
   font-size: calc(var(--title-size) * 0.75);
 }
+.guest-event-toolbar .top-primary {
+  display: grid;
+  grid-template-columns: minmax(32px, 1fr) minmax(0, 4fr) minmax(32px, 1fr);
+}
+.event-household-name {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.guest-event-toolbar #top-navigation {
+  grid-column: 3;
+  grid-row: 1;
+}
+.guest-event-toolbar #top-navigation .app-topbar > [data-action="page-back"] {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.toolbar .event-summary {
+  flex: 2;
+  min-width: 0;
+  container-type: inline-size;
+}
+.toolbar .event-summary .totals {
+  text-align: center;
+}
 .top-shell .event-summary {
   padding: 4px 0 10px;
 }
@@ -2100,6 +2128,13 @@ body :is(#app, #editor) .event-overview > p.muted {
 .event-toolbar #top-navigation {
   flex: 0 0 auto;
   margin-left: auto;
+}
+.event-toolbar #top-navigation:has(.app-topbar > [data-action="page-back"]),
+.event-toolbar #top-navigation .app-topbar:has(> [data-action="page-back"]) {
+  display: contents;
+}
+.event-toolbar #top-navigation .app-topbar > [data-action="page-back"] {
+  order: -1;
 }
 .event-toolbar .browse-heading {
   display: none;
@@ -2617,8 +2652,9 @@ body #app .contacts-select-event {
   overflow-wrap: anywhere;
 }
 
-.address-book-family .address-title-content > button {
+.address-family-icon {
   justify-self: center;
+  object-fit: contain;
 }
 .address-book-family .address-guest-id {
   white-space: normal;
@@ -3857,7 +3893,7 @@ body
   }
 }
 
-.event-role-preview-control {
+:is(.event-role-preview-control, .editor-actions) {
   position: fixed;
   top: calc(var(--top-height, 110px) + 8px);
   right: max(12px, env(safe-area-inset-right));
@@ -3868,6 +3904,23 @@ body
   justify-content: flex-end;
   gap: 8px;
 }
+#main:has(.editor-actions) .event-role-preview-control,
+body:has(dialog[open] .editor-actions) .event-role-preview-control {
+  display: none;
+}
+dialog .editor-actions {
+  position: sticky;
+  top: 0;
+  right: auto;
+  max-width: none;
+  padding: 8px var(--dialog-padding, 16px);
+  background: var(--panel);
+  order: -1;
+}
+dialog form:has(> .editor-actions) {
+  display: flex;
+  flex-direction: column;
+}
 .event-role-preview-control span {
   min-width: 0;
   padding: 4px 8px;
@@ -3876,7 +3929,8 @@ body
   overflow-wrap: anywhere;
 }
 @media screen and (max-width: 1220px) {
-  #app[data-page-chrome] > #main:has(> .event-role-preview-control) {
+  #app[data-page-chrome]
+    > #main:has(> .event-role-preview-control, .editor-actions) {
     padding-top: calc(44px + 1.5em);
   }
 }

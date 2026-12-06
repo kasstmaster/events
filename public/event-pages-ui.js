@@ -1,6 +1,6 @@
 import { eventContainerTitle } from "./first-paint.js";
 import { ui, C, H } from "./ui-runtime.js";
-import { topbar, tool, row } from "./browse-ui.js";
+import { topbar, tool, row, editorActions } from "./browse-ui.js";
 import { renderInformation, readInformation } from "./event-information.js";
 import { takeInvitationFragment } from "./auth-bootstrap.js";
 export function eventPagesUI({
@@ -161,20 +161,25 @@ export function eventPagesUI({
             )
             .join(
               "",
-            )}</ul><p class="form-error" role="alert"></p><div class="row"><button>Save role</button>${button("event-role-cancel", H("Cancel"))}</div></form>`
+            )}</ul><p class="form-error" role="alert"></p>${editorActions("Save role", "event-role-cancel")}</form>`
         : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
     }</section>`;
   }
-  function pageContent(page, backAction) {
-    return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(page.title, 'tabindex="-1"', true)}${page.image ? ui`<img class="event-icon" src="${escape(page.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(page.content)}</div>${page.buttons?.length ? ui`<div class="row" data-event-actions>${page.buttons.map((link) => ui`<a class="button" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join("")}</div>` : ""}${button(backAction, H("Back"))}</section>`;
+  function pageContent(page) {
+    return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(page.title, 'tabindex="-1"', true)}${page.image ? ui`<img class="event-icon" src="${escape(page.image)}" alt="">` : ""}<div class="event-additional-content" data-host-content>${renderInformation(page.content)}</div>${page.buttons?.length ? ui`<div class="row" data-event-actions>${page.buttons.map((link) => ui`<a class="button" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join("")}</div>` : ""}</section>`;
   }
   const rolePreviewPath = (id) =>
     `/api/host/events/${encodeURIComponent(id)}/role-preview`;
   return {
+    navigation: () => ({ active, eventID, member, memberGrant, memberPages }),
+    restoreNavigation(page) {
+      if (!page) return;
+      ({ active, eventID, member, memberGrant, memberPages } = page);
+    },
     memberButtons,
     rolePreviewInformation() {
       const page = state.eventRolePreview?.page;
-      return page ? pageContent(page, "event-role-preview-back") : "";
+      return page ? pageContent(page) : "";
     },
     async rolePreviewAction(action, target) {
       const preview = state.eventRolePreview;
@@ -217,9 +222,6 @@ export function eventPagesUI({
         document
           .querySelector('[data-action="event-role-preview-open"]')
           ?.focus({ preventScroll: true });
-      } else if (action === "event-role-preview-back") {
-        preview.page = null;
-        render();
       } else if (action === "event-extra-page") {
         const id = target.dataset.id;
         if (!preview.pages.some((page) => page.id === id)) return true;
@@ -232,7 +234,7 @@ export function eventPagesUI({
         document
           .querySelector('[data-event-section="additional-information"] h2')
           ?.focus();
-      } else if (action === "print" || action === "close") return false;
+      } else if (["print", "close", "page-back"].includes(action)) return false;
       else notify(C("This role preview is read-only."));
       return true;
     },
@@ -338,7 +340,7 @@ export function eventPagesUI({
       if (eventID !== state.event) return "";
       if (state.view === "event-member-home") {
         if (!member || memberGrant !== state.visitor?.grant) return "";
-        return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(names(member), 'tabindex="-1"', true)}<ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul>${button("page-back", H("Back"))}</section>`;
+        return ui`<section class="panel" data-event-section="additional-information">${eventContainerTitle(names(member), 'tabindex="-1"', true)}<ul class="browse-rows">${memberPages.map((page) => row({ title: escape(page.title), symbol: "list", action: "event-member-page", id: page.id })).join("") || ui`<li>${C("No pages are available.")}</li>`}</ul></section>`;
       }
       if (
         state.view !== "event-extra-page" ||
@@ -346,7 +348,7 @@ export function eventPagesUI({
         (member && memberGrant !== state.visitor?.grant)
       )
         return "";
-      return pageContent(active, "page-back");
+      return pageContent(active);
     },
     page() {
       if (state.view === "event-pages-manage" && eventID !== state.event)
@@ -371,10 +373,6 @@ export function eventPagesUI({
                     "Create a role and assign it to guests. Great for wedding parties.",
                 },
               ],
-        extra: editing
-          ? tool("event-page-save", "Save", "", "save") +
-            tool("event-page-cancel", "Cancel", "", "close")
-          : "",
       })}${
         editingRole
           ? ""
@@ -403,7 +401,7 @@ export function eventPagesUI({
                     )
                     .join(
                       "",
-                    )}</fieldset>${informationEditor(editing.content || [])}<fieldset><legend>Page buttons</legend><div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div>${button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : "")}</fieldset>${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p><button>Save page</button>${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+                    )}</fieldset>${informationEditor(editing.content || [])}<fieldset><legend>Page buttons</legend><div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div>${button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : "")}</fieldset>${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<p class="form-error" role="alert"></p>${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
                 : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
@@ -546,10 +544,6 @@ export function eventPagesUI({
         if (editingRole) return true;
         editing = catalog.pages.find((p) => p.id === target.dataset.id);
         render();
-        return true;
-      }
-      if (action === "event-page-save") {
-        document.querySelector('form[data-form="event-page"]').requestSubmit();
         return true;
       }
       if (action === "event-page-cancel") {

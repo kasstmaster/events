@@ -20,6 +20,40 @@ export function bindEventConfirmations() {
   const layouts = new WeakMap();
   const popup = "dialog:has(.information-popup-content)";
   const root = document.documentElement;
+  let historyDialog;
+  const closesOnBack = (dialog) =>
+    dialog.matches?.("dialog:not(.inline-management)");
+  document.addEventListener(
+    "beforetoggle",
+    (event) => {
+      const dialog = event.target;
+      if (event.newState !== "open" || !closesOnBack(dialog)) return;
+      if (!history.state?.gatherPopup)
+        history.pushState({ ...history.state, gatherPopup: true }, "");
+      historyDialog = dialog;
+    },
+    true,
+  );
+  window.addEventListener(
+    "popstate",
+    (event) => {
+      if (event.state?.gatherPopup || !historyDialog?.open) return;
+      const dialog = historyDialog;
+      historyDialog = null;
+      dialog.close();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+  document.addEventListener(
+    "close",
+    (event) => {
+      if (event.target !== historyDialog || historyDialog.open) return;
+      historyDialog = null;
+      if (history.state?.gatherPopup) history.back();
+    },
+    true,
+  );
 
   function clearLayout(dialog) {
     const update = layouts.get(dialog);

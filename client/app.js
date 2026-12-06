@@ -60,6 +60,7 @@ import {
   menu,
   sorting,
   topbar,
+  editorActions,
   row,
   searchBox,
   ordered,
@@ -907,7 +908,7 @@ function authPage(designTarget) {
   if (state.view !== "register" && state.view !== "family-login")
     return ui`<section class="auth"><p class="eyebrow">${household ? escape(household.name) : C("Welcome to Gather")}</p>${household ? ui`<h1>INVITED YOU TO A NEW EVENT</h1>` : ui`<h1>Sign in</h1>`}<form data-form="unified-login">${field(H("Name, email or username"), "account", "", "text", 'required autocomplete="username" maxlength="200"')}${field(H("Password or Household ID"), "secret", "", "password", 'required autocomplete="current-password" maxlength="200"')}<div id="unified-suffix" hidden>${field(H("Suffix"), "suffix", "", "text", 'maxlength="30"')}</div><p class="form-error" role="alert"></p><button>${C("Sign in")}</button></form><div class="row">${button("username-recovery", H("Forgot username?"))}${button("register", H("Create your account"))}${household ? button("family-login", H("Family member sign-in")) : ""}</div></section>`;
   const register = state.view === "register";
-  return ui`<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}<p class="form-error" role="alert"></p><button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p>${household ? button("page-back", H("Back"), "", "quiet") : ""}</section>`;
+  return ui`${household ? topbar({ back: "page-back" }) : ""}<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}<p class="form-error" role="alert"></p><button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p></section>`;
 }
 function topActions(event) {
   if (state.settingsOpen && state.session?.role === "host")
@@ -922,7 +923,11 @@ function topActions(event) {
     return adminTopbar(
       state.view === "management" && state.managementKind === "cards",
     );
-  if (event) return eventTopbar(state.session);
+  if (event)
+    return eventTopbar(
+      state.session,
+      ["event-extra-page", "event-member-home"].includes(state.view),
+    );
   return "";
 }
 function settingsPage() {
@@ -1015,13 +1020,7 @@ function rememberPage() {
     state.editingResponse = null;
     pageIdentity = identity;
   }
-  if (
-    !state.session?.role ||
-    state.preview ||
-    state.example ||
-    state.view === "management"
-  )
-    return;
+  if (state.preview || state.example || state.view === "management") return;
   const page = {
     view: state.view,
     recipientGrant: state.visitor?.grant,
@@ -1029,6 +1028,10 @@ function rememberPage() {
     settingsOpen: !!state.settingsOpen,
     adminMode: !!state.adminMode,
     family: family.navigation(),
+    rolePreview: state.eventRolePreview ? { ...state.eventRolePreview } : null,
+    extraPage: ["event-extra-page", "event-member-home"].includes(state.view)
+      ? extraPages.navigation()
+      : null,
     scroll: scrollY,
   };
   const route = (p) =>
@@ -1037,6 +1040,10 @@ function rememberPage() {
       p.event,
       p.settingsOpen,
       p.adminMode,
+      p.rolePreview?.role?.id,
+      p.extraPage?.active?.id,
+      p.extraPage?.member?.id,
+      p.rolePreview?.page?.id,
       p.view === "family" ? [p.family.selected, p.family.section] : null,
     ]);
   const eventURL =
@@ -1062,11 +1069,10 @@ function rememberPage() {
     const previous = browserPages.get(browserPage);
     if (previous) previous.page.scroll = scrollY;
     browserPage = ++nextBrowserPage;
-    history.pushState(
-      { ...history.state, gather: browserSession, page: browserPage },
-      "",
-      eventURL,
-    );
+    const { gatherPopup, ...entry } = history.state || {};
+    const next = { ...entry, gather: browserSession, page: browserPage };
+    if (gatherPopup) history.replaceState(next, "", eventURL);
+    else history.pushState(next, "", eventURL);
   } else if (!browserPage) {
     browserPage = ++nextBrowserPage;
     history.replaceState(
@@ -1171,20 +1177,23 @@ async function restorePage(previous) {
   }
   if (
     previous.event &&
-    !state.data?.events?.some(
-      (e) => (e.invitationKey || e.id) === previous.event,
-    )
+    ![
+      ...(state.data?.events || []),
+      ...(state.data?.receivedEvents || []),
+    ].some((e) => (e.invitationKey || e.id) === previous.event)
   ) {
     notify(C("The previous page is no longer available."));
     return false;
   }
   resetContactInvites();
   state.actionEvent = null;
+  extraPages.restoreNavigation(previous.extraPage);
   Object.assign(state, {
     view: previous.view,
     event: previous.event,
     settingsOpen: previous.settingsOpen,
     adminMode: previous.adminMode,
+    eventRolePreview: previous.rolePreview || null,
   });
   returningToPage = true;
   try {
@@ -1196,7 +1205,12 @@ async function restorePage(previous) {
   return true;
 }
 window.addEventListener("popstate", async ({ state: entry }) => {
-  if (entry?.gather !== browserSession) return;
+  if (
+    entry?.gather !== browserSession ||
+    entry.gatherPopup ||
+    entry.page === browserPage
+  )
+    return;
   const target = browserPages.get(entry.page);
   if (!target || !recipientPageAvailable(target.page)) return;
   browserPage = entry.page;
@@ -1226,8 +1240,8 @@ function applySettingsPalette(target) {
 function render(target = $("#app"), example = false) {
   if (
     !example &&
-    currentPage?.view === "address-book-family" &&
-    state.view !== "address-book-family"
+    currentPage?.view === "contacts" &&
+    state.view !== "contacts"
   ) {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
@@ -1371,7 +1385,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "visitor" && recipientRSVPSteps.includes(state.view))
     content = recipientRSVPPage();
   else if (role && state.view === "rsvp-page")
-    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p><div class="row"><button>${C("RSVP")}</button>${button("rsvp-cancel", H("Cancel"))}</div></form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
+    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p>${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -1381,12 +1395,6 @@ function render(target = $("#app"), example = false) {
   else if (role && state.view === "settings") content = settingsPage();
   else if (role === "host" && state.view === "contacts")
     content = contactsPage();
-  else if (
-    state.view === "address-book-family" &&
-    canManageHouseholdMembers() &&
-    state.data.personal
-  )
-    content = ui`${topbar({ title: C("My Family"), back: "page-back" })}<section id="address-book-family-members" aria-labelledby="address-book-family-members-title" tabindex="-1">${homeSectionTitle("Family Members", "address-book-family-members-title")}${personal.familyPage(true)}</section>`;
   else if (!role) content = authPage(designTarget);
   else if (role === "family" || state.view === "family") {
     const navigation = family.navigation();
@@ -1477,6 +1485,7 @@ function render(target = $("#app"), example = false) {
     pageHeader({
       event,
       role,
+      householdName: state.publicHousehold?.name || state.data?.household?.name,
       showBrand:
         !event &&
         !state.view.startsWith("event-") &&
@@ -1495,7 +1504,7 @@ function render(target = $("#app"), example = false) {
               (state.familyData || state.data).preferences,
             )
           : rolePreview
-            ? eventTopbar({ role: "visitor" })
+            ? eventTopbar({ role: "visitor" }, !!state.eventRolePreview?.page)
             : topActions(event),
     }) +
     mainContent(content, role && state.view !== "card-editor", pageLayout) +
@@ -1833,7 +1842,7 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
-  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}<p class="form-error" role="alert"></p></div>${form && form !== "ui-settings" ? ui`<div class="dialog-foot">${button("close", H("Cancel"))}<button>${save}</button></div>` : ""}${form ? "</form>" : ""}`;
+  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}<p class="form-error" role="alert"></p></div>${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
   if (inline) {
     $("#main").append(dialog);
     if (!dialog.open) dialog.show();
@@ -1866,11 +1875,10 @@ const selectedEvent = () =>
 function familyLogoChoice() {
   return ui`<fieldset><legend>Family logo / icon</legend><label class="check"><input type="radio" name="logoChoice" value="request" checked>Ask Kassandra to create an icon for me</label><label class="check"><input type="radio" name="logoChoice" value="upload">Upload my own icon</label><div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
 }
-function householdDetailsFields(inline = false) {
+function householdDetailsFields(inline = false, iconOnly = false) {
   const household = state.data.household;
   const label = (text) =>
     inline ? ui`<span class="sr-only">${C(text)}</span>` : H(text);
-  const name = ui`${field(label("Family household name"), "householdName", household.name, "text", 'readonly maxlength="100"')}<p class="small muted">Only the administrator can change the household name.</p>`;
   const timezone = state.hostOnly
     ? ""
     : field(
@@ -1879,9 +1887,11 @@ function householdDetailsFields(inline = false) {
         household.timezone || "UTC",
       );
   const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
-  return inline
-    ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${name}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div></section>`
-    : ui`${name}${icon}${timezone}`;
+  return iconOnly
+    ? icon
+    : inline
+      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div></section>`
+      : ui`${icon}${timezone}`;
 }
 function householdDetails() {
   modal(C("Details"), householdDetailsFields(), "household");
@@ -1996,7 +2006,7 @@ function hostSettingsContent() {
           ["drink", C("Drinks")],
         ],
         "potluck",
-      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="form-error" role="alert"></p><button>${C("Save dish")}</button></form></div>`,
+      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="form-error" role="alert"></p>${editorActions("Save dish", "settings-editor-cancel")}</form></div>`,
     };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
@@ -2027,7 +2037,7 @@ function inlineHouseholdDetails() {
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p><button>${C("Save event")}</button></form></section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p>${editorActions("Save event", "settings-editor-cancel")}</form></section>`;
   }
   if (state.hostOnly && state.settingsSection !== "household") return "";
   const members =
@@ -2107,7 +2117,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p><div class="row">${button("guest-cancel", H("Cancel"))}<button>${C("Save")}</button></div></form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p>${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2126,7 +2136,10 @@ function guestEditor(guest = {}) {
   queueGuestMatches(document.querySelector("form[data-form=guest]"), 0);
 }
 function contactSelectionTargets() {
-  const active = new Set(state.data.guests.map((guest) => guest.id));
+  const active = new Set([
+    ...state.data.guests.map(({ id }) => id),
+    ...addressBookFamilyMembers().map(({ id }) => id),
+  ]);
   const selected = new Set(
     [...contactInviteSelection].filter((id) => active.has(id)),
   );
@@ -2211,12 +2224,9 @@ function adoptInvitationSnapshot(snapshot, household) {
 function contactsInviteTools() {
   if (state.eventInviteDraft)
     return ui`<section class="contacts-invite-tools"><div class="row contacts-selection-actions">${button("event-invite-apply", H("Use selected guests"))}${button("event-invite-cancel", H("Cancel"))}</div><p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
-  const guestsSelected = contactSelectionTargets().size;
-  const familySelected = addressBookFamilyMembers().filter((member) =>
-    contactInviteSelection.has(member.id),
-  ).length;
+  const selectedCount = contactSelectionTargets().size;
   const disabled = contactInviteSaving ? "disabled" : "";
-  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${guestsSelected ? ui`<div class="row contacts-selection-actions">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}</div>` : ""}${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${guestsSelected + familySelected} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
+  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${selectedCount ? ui`<div class="row contacts-selection-actions">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}</div>` : ""}${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${selectedCount} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
 }
 function anyListStatusMessage(status) {
   return (
@@ -2333,7 +2343,7 @@ function addressBookFamily() {
   if (!householdMatches && !members.length) return "";
   return (
     addressBookHouseholdHeader({
-      title: button("address-book-family", H("My Family"), "", "quiet"),
+      title: ui`${state.data.household.logo ? ui`<img class="address-family-icon" src="${escape(state.data.household.logo)}" width="32" height="32" alt="">` : ""}<span data-address-title>${C("My Family")}</span>`,
       code: state.data.personal?.account?.householdId || profile?.publicCode,
       lines,
       controls: tool(
@@ -2349,18 +2359,29 @@ function addressBookFamily() {
         ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-family ${selected === roster.length ? "checked" : ""} ${selected && selected < roster.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`
         : "",
     }) +
+    (state.familyMemberEditing === "details"
+      ? ui`<li class="inline-contact">${personal.familyPage(true, true, householdDetailsFields(false, true))}</li>`
+      : "") +
     members
-      .map((member) =>
-        addressBookPerson(
-          member,
-          "address-book-family",
-          contactSelectionCheckbox(
+      .map(
+        (member) =>
+          addressBookPerson(
             member,
-            contactInviteSelection.has(member.id),
-          ) + tool("address-book-family", "Edit contact", member.id, "edit"),
-        ),
+            "address-book-family",
+            contactSelectionCheckbox(
+              member,
+              contactInviteSelection.has(member.id),
+            ) + tool("address-book-family", "Edit contact", member.id, "edit"),
+          ) +
+          (state.familyMemberEditing === member.id
+            ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
+            : ""),
       )
-      .join("")
+      .join("") +
+    (state.familyMemberDraft
+      ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
+      : "") +
+    ui`<li class="row">${button("personal-add-adult", H("Add adult"))}${button("personal-add-child", H("Add child"))}</li>`
   );
 }
 function contactsPage() {
@@ -2797,7 +2818,7 @@ function eventEditor(existing, focus = "", template = null) {
 }
 function recipientFamilyReview() {
   const { address, members } = state.visitor.family;
-  return ui`${topbar({ title: C("Is this correct?") })}<section class="panel" aria-labelledby="recipient-review-title"><h1 id="recipient-review-title" tabindex="-1">${C("Is this correct?")}</h1><dl><dt>${C("Household address")}</dt><dd class="contact-mailing-address">${address ? escape(address) : C("None on file")}</dd></dl><ul class="browse-rows">${members.map((person) => ui`<li class="browse-row"><div class="grow"><strong>${escape(memberName({ ...person, parent: person.child }, true))}</strong>${!person.child ? ui`<p>${C("Phone number")} · ${person.phone ? escape(person.phone) : C("None on file")}</p>` : ""}<p>${C("Allergies")} · ${person.allergens.length || person.allergicDishes.length ? escape([...new Set([...person.allergens, ...person.allergicDishes])].join(", ")) : C("None on file")}</p></div></li>`).join("")}</ul><div class="row">${button("recipient-family-edit", H("Edit"))}${button("recipient-family-continue", H(state.visitor.rsvpAfterReview ? "Continue to RSVP" : "Continue to event"))}</div></section>`;
+  return ui`${topbar({ title: C("Is this correct?"), back: "page-back" })}<section class="panel" aria-labelledby="recipient-review-title"><h1 id="recipient-review-title" tabindex="-1">${C("Is this correct?")}</h1><dl><dt>${C("Household address")}</dt><dd class="contact-mailing-address">${address ? escape(address) : C("None on file")}</dd></dl><ul class="browse-rows">${members.map((person) => ui`<li class="browse-row"><div class="grow"><strong>${escape(memberName({ ...person, parent: person.child }, true))}</strong>${!person.child ? ui`<p>${C("Phone number")} · ${person.phone ? escape(person.phone) : C("None on file")}</p>` : ""}<p>${C("Allergies")} · ${person.allergens.length || person.allergicDishes.length ? escape([...new Set([...person.allergens, ...person.allergicDishes])].join(", ")) : C("None on file")}</p></div></li>`).join("")}</ul><div class="row">${button("recipient-family-edit", H("Edit"))}${button("recipient-family-continue", H(state.visitor.rsvpAfterReview ? "It Looks Good" : "Continue to event"))}</div></section>`;
 }
 function recipientFamilyMember(person = {}) {
   return ui`<fieldset data-recipient-family-member="${escape(person.id || "")}"><legend>${C(person.id ? (person.child ? "Child" : "Adult") : "New family member")}</legend>${
@@ -2816,7 +2837,7 @@ function recipientFamilyMember(person = {}) {
 }
 function recipientFamilyPage() {
   const family = state.visitor.family;
-  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p><div class="row"><button>${C("Save family information")}</button>${button("recipient-family-cancel", H("Cancel"))}</div></form></section>`;
+  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p>${editorActions("Save family information", "recipient-family-cancel")}</form></section>`;
 }
 function rsvpAllergyNotice(event) {
   const allergies = event.foodAllergies || { ingredients: [], dishes: [] };
@@ -2889,6 +2910,10 @@ function recipientRSVPPage() {
   const draft = state.visitor.rsvpDraft;
   const step = recipientRSVPSteps.indexOf(state.view);
   const title = ["People to RSVP", "Allergy notice", "Menu"][step];
+  const finalStep = event.menu.length ? 2 : 1;
+  const allergyNotice =
+    rsvpAllergyNotice(event) ||
+    ui`<p>${C("No food allergies have been reported for this event.")}</p>`;
   const content =
     step === 0
       ? ui`<fieldset><legend>${C("Your invited party")}</legend><p class="small">${C("Leave both boxes unchecked to keep the existing response.")}</p>${event.members
@@ -2907,10 +2932,11 @@ function recipientRSVPPage() {
           })
           .join("")}</fieldset>`
       : step === 1
-        ? rsvpAllergyNotice(event) ||
-          ui`<p>${C("No food allergies have been reported for this event.")}</p>`
-        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}<p class="form-error" role="alert"></p><div class="row"><button>${C("Save RSVP")}</button>${button("recipient-rsvp-cancel", H("Cancel"))}</div></form>`;
-  return ui`${topbar({ title: C(title), back: "recipient-rsvp-back" })}<section class="panel" id="recipient-rsvp"><h1 id="recipient-rsvp-title" tabindex="-1">${C(title)}</h1>${eventHouseholdID(event.householdID)}${content}${step < 2 ? ui`<div class="row">${button("recipient-rsvp-next", H("Continue"))}${button("recipient-rsvp-cancel", H("Cancel"))}</div>` : ""}</section>`;
+        ? finalStep === 1
+          ? ui`<form data-form="rsvp">${allergyNotice}<input type="hidden" name="customItems" value="${escape(draft.customItems)}"><p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`
+          : allergyNotice
+        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}<p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`;
+  return ui`${topbar({ title: C(title), back: "recipient-rsvp-back" })}<section class="panel" id="recipient-rsvp"><h1 id="recipient-rsvp-title" tabindex="-1">${C(title)}</h1>${eventHouseholdID(event.householdID)}${content}${step < finalStep ? ui`<div class="row">${button("recipient-rsvp-next", H("Continue"))}${button("recipient-rsvp-cancel", H("Cancel"))}</div>` : ""}</section>`;
 }
 function rsvp(event = selectedEvent(), manual = false) {
   state.manualRSVP = manual ? event : null;
@@ -2932,6 +2958,7 @@ function rsvp(event = selectedEvent(), manual = false) {
   window.scrollTo(0, 0);
 }
 function hostFamilyList(people, attendance = {}) {
+  if (!people.length) return "";
   return ui`<section class="rsvp-household host-family"><h3>${C("Your family")}</h3>${people.map((person) => ui`<div class="rsvp-person"><span>${escape(fullName(person))}<small>${attendance[person.id] === "yes" ? C("Attending") : attendance[person.id] === "no" ? C("Not attending") : C("Not recorded")}</small></span></div>`).join("")}${button("host-family-rsvp", H("RSVP for your family"))}</section>`;
 }
 async function dashboard() {
@@ -2949,7 +2976,9 @@ async function dashboard() {
       .map(([status, label]) => {
         const people = [
           ...d.guests,
-          ...(status === "yes" ? d.hostFamily || [] : []),
+          ...(status === "yes" || d.event.familyInvited
+            ? d.hostFamily || []
+            : []),
         ].filter((g) => status === null || (attendance[g.id] || "") === status);
         return ui`<div><strong>${people.filter((g) => !g.parent).length} ${C("Adults")} &amp; ${people.filter((g) => !!g.parent).length} ${C("Children")}</strong><span>${C(label)}</span></div>`;
       })
@@ -3226,16 +3255,14 @@ async function submit(form) {
     return;
   }
   if (kind === "household") {
+    const logo = data.has("removeLogo")
+      ? ""
+      : await fileData(form.elements.familyLogo);
     await api("/api/host/household", {
       method: "PUT",
       version: Number(form.dataset.version ?? state.data.household.version),
       data: {
-        name: value.householdName,
-        logo: data.has("removeLogo")
-          ? ""
-          : (await fileData(form.elements.familyLogo)) ||
-            state.data.household.logo ||
-            "",
+        ...(logo == null ? {} : { logo }),
         timezone: value.householdTimezone,
         design: state.data.household.design,
       },
@@ -3763,6 +3790,14 @@ async function runAction(target) {
       return;
     }
     if (action === "page-back") {
+      const popup = document.querySelector(
+        "dialog[open]:not(.inline-management)",
+      );
+      if (popup) {
+        if (popup.id === "editor") closeModal();
+        else popup.close();
+        return;
+      }
       if (state.preview || state.example) return;
       await previousPage();
       return;
@@ -3884,12 +3919,18 @@ async function runAction(target) {
         (member) => member.id === key && !member.archived,
       )
         ? key
-        : null;
+        : "details";
+      state.editingGuest = null;
       state.familyMemberDraft = null;
-      state.view = "address-book-family";
       render();
-      $("#address-book-family-members")?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
+      $(".inline-contact form input:not([type=hidden])")?.focus({
+        preventScroll: true,
+      });
+      return;
+    }
+    if (action === "settings-editor-cancel") {
+      if (state.settingsOpen) await returnFromSettings();
+      else selectSettingsSection("");
       return;
     }
     if (action === "event-settings-section" && inlineHostSettings()) {
@@ -4103,7 +4144,11 @@ async function runAction(target) {
             method: "POST",
             data: {
               action: uninvite ? "uninvite" : "invite",
-              guestIds: [...contactSelectionTargets()],
+              guestIds: [...contactSelectionTargets()].map(
+                (id) =>
+                  addressBookFamilyMembers().find((member) => member.id === id)
+                    ?.rsvpID || id,
+              ),
               events: events.map(({ id, version }) => ({ id, version })),
             },
           });
@@ -4562,6 +4607,8 @@ async function runAction(target) {
       return;
     }
     if (action === "edit-guest") {
+      state.familyMemberEditing = null;
+      state.familyMemberDraft = null;
       const contact = contactByID(key);
       if (contact) guestEditor(contact);
       return;
@@ -5617,6 +5664,21 @@ const personal = personalTools({
   signInControls: () => family.signInControls(),
   foodPreferenceFields,
   readFoodPreferences,
+  async saveFamilyDetails(form, profile, profileVersion) {
+    const household = state.data.household;
+    const logo = form.elements.removeLogo?.checked
+      ? ""
+      : await fileData(form.elements.familyLogo);
+    await api("/api/host/household", {
+      method: "PUT",
+      version: household.version,
+      data: {
+        personal: profile,
+        personalVersion: profileVersion,
+        ...(logo == null ? {} : { logo }),
+      },
+    });
+  },
   state,
   api,
   field,

@@ -62,7 +62,12 @@ export function initialDocument(
       ? `<template id="gather-recipient-entry" data-reference="${reference}">${pageHeader({ navigation: recipientAccessTopbar(), showBrand: false })}${mainContent(recipientAccessContent(data.hostOnly))}</template>`
       : "";
     const body =
-      pageHeader({ role, event, navigation }) +
+      pageHeader({
+        role,
+        event,
+        navigation,
+        householdName: data?.household?.name,
+      }) +
       mainContent(markup, !!kind, layout) +
       (kind
         ? pageToolbar(

@@ -1,4 +1,4 @@
-import { topbar, tool, editorToolbar } from "/browse-ui.js";
+import { topbar, tool, editorToolbar, editorActions } from "/browse-ui.js";
 import { ui, M, C, H } from "/ui-runtime.js";
 import {
   layouts,
@@ -495,12 +495,7 @@ export function featureTools(ctx) {
           .map(([action, label, symbol]) => tool(action, label, "", symbol))
           .join(""),
       });
-    if (state.view === "card-editor")
-      return topbar({
-        extra:
-          tool("card-editor-back", "Close", "", "back") +
-          tool("card-save", "Save", "", "save"),
-      });
+    if (state.view === "card-editor") return topbar({ back: "page-back" });
     return "";
   }
   const cardActions = {
@@ -566,9 +561,6 @@ export function featureTools(ctx) {
           ),
         )
         .join(""),
-      actions:
-        tool("card-save", "Save", "", "save") +
-        tool("card-editor-back", "Close", "", "back"),
     })}</div>`;
     host.firstElementChild.scrollLeft = toolbarScroll;
     const panel = controls.closest(".card-variable-panel");
@@ -690,7 +682,7 @@ export function featureTools(ctx) {
   }
   function cardEditorPage() {
     const card = editingCard;
-    return ui`<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
+    return ui`${editorActions("Save", "card-editor-back", "card-save")}<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
       H("Selected item"),
       "cardSelected",
       card.elements.map((e, index) => [
@@ -1098,6 +1090,7 @@ export function featureTools(ctx) {
           "addresses",
           "open-event",
           "card-editor-back",
+          "page-back",
         ].includes(action)
       )
         return true;

@@ -80,9 +80,10 @@ export function adminHomeContent(layout = []) {
   return ui`<section class="hero" data-layout="introText">${intro}</section><section class="panel"><h2>Administration</h2><p>Use the toolbar to manage approvals, hosts, templates and shared page defaults.</p></section>`;
 }
 
-export function eventTopbar(session) {
+export function eventTopbar(session, back = false) {
   return topbar({
     title: "",
+    back,
     sort:
       session.role === "host" && session.platformAdmin
         ? [{ action: "preview-guest", label: "Preview guest experience" }]
@@ -90,13 +91,22 @@ export function eventTopbar(session) {
   });
 }
 
+function guestEventToolbar(event, role) {
+  return (
+    !!event &&
+    (["guest", "visitor"].includes(role) || !!event.invitingHousehold)
+  );
+}
 export function pageHeader({
   event,
   role,
+  householdName = "",
   navigation = "",
   showBrand = !event,
 } = {}) {
-  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""}"><div class="top-primary">${showBrand ? ui`<a class="brand" href="/" data-action="home">gather<span>＊</span></a>` : ""}${event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
+  const guest = guestEventToolbar(event, role);
+  const name = event?.invitingHousehold?.name || householdName;
+  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""} ${guest ? "guest-event-toolbar" : ""}"><div class="top-primary">${showBrand ? ui`<a class="brand" href="/" data-action="home">gather<span>＊</span></a>` : ""}${guest ? ui`<strong class="event-household-name">${escape(name)}</strong>` : event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
 }
 
 export function pageToolbarExtras(
@@ -160,7 +170,11 @@ export function pageToolbar(
         );
       }
     }
-    return bottom(items);
+    return bottom(
+      items,
+      "Main navigation",
+      guestEventToolbar(event, role) ? eventSummary(event, "guest") : "",
+    );
   };
   if (preview)
     return render([
