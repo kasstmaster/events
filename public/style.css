@@ -1413,6 +1413,14 @@ body.card-editor-active {
   display: flex;
   color: var(--toolbar-color);
 }
+[data-page-sort] .browse-row-icon {
+  cursor: grab;
+  touch-action: none;
+}
+[data-page-drop-target] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 .browse-row-icon svg {
   width: 28px;
   height: 28px;

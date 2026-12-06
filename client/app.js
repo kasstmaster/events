@@ -1474,6 +1474,16 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
+  const handoffs = state.session?.administratorInheritance || [];
+  if (state.session?.platformAdmin && state.view === "admin-hosts") {
+    const scheduled = handoffs.find((handoff) => handoff.successor);
+    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H("Cancel scheduled handoff"))}` : ""}${button("administrator-inheritance-schedule", H(scheduled ? "Replace scheduled handoff" : "Schedule administrator handoff"))}</section>`;
+  }
+  if (standardHome) {
+    const incoming = handoffs.filter((handoff) => !handoff.successor);
+    if (incoming.length)
+      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.map((handoff) => ui`<p>${C("Handoff date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept administrator handoff"), `data-id="${escape(handoff.id)}"`) : ""}`).join("")}</section>`;
+  }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
   if (standardEvent && !example)
@@ -3356,6 +3366,37 @@ async function submit(form) {
     );
     return;
   }
+  if (kind === "administrator-inheritance") {
+    const operation = state.inheritanceOperation;
+    if (!operation) return;
+    const accepting = operation.action === "administrator-inheritance-accept";
+    await api(
+      `/api/${accepting ? "host" : "admin"}/administrator-inheritance`,
+      {
+        method: "POST",
+        data: {
+          ...value,
+          version: operation.handoff?.version || 0,
+          revision: operation.handoff?.revision || "",
+          ...(accepting ? { source: operation.handoff.id } : {}),
+          ...(operation.action === "administrator-inheritance-cancel"
+            ? { cancel: true }
+            : {}),
+        },
+      },
+    );
+    state.inheritanceOperation = null;
+    await saved(
+      C(
+        accepting
+          ? "Administrator handoff accepted. Open Administrator Tools from Home."
+          : operation.action === "administrator-inheritance-cancel"
+            ? "Scheduled handoff cancelled."
+            : "Administrator handoff scheduled.",
+      ),
+    );
+    return;
+  }
   if (kind === "grant-platform-access") {
     await api("/api/admin/platform-access/" + state.promotingHost.id, {
       method: "POST",
@@ -4009,6 +4050,55 @@ async function runAction(target) {
       state.adminMode = false;
     if (action === "admin-templates") {
       await tools.action("cards", target);
+      return;
+    }
+    if (
+      [
+        "administrator-inheritance-schedule",
+        "administrator-inheritance-cancel",
+        "administrator-inheritance-accept",
+      ].includes(action)
+    ) {
+      const accepting = action === "administrator-inheritance-accept";
+      const scheduling = action === "administrator-inheritance-schedule";
+      const handoff = state.session.administratorInheritance?.find((item) =>
+        accepting ? item.id === key && item.canAccept : item.successor,
+      );
+      if (!scheduling && !handoff) return;
+      state.inheritanceOperation = { action, handoff };
+      let fields = "";
+      if (scheduling) {
+        const hosts = (await api("/api/admin?view=home")).hosts.filter(
+          (host) => !host.platformAdmin,
+        );
+        if (
+          state.session.role === "host" &&
+          !Object.hasOwn(state.data, "addresses")
+        )
+          await ensureWorkspace();
+        if (state.view !== "admin-hosts") return;
+        fields = ui`<p>${C("The nominated host can accept on or after the selected date. Your administrator access ends when they accept.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Handoff date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}`;
+      } else if (accepting) {
+        fields = ui`<p>${C("Accepting gives you administrator access and ends the outgoing administrator’s access.")}</p>`;
+      }
+      const title = scheduling
+        ? "Schedule administrator handoff"
+        : accepting
+          ? "Accept administrator handoff"
+          : "Cancel scheduled handoff";
+      modal(
+        C(title),
+        fields +
+          field(
+            H("Current password"),
+            "password",
+            "",
+            "password",
+            'required autocomplete="current-password"',
+          ),
+        "administrator-inheritance",
+        C(title),
+      );
       return;
     }
     if (action === "grant-platform-access") {

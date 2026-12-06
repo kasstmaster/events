@@ -194,3 +194,102 @@ test("host guest preview is scoped, read-only and excludes notes, contact data a
   );
   assert.equal(f.store.list("response", host.household.id).length, 0);
 });
+
+test("dated inheritance is limited to the nominee and passes administrator access to the next household", async (t) => {
+  const f = await application(t);
+  const alpha = await f.host("Alpha");
+  const beta = await f.host("Beta");
+  const outgoing = "/api/admin/administrator-inheritance";
+  const incoming = "/api/host/administrator-inheritance";
+  const post = (path, cookie, data) =>
+    f.request(path, {
+      method: "POST",
+      cookie,
+      data: { password, ...data },
+    });
+  const handoffs = async (cookie) =>
+    (await f.request("/api/session", { cookie })).body.administratorInheritance;
+  const schedule = {
+    successor: alpha.user,
+    confirmEmail: "alpha@example.test",
+    date: "2099-12-01",
+    timeZone: "America/Los_Angeles",
+    version: 0,
+  };
+  assert.equal((await post(outgoing, alpha.cookie, schedule)).status, 403);
+  assert.equal(
+    (await post(outgoing, f.admin, { ...schedule, date: "2099-02-30" })).status,
+    400,
+  );
+  assert.equal((await post(outgoing, f.admin, schedule)).status, 200);
+  const [future] = await handoffs(alpha.cookie);
+  assert.equal(future.canAccept, false);
+  assert.deepEqual(await handoffs(beta.cookie), []);
+  const claim = (item) => ({
+    source: item.id,
+    version: item.version,
+    revision: item.revision,
+  });
+  assert.equal((await post(incoming, beta.cookie, claim(future))).status, 404);
+  assert.equal((await post(incoming, alpha.cookie, claim(future))).status, 409);
+  assert.equal(
+    (await f.request("/api/admin", { cookie: f.admin })).status,
+    200,
+  );
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: schedule.timeZone,
+  }).format();
+  assert.equal(
+    (
+      await post(outgoing, f.admin, {
+        ...schedule,
+        ...claim(future),
+        date: today,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await post(incoming, alpha.cookie, claim(future))).status, 409);
+  const [ready] = await handoffs(alpha.cookie);
+  assert.equal(ready.canAccept, true);
+  assert.equal(
+    (await post(incoming, alpha.cookie, { ...claim(ready), password: "wrong" }))
+      .status,
+    403,
+  );
+  assert.equal((await post(incoming, alpha.cookie, claim(ready))).status, 200);
+  assert.equal((await post(incoming, alpha.cookie, claim(ready))).status, 404);
+  assert.equal(
+    (await f.request("/api/admin", { cookie: f.admin })).status,
+    401,
+  );
+  assert.equal(
+    (await f.request("/api/admin", { cookie: alpha.cookie })).status,
+    200,
+  );
+  assert.equal(
+    (
+      await post(outgoing, alpha.cookie, {
+        ...schedule,
+        date: today,
+        successor: beta.user,
+        confirmEmail: "beta@example.test",
+      })
+    ).status,
+    200,
+  );
+  const [next] = await handoffs(beta.cookie);
+  assert.equal((await post(incoming, beta.cookie, claim(next))).status, 200);
+  assert.equal(
+    (await f.request("/api/admin", { cookie: beta.cookie })).status,
+    200,
+  );
+  assert.equal(
+    (await f.request("/api/admin", { cookie: alpha.cookie })).status,
+    403,
+  );
+  assert.equal(
+    (await f.request("/api/host", { cookie: alpha.cookie })).status,
+    200,
+  );
+});

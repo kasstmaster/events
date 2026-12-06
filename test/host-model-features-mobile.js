@@ -1404,6 +1404,39 @@ try {
     await page
       .getByRole("button", { name: "Bride & Groom " + width, exact: true })
       .waitFor();
+    await chooseCreate("Create Event Page");
+    await form.locator('[name="title"]').fill("Role details " + width);
+    await form.locator('[name="audience"]').selectOption("roles");
+    await allowedRoles
+      .getByLabel("Bride & Groom " + width, { exact: true })
+      .check();
+    await form.getByRole("button", { name: "Save page", exact: true }).click();
+    const rows = page.locator("[data-page-sort]");
+    const rolePage = rows.filter({
+      has: page.getByRole("button", {
+        name: "Role details " + width,
+        exact: true,
+      }),
+    });
+    await rolePage
+      .getByText("Bride & Groom " + width, { exact: true })
+      .waitFor();
+    await currentPage
+      .getByText("Selected individual members", { exact: true })
+      .waitFor();
+    const pageIcon = await rolePage
+      .locator(".browse-row-icon path")
+      .getAttribute("d");
+    assert.ok(pageIcon.includes("M7 3h10"));
+    if (width === 1366) {
+      const icon = rolePage.locator(".browse-row-icon");
+      await icon.dragTo(rows.first().locator(".browse-row-icon"));
+    } else await rolePage.getByRole("button", { name: "Move page up" }).click();
+    const reorderedIndex = width === 1366 ? 0 : (await rows.count()) - 2;
+    await rows
+      .nth(reorderedIndex)
+      .getByRole("button", { name: "Role details " + width, exact: true })
+      .waitFor();
     if (width === 390 || width === 1366) {
       await page.getByRole("button", { name: "Back", exact: true }).click();
       const roleButton = page.getByRole("button", { name: "View as Role" });
@@ -1819,6 +1852,39 @@ try {
     ),
     false,
   );
+  await adminPage
+    .getByRole("button", {
+      name: "Schedule administrator handoff",
+      exact: true,
+    })
+    .click();
+  const handoff = adminPage.locator(
+    'form[data-form="administrator-inheritance"]',
+  );
+  await handoff.getByLabel("Registered successor").selectOption(host.user);
+  await handoff.getByLabel("Confirm successor email").fill("host@example.test");
+  await handoff.getByLabel("Handoff date").fill("2099-12-01");
+  await handoff.getByLabel("Current password").fill(password);
+  await handoff
+    .getByRole("button", {
+      name: "Schedule administrator handoff",
+      exact: true,
+    })
+    .click();
+  await adminPage.getByText(/host@example\.test · 2099-12-01/).waitFor();
+  await adminPage
+    .getByRole("button", { name: "Cancel scheduled handoff", exact: true })
+    .click();
+  await handoff.getByLabel("Current password").fill(password);
+  await handoff
+    .getByRole("button", { name: "Cancel scheduled handoff", exact: true })
+    .click();
+  await adminPage
+    .getByRole("button", {
+      name: "Schedule administrator handoff",
+      exact: true,
+    })
+    .waitFor();
   await adminContext.close();
 
   store.put("platform-access", host.user, "platform", {

@@ -85,6 +85,9 @@ import {
   verifyPlatformLogin,
   grantPlatformAccess,
   retireLegacyAdministrator,
+  administratorInheritance,
+  scheduleAdministratorInheritance,
+  acceptAdministratorInheritance,
 } from "./platform-access.js";
 import {
   integrationCapabilities,
@@ -1365,6 +1368,10 @@ export function createHandler({
                       : "family"
                     : session.role,
               platformAdmin: platformAdministrator(store, session),
+              administratorInheritance: administratorInheritance(
+                store,
+                session,
+              ),
               householdRole: ["host", "family"].includes(session.role)
                 ? familyMember(store, session).role
                 : null,
@@ -2318,8 +2325,30 @@ export function createHandler({
         }
       }
 
+      if (path === "/api/host/administrator-inheritance" && method === "POST") {
+        requireRole("host");
+        json(
+          res,
+          await acceptAdministratorInheritance(store, session, await body(req)),
+        );
+        return;
+      }
       if (path.startsWith("/api/admin")) {
         requireRole("admin");
+        if (
+          path === "/api/admin/administrator-inheritance" &&
+          method === "POST"
+        ) {
+          json(
+            res,
+            await scheduleAdministratorInheritance(
+              store,
+              session,
+              await body(req),
+            ),
+          );
+          return;
+        }
         const promote = path.match(
           /^\/api\/admin\/platform-access\/([a-zA-Z0-9-]+)$/,
         );

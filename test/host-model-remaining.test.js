@@ -408,6 +408,21 @@ test("private wedding/member pages require independent grants, follow current ro
     409,
   );
   assert.equal(f.store.list("event-page-history", f.a.household.id).length, 1);
+  const order = [role.body.page, individual.body.page, updated.body.page].map(
+    ({ id, version }) => ({ id, version }),
+  );
+  const reorder = (pages, cookie = f.a.cookie) =>
+    f.request(base + "/pages", { method: "PUT", cookie, data: { pages } });
+  assert.equal((await reorder(order, f.b.cookie)).status, 404);
+  assert.equal((await reorder([order[0], order[0], order[2]])).status, 409);
+  const reordered = await reorder(order);
+  assert.equal(reordered.status, 200);
+  assert.deepEqual(
+    reordered.body.pages.map((page) => page.id),
+    order.map((page) => page.id),
+  );
+  assert.deepEqual(reordered.body.pages[2].buttons, buttons);
+  assert.equal((await reorder(order)).status, 409);
   assert.equal(
     JSON.stringify(
       f.store.list("private-page-grant", f.a.household.id),
