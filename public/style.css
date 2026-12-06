@@ -3977,6 +3977,7 @@ body:has(dialog[open] .editor-actions) .event-role-preview-control {
   display: none;
 }
 body:has(> dialog[open] .editor-actions) #app .editor-actions,
+#app:has(#main .editor-actions) #top-navigation .editor-actions,
 #app:has(.event-layout-editor)
   :is(#top-navigation, .settings-details)
   .editor-actions,

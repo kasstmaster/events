@@ -1536,6 +1536,7 @@ function render(target = $("#app"), example = false) {
     target.querySelector("#top-navigation").replaceChildren(embeddedTop);
   if (
     embeddedTop &&
+    !target.querySelector("#main .editor-actions") &&
     state.settingsOpen &&
     role === "host" &&
     state.view !== "personal-family" &&
