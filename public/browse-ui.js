@@ -51,11 +51,16 @@ export function contactIdentityFields(
   const hidden = person.parent ? "hidden" : "";
   return ui`<div class="form-grid">${field(H("First name"), name("first"), person.first || "", "text", 'required maxlength="80"')}<span data-guest-surname data-personal-last ${hidden}>${field(H("Last name"), name("last"), person.last || "", "text", `${requireLast && !person.parent ? "required" : ""} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), name("suffix"), person.suffix || "", "text", 'maxlength="30"')}<span data-personal-phone ${prefix ? hidden : ""}>${field(H("Phone number (international)"), name("phone"), person.phone || "", "tel", 'placeholder="+15551234567" maxlength="30"')}</span>`;
 }
-export function editorActions(save = "Save", cancel = "close", saveAction) {
-  return ui`<div class="editor-actions no-print"><button type="button" data-action="${cancel}">${C("Cancel")}</button>${
+export function editorActions(
+  save = "Save",
+  cancel = "close",
+  saveAction,
+  disabled = false,
+) {
+  return ui`<div class="editor-actions no-print"><button type="button" data-editor-command="cancel" data-action="${cancel}" ${disabled ? "disabled" : ""}>${C("Cancel")}</button>${
     saveAction
-      ? ui`<button type="button" data-action="${saveAction}">${C(save)}</button>`
-      : ui`<button type="submit">${C(save)}</button>`
+      ? ui`<button type="button" data-editor-command="save" data-action="${saveAction}" ${disabled ? "disabled" : ""}>${C(save)}</button>`
+      : ui`<button type="submit" data-editor-command="save" ${disabled ? "disabled" : ""}>${C(save)}</button>`
   }</div>`;
 }
 export function topbar({

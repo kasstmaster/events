@@ -1,4 +1,4 @@
-import { editorToolbar } from "./browse-ui.js";
+import { editorToolbar, editorActions } from "./browse-ui.js";
 import { C, H, ui } from "./ui-runtime.js";
 import {
   appearanceCategories,
@@ -237,12 +237,12 @@ export function appearanceEditor({
           ? ui`<div class="appearance-content-actions" role="toolbar" aria-label="Event content">${editing.contentActions.map((item) => ui`<button type="button" data-action="${item.action}">${C(item.label)}</button>`).join("")}</div>`
           : "",
         actions: category
-          ? actions.map((a) => button("action", a, a)).join("") +
-            button("save", "Save") +
-            button("cancel", "Cancel")
+          ? actions.map((a) => button("action", a, a)).join("")
           : "",
         controls: action ? controls() : "",
-      }) + '<span class="appearance-error" role="alert"></span>';
+      }) +
+      editorActions("Save", "appearance-cancel", "appearance-save", busy) +
+      '<span class="appearance-error" role="alert"></span>';
     measure();
   }
   function preview() {

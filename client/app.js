@@ -915,7 +915,7 @@ function topActions(event) {
   if (state.settingsOpen && state.session?.role === "host")
     return topbar({
       title: C("Settings"),
-      extra: tool("save-settings", "Save", "", "save"),
+      extra: editorActions("Save", "settings-editor-cancel", "save-settings"),
     });
   if (["card-editor", "card-preview"].includes(state.view))
     return tools.cardTopbar();
@@ -932,7 +932,7 @@ function topActions(event) {
   return "";
 }
 function settingsPage() {
-  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? `<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}<p class="form-error" role="alert"></p><button>${C("Change Password")}</button></form>` : ""}${button("logout", H("Sign Out"))}</section>`;
+  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}<p class="form-error" role="alert"></p>${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
 }
 function patchHomeCollections() {
   const main = $("#main");
@@ -1552,7 +1552,7 @@ function render(target = $("#app"), example = false) {
       .querySelector(".browse-top-actions")
       ?.insertAdjacentHTML(
         "beforeend",
-        tool("save-settings", "Save", "", "save"),
+        editorActions("Save", "settings-editor-cancel", "save-settings"),
       );
   if (role && !state.preview) {
     const footer = target.querySelector(":scope > .toolbar");
@@ -1892,7 +1892,7 @@ function householdDetailsFields(inline = false, iconOnly = false) {
   return iconOnly
     ? icon
     : inline
-      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p><button>${C("Save")}</button></div></section>`
+      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p></div></section>`
       : ui`${icon}${timezone}`;
 }
 function householdDetails() {
@@ -1979,6 +1979,31 @@ async function loadHouseholdFamily() {
   state.familyMemberDraft = null;
   return true;
 }
+async function openAddressBookFamily(key) {
+  if (
+    !canManageHouseholdMembers() ||
+    !(await ensureWorkspace()) ||
+    !(await loadHouseholdFamily())
+  )
+    return;
+  state.settingsOpen = false;
+  state.settingsSection = "";
+  state.view = "contacts";
+  state.event = null;
+  state.actionEvent = null;
+  state.editingGuest = null;
+  state.familyMemberEditing = state.data.personal.profile.members.some(
+    (member) => member.id === key && !member.archived,
+  )
+    ? key
+    : "details";
+  render();
+  const editor = $(".inline-contact form");
+  editor?.scrollIntoView({ block: "nearest" });
+  editor
+    ?.querySelector("input:not([type=hidden])")
+    ?.focus({ preventScroll: true });
+}
 function selectSettingsSection(section) {
   if (state.settingsSection === "household" && section !== "household") {
     state.familyMemberEditing = null;
@@ -2039,9 +2064,9 @@ function inlineHouseholdDetails() {
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p>${editorActions("Save event", "settings-editor-cancel")}</form></section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p>${state.settingsOpen ? "" : editorActions("Save event", "settings-editor-cancel")}</form></section>`;
   }
-  if (state.hostOnly && state.settingsSection !== "household") return "";
+  if (state.hostOnly) return "";
   const members =
     !state.hostOnly && canManageHouseholdMembers() && state.data.personal
       ? ui`<section id="settings-family-members" aria-labelledby="settings-family-members-title">${homeSectionTitle("Family Members", "settings-family-members-title", 3)}${personal.familyPage(true)}</section>`
@@ -2304,7 +2329,7 @@ function addressBookHouseholdHeader({
     : 0;
   return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
 }
-function addressBookPerson(person, action, controls = "") {
+function addressBookPerson(person, action, selected, actions = []) {
   return row({
     title: escape(fullName(person)),
     meta: escape(person.deceased ? C("Deceased") : person.phone || ""),
@@ -2312,7 +2337,10 @@ function addressBookPerson(person, action, controls = "") {
     action,
     id: person.id,
     attributes: `data-contact-kind="${person.parent ? "child" : "adult"}"`,
-    controls,
+    controls:
+      (person.deceased ? "" : contactSelectionCheckbox(person, selected)) +
+      tool(action, "Edit contact", person.id, "edit") +
+      (actions.length ? menu("Contact actions", "more", actions) : ""),
   });
 }
 function addressBookFamilyMembers() {
@@ -2372,20 +2400,16 @@ function addressBookFamily() {
           addressBookPerson(
             member,
             "address-book-family",
-            contactSelectionCheckbox(
-              member,
-              contactInviteSelection.has(member.id),
-            ) +
-              tool("address-book-family", "Edit contact", member.id, "edit") +
-              (!member.parent
-                ? menu("Contact actions", "more", [
-                    {
-                      action: "personal-edit-children",
-                      label: "Add / edit children",
-                      id: member.id,
-                    },
-                  ])
-                : ""),
+            contactInviteSelection.has(member.id),
+            member.parent
+              ? []
+              : [
+                  {
+                    action: "personal-edit-children",
+                    label: "Add / edit children",
+                    id: member.id,
+                  },
+                ],
           ) +
           (state.familyMemberEditing === member.id
             ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
@@ -2443,31 +2467,19 @@ function contactsPage() {
           rows
             .map(
               (g) =>
-                addressBookPerson(
-                  g,
-                  "edit-guest",
-                  (g.deceased
-                    ? ""
-                    : contactSelectionCheckbox(g, selectedContacts.has(g.id))) +
-                    tool("edit-guest", "Edit contact", g.id, "edit") +
-                    menu("Contact actions", "more", [
-                      ...(g.deceased
-                        ? []
-                        : [
-                            {
-                              action: "contact-invite",
-                              label: "Invite",
-                              id: g.id,
-                            },
-                            {
-                              action: "contact-uninvite",
-                              label: "Uninvite",
-                              id: g.id,
-                            },
-                          ]),
-                      { action: "delete-guest", label: "Remove", id: g.id },
-                    ]),
-                ) +
+                addressBookPerson(g, "edit-guest", selectedContacts.has(g.id), [
+                  ...(g.deceased
+                    ? []
+                    : [
+                        { action: "contact-invite", label: "Invite", id: g.id },
+                        {
+                          action: "contact-uninvite",
+                          label: "Uninvite",
+                          id: g.id,
+                        },
+                      ]),
+                  { action: "delete-guest", label: "Remove", id: g.id },
+                ]) +
                 (state.editingGuest?.id === g.id
                   ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
                   : ""),
@@ -2783,7 +2795,7 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
   const menuOptions = ui`<label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="requireMenuSelectionForCustomItems" ${e.requireMenuSelectionForCustomItems ? "checked" : ""}>Require a menu item before guests can add custom items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
-  const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Save Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
+  const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Review Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
   const pastDishes = dishesFromMenus();
   const addPastDish = pastDishes.length
     ? ui`<div class="row">${select(H("Dish from your menus"), "pastDish", [["", C("Choose a dish")], ...pastDishes.map(([key, dish]) => [key, dish.anyListRecipe ? dish.name + " · AnyList" : dish.name])], "")}${button("add-past-dish", H("Add dish to menu"))}</div>`
@@ -3989,23 +4001,12 @@ async function runAction(target) {
       return;
     }
     if (action === "household-details") {
-      householdDetails();
+      if (state.hostOnly) await openAddressBookFamily();
+      else householdDetails();
       return;
     }
     if (action === "address-book-family" && state.view === "contacts") {
-      if (!canManageHouseholdMembers() || !(await loadHouseholdFamily()))
-        return;
-      state.familyMemberEditing = state.data.personal.profile.members.some(
-        (member) => member.id === key && !member.archived,
-      )
-        ? key
-        : "details";
-      state.editingGuest = null;
-      state.familyMemberDraft = null;
-      render();
-      $(".inline-contact form input:not([type=hidden])")?.focus({
-        preventScroll: true,
-      });
+      await openAddressBookFamily(key);
       return;
     }
     if (action === "settings-editor-cancel") {
@@ -4014,6 +4015,10 @@ async function runAction(target) {
       return;
     }
     if (action === "event-settings-section" && inlineHostSettings()) {
+      if (key === "household") {
+        await openAddressBookFamily();
+        return;
+      }
       if (["food", "saved-dishes"].includes(key) && !(await ensureWorkspace()))
         return;
       selectSettingsSection(key);
@@ -4757,6 +4762,30 @@ async function runAction(target) {
       const source = (state.data.tableTemplates || []).find(
         (t) => t.id === select.value,
       );
+      if (action === "table-template-save") {
+        if (!form.elements.tableTemplateName.reportValidity()) return;
+        if (!form.elements.tableTemplateName.value.trim()) {
+          form.elements.tableTemplateName.focus();
+          throw new Error(C("Enter a table template name."));
+        }
+        if (!form.querySelector("[data-template-save-confirm]")) {
+          form.insertAdjacentHTML(
+            "beforeend",
+            ui`<div data-template-save-confirm>${editorActions("Save Table Template", "table-template-cancel", "table-template-confirm")}</div>`,
+          );
+          form
+            .querySelector('[data-action="table-template-confirm"]')
+            .focus({ preventScroll: true });
+        }
+        return;
+      }
+      if (action === "table-template-cancel") {
+        form.querySelector("[data-template-save-confirm]")?.remove();
+        form
+          .querySelector('[data-action="table-template-save"]')
+          ?.focus({ preventScroll: true });
+        return;
+      }
       if (action === "table-template-apply") {
         if (!source) throw new Error(C("Choose a table template first."));
         form
@@ -4799,6 +4828,7 @@ async function runAction(target) {
           },
         );
         form.dataset.savedTableTemplate = saved.id;
+        form.querySelector("[data-template-save-confirm]")?.remove();
       }
       state.data.tableTemplates = await api("/api/host/table-templates");
       select.innerHTML =
@@ -5547,7 +5577,7 @@ function eventLayoutEditor(event) {
     )
     .join(
       "",
-    )}</div></fieldset><div class="row">${button("event-layout-save", H("Save Layout"), state.eventLayoutSaving ? "disabled" : "")}${button("event-layout-cancel", H("Cancel"), state.eventLayoutSaving ? "disabled" : "")}</div><p role="alert">${escape(state.eventLayoutError || "")}</p></div></section>`;
+    )}</div></fieldset>${editorActions("Save Layout", "event-layout-cancel", "event-layout-save", state.eventLayoutSaving)}<p role="alert">${escape(state.eventLayoutError || "")}</p></div></section>`;
 }
 function leaveEventLayout(target) {
   if (
@@ -5689,8 +5719,7 @@ const family = familyTools({
         : state.session.role === "host"
           ? row({
               title: C("Household Details"),
-              action: "event-settings-section",
-              id: "household",
+              action: "household-details",
               symbol: "home",
             }) +
             row({

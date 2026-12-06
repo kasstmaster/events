@@ -1369,8 +1369,9 @@ try {
     .getByLabel("Table template name", { exact: true })
     .fill("Reusable dinner");
   await p
-    .getByRole("button", { name: "Save Table Template", exact: true })
+    .getByRole("button", { name: "Review Table Template", exact: true })
     .click();
+  await p.locator('[data-action="table-template-confirm"]').click();
   await p.getByText("Table template saved.", { exact: true }).waitFor();
   assert.equal(store.list("table-template", host.household).length, 1);
   p.once("dialog", (d) => d.dismiss());

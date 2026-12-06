@@ -6,6 +6,7 @@ import {
   menu,
   sorting,
   topbar,
+  editorActions,
   bottom,
   row,
   searchBox,
@@ -763,7 +764,7 @@ export function familyTools(ctx) {
     },
     refresh,
     notificationSettings: () =>
-      ui`<form data-form="family-preferences">${notificationFields()}<p class="form-error" role="alert"></p><button>${C("Save")}</button></form>`,
+      ui`<form data-form="family-preferences">${notificationFields()}<p class="form-error" role="alert"></p>${editorActions("Save", "settings-editor-cancel")}</form>`,
     saving,
     async action(actionName, target) {
       if (!actionName.startsWith("family-")) return false;

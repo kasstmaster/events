@@ -3353,6 +3353,7 @@ body #notice {
   --address-book-inset: 25px;
   --contact-row-inset: 16px;
   --contact-action-width: 44px;
+  --contact-checkbox-width: 22px;
   padding-inline: var(--address-book-inset);
 }
 body .address-book-panel .browse-category {
@@ -3363,6 +3364,28 @@ body .address-book-panel .browse-category {
 }
 body .address-book-panel .browse-row {
   padding-inline: var(--contact-row-inset);
+}
+/* Keep the name column aligned when a contact has fewer available actions. */
+.address-book-panel [data-contact-kind] > .browse-row-actions {
+  display: grid;
+  flex: none;
+  grid-template-columns:
+    var(--contact-checkbox-width)
+    repeat(2, var(--contact-action-width));
+  gap: var(--action-gap);
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > * {
+  grid-row: 1;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .check {
+  grid-column: 1;
+  justify-content: center;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .nav-control {
+  grid-column: 2;
+}
+.address-book-panel [data-contact-kind] .browse-row-actions > .browse-menu {
+  grid-column: 3;
 }
 .address-book-panel .browse-row-actions > :is(.nav-control, .browse-menu) {
   width: var(--contact-action-width);
@@ -3375,6 +3398,10 @@ label.contact-household-select {
   );
   font-weight: normal;
   text-align: right;
+}
+.contact-household-select input,
+.address-book-panel [data-contact-invite] {
+  margin-inline: 0;
 }
 .contact-household-select input {
   flex: none;
@@ -3651,19 +3678,11 @@ body
   white-space: normal;
   overflow-wrap: anywhere;
 }
-body
-  #app
-  #appearance-toolbar
-  .appearance-actions
-  > [data-action="appearance-save"] {
+body :is(#app, #editor) .editor-actions > [data-editor-command="save"] {
   background: #166534;
   color: #fff;
 }
-body
-  #app
-  #appearance-toolbar
-  .appearance-actions
-  > [data-action="appearance-cancel"] {
+body :is(#app, #editor) .editor-actions > [data-editor-command="cancel"] {
   background: #991b1b;
   color: #fff;
 }
@@ -3947,22 +3966,23 @@ body
   justify-content: flex-end;
   gap: 8px;
 }
+#app:has(#appearance-toolbar .editor-actions)
+  :is(
+    #main .editor-actions,
+    #top-navigation .editor-actions,
+    .event-role-preview-control
+  ),
 #main:has(.editor-actions) .event-role-preview-control,
 body:has(dialog[open] .editor-actions) .event-role-preview-control {
   display: none;
 }
-dialog .editor-actions {
-  position: sticky;
-  top: 0;
-  right: auto;
-  max-width: none;
-  padding: 8px var(--dialog-padding, 16px);
-  background: var(--panel);
-  order: -1;
-}
-dialog form:has(> .editor-actions) {
-  display: flex;
-  flex-direction: column;
+body:has(> dialog[open] .editor-actions) #app .editor-actions,
+#app:has(.event-layout-editor)
+  :is(#top-navigation, .settings-details)
+  .editor-actions,
+#app:has([data-template-save-confirm]) #top-navigation .editor-actions,
+form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
+  display: none;
 }
 .event-role-preview-control span {
   min-width: 0;

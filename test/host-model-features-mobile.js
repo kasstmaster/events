@@ -499,7 +499,9 @@ try {
         "Sign Out of Other Devices",
       ]);
       await signOut.getByRole("menuitem").first().press("Escape");
-      for (const label of labels) {
+      for (const label of labels.filter(
+        (item) => item !== "Household Details",
+      )) {
         await page.getByRole("button", { name: label, exact: true }).click();
         await details
           .getByRole("heading", { name: label, exact: true })
@@ -534,6 +536,20 @@ try {
             ),
           );
           await details.locator("[name=quietStart]").fill(start);
+          const actions = details.locator(".editor-actions");
+          assert.equal(
+            await actions.getByRole("button", { name: "Cancel" }).count(),
+            1,
+          );
+          assert.ok(
+            await actions.evaluate((controls) => {
+              const rect = controls.getBoundingClientRect();
+              return (
+                getComputedStyle(controls).position === "fixed" &&
+                Math.abs(rect.right - innerWidth + 12) < 2
+              );
+            }),
+          );
           await details
             .getByRole("button", { name: "Save", exact: true })
             .click();
@@ -562,11 +578,15 @@ try {
       await settings
         .getByRole("button", { name: "Household Details", exact: true })
         .click();
-      const household = details.locator('form[data-form="household"]');
+      const household = page.locator(
+        '.address-book-panel form[data-edit-scope="details"]',
+      );
+      await household
+        .getByLabel("Family logo / icon", { exact: true })
+        .waitFor();
+      await household.getByLabel("Street / PO Box").first().waitFor();
       assert.equal(
-        await details
-          .getByRole("heading", { name: "Family Members", exact: true })
-          .count(),
+        await page.locator('form[data-form="household"]').count(),
         0,
       );
       assert.equal(
@@ -575,9 +595,6 @@ try {
           .count(),
         0,
       );
-      await household
-        .getByLabel("Family logo / icon", { exact: true })
-        .waitFor();
       const logo = household.getByRole("img", { name: "Current family logo" });
       assert.match(
         await logo.getAttribute("src"),
@@ -585,15 +602,16 @@ try {
       );
       await logo.evaluate((img) => img.decode());
       assert.equal(await logo.evaluate((img) => img.naturalWidth), 192);
+      const householdEdit = page
+        .locator("[data-address-family]")
+        .getByRole("button", { name: "Edit household", exact: true });
       if (width === 1366) {
         await household.locator("[name=removeLogo]").check();
         await household
           .getByRole("button", { name: "Save", exact: true })
           .click();
-        await details.waitFor({ state: "detached" });
-        await settings
-          .getByRole("button", { name: "Household Details", exact: true })
-          .click();
+        await household.waitFor({ state: "detached" });
+        await householdEdit.click();
         await household
           .getByText("No family logo has been saved.", { exact: true })
           .waitFor();
@@ -607,16 +625,14 @@ try {
         await household
           .getByRole("button", { name: "Save", exact: true })
           .click();
-        await details.waitFor({ state: "detached" });
-        await settings
-          .getByRole("button", { name: "Household Details", exact: true })
-          .click();
+        await household.waitFor({ state: "detached" });
+        await householdEdit.click();
         await logo.waitFor();
       }
-      await page
-        .locator('[data-home-card="contacts"] [data-action="addresses"]')
-        .first()
+      await household
+        .getByRole("button", { name: "Cancel", exact: true })
         .click();
+      await household.waitFor({ state: "detached" });
       const familyCard = page.locator("[data-address-family]");
       assert.ok(
         await familyCard.evaluate(
@@ -738,9 +754,26 @@ try {
         await childForm
           .getByRole("button", { name: "Save", exact: true })
           .click();
-        await family
-          .getByText("Jamie · Synthetic Household", { exact: true })
-          .waitFor();
+        const childName = family.getByRole("button", {
+          name: "Jamie · Synthetic Household",
+          exact: true,
+        });
+        await childName.waitFor();
+        const adultName = familyContact.locator(".browse-open");
+        const guestName = family.getByRole("button", {
+          name: "Casey Example",
+          exact: true,
+        });
+        for (const size of [390, 768, 1366]) {
+          await page.setViewportSize({ width: size, height: 1000 });
+          const childBox = await childName.boundingBox();
+          for (const contact of [adultName, guestName]) {
+            const box = await contact.boundingBox();
+            assert.equal(childBox.x, box.x);
+            assert.equal(childBox.width, box.width);
+          }
+        }
+        await page.setViewportSize({ width, height: 1000 });
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
           .members.find((member) => member.first === "Jamie");
@@ -1052,13 +1085,15 @@ try {
         );
       }
       assert.equal(
-        await actions
+        await page
+          .locator("#appearance-toolbar .editor-actions")
           .getByRole("button", { name: "Save", exact: true })
           .evaluate((button) => getComputedStyle(button).backgroundColor),
         "rgb(22, 101, 52)",
       );
       assert.equal(
-        await actions
+        await page
+          .locator("#appearance-toolbar .editor-actions")
           .getByRole("button", { name: "Cancel", exact: true })
           .evaluate((button) => getComputedStyle(button).backgroundColor),
         "rgb(153, 27, 27)",
