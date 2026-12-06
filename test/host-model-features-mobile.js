@@ -80,6 +80,7 @@ store.put(
 const guest = store.put("guest", "test-recipient", host.household, {
   first: "Casey",
   last: "Example",
+  phone: "+15550100100",
   suffix: "",
   address: "",
   foodPreferences: { allergens: ["citrus", "dairy"] },
@@ -616,7 +617,7 @@ try {
         .locator('[data-home-card="contacts"] [data-action="addresses"]')
         .first()
         .click();
-      const familyCard = page.locator(".address-book-family");
+      const familyCard = page.locator("[data-address-family]");
       assert.ok(
         await familyCard.evaluate(
           (node) => node.parentElement.firstElementChild === node,
@@ -684,10 +685,10 @@ try {
           .getByRole("button", { name: "Add child", exact: true })
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
-        await childForm.getByLabel("Name", { exact: true }).fill("Jamie");
+        await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
         assert.equal(
-          await childForm.getByLabel("Last name", { exact: true }).count(),
-          0,
+          await childForm.getByLabel("Last name", { exact: true }).isVisible(),
+          false,
         );
         await childForm.getByText("Food preferences", { exact: true }).click();
         await childForm
@@ -1134,6 +1135,31 @@ try {
     }
     await assertRSVPActionWidths(page);
     if (width === 390) {
+      await page.locator('[data-action="share-details"]').click();
+      const evite = page.getByRole("dialog", { name: "Evite", exact: true });
+      await evite
+        .getByRole("button", { name: "Send Evite", exact: true })
+        .click();
+      const drafts = page.getByRole("dialog", {
+        name: "Send Evite",
+        exact: true,
+      });
+      const sms = await drafts
+        .getByRole("link", { name: "Open text", exact: true })
+        .getAttribute("href");
+      assert.match(
+        decodeURIComponent(sms),
+        /^sms:\+15550100100.*Synthetic event[\s\S]*RSVP:/,
+      );
+      const artwork = drafts.getByRole("img", { name: "Invitation image" });
+      await artwork.waitFor();
+      await artwork.evaluate((image) => image.decode());
+      await drafts
+        .getByRole("link", { name: "Download invitation image" })
+        .waitFor();
+      await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
+      await drafts.waitFor({ state: "hidden" });
+
       await eventSettings
         .getByRole("button", { name: "Event Details", exact: true })
         .click();

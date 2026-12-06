@@ -11,6 +11,7 @@ import {
   cardFields,
   cardFonts,
   renderCard,
+  cardPNG,
   cardTextLines,
   populateField,
   cardFieldLabels,
@@ -977,23 +978,8 @@ export function featureTools(ctx) {
     notify(C("Card downloaded."));
   }
   async function pngCard() {
-    const svg = await cardSVG(),
-      image = new Image();
-    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = editingCard.width;
-    canvas.height = editingCard.height;
-    canvas.getContext("2d").drawImage(image, 0, 0);
-    return new Promise((resolve, reject) =>
-      canvas.toBlob(
-        (blob) =>
-          blob
-            ? resolve(blob)
-            : reject(new Error("Unable to export this card.")),
-        "image/png",
-      ),
-    );
+    const svg = await cardSVG();
+    return cardPNG(svg, editingCard);
   }
   async function print() {
     const svg = await cardSVG(),
@@ -1038,33 +1024,66 @@ export function featureTools(ctx) {
       C("Permanently delete host"),
     );
   }
+  async function eventInvitationCard(event, shared = false) {
+    const records = await api("/api/host/cards");
+    const saved = records.findLast(
+      (card) =>
+        card.event === event.id &&
+        card.kind === "invitation" &&
+        (!shared || !card.recipient) &&
+        card.sourceTemplate === (event.template || ""),
+    );
+    if (saved) return { card: saved, source: false };
+    const template = state.templates.find(
+      (entry) => entry.id === event.template,
+    );
+    const source = template
+      ? await api(
+          `/api/host/${template.privateTemplate ? "private" : "shared"}-templates/${encodeURIComponent(template.id)}`,
+        )
+      : newCard(event.title);
+    return {
+      card: {
+        ...source,
+        event: event.id,
+        sourceTemplate: event.template || "",
+      },
+      source: true,
+    };
+  }
   return {
     uiEditor,
     cards,
     async invitation() {
-      const event = selectedEvent(),
-        records = await api("/api/host/cards");
-      const saved = records.findLast(
-        (r) =>
-          r.event === event.id &&
-          r.kind === "invitation" &&
-          r.sourceTemplate === (event.template || ""),
-      );
-      if (saved) {
-        await cardPreview(saved);
-        return;
+      const { card, source } = await eventInvitationCard(selectedEvent());
+      await cardPreview(card, source);
+    },
+    async invitationImage(event) {
+      const invitation = await eventInvitationCard(event, true);
+      const card = normalizeCard(invitation.card);
+      const context = {
+        event,
+        household: { name: state.data.household.name },
+      };
+      const qrPath = cardQRPath(card);
+      let qr = "";
+      if (qrPath && card.includeQR) {
+        const response = await fetch(qrPath, { credentials: "same-origin" });
+        if (response.ok)
+          qr = "data:image/svg+xml;base64," + btoa(await response.text());
       }
-      const template = state.templates.find(
-        (entry) => entry.id === event.template,
-      );
-      const source = template
-        ? await api(
-            `/api/host/${template.privateTemplate ? "private" : "shared"}-templates/${encodeURIComponent(template.id)}`,
-          )
-        : newCard(event.title);
-      await cardPreview(
-        { ...source, event: event.id, sourceTemplate: event.template || "" },
-        true,
+      return cardPNG(
+        renderCard(
+          {
+            ...card,
+            elements: card.elements.filter(
+              (field) => !field.field.startsWith("recipient."),
+            ),
+          },
+          context,
+          qr,
+        ),
+        card,
       );
     },
     cleanupPanel: () =>

@@ -3,6 +3,7 @@ import { ui, C, H } from "./ui-runtime.js";
 import {
   topbar,
   editorActions,
+  contactIdentityFields,
   tool,
   addressBookHome,
   addressBookDescription,
@@ -39,12 +40,35 @@ export function personalTools({
   }
   function memberRow(member, members = []) {
     if (state.hostOnly)
-      return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${field(H("Name"), "profileFirst", member.first || "", "text", 'required maxlength="80"')}${member.parent ? '<input type="hidden" name="profileLast" value=""><input type="hidden" name="profilePhone" value="">' : field(H("Last name"), "profileLast", member.last || "", "text", 'maxlength="80"') + field(H("Phone number"), "profilePhone", member.phone || "", "tel", 'maxlength="30" autocomplete="tel"')}${field(H("Suffix"), "profileSuffix", member.suffix || "", "text", 'maxlength="30"')}<input type="hidden" name="profileParent" value="${esc(member.parent || "")}">${select(
-        H("Shared address"),
+      return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${contactIdentityFields(field, member, { prefix: "profile" })}${
+        member.owner || member.parent
+          ? ui`<input type="hidden" name="profileParent" value="${esc(member.parent || "")}">`
+          : select(
+              H("Adult or child"),
+              "profileParent",
+              [
+                ["", C("Adult")],
+                ...members
+                  .filter(
+                    (person) =>
+                      !person.parent &&
+                      !person.archived &&
+                      person.id !== member.id,
+                  )
+                  .map((person) => [
+                    person.id,
+                    C("Shared address") + " · " + memberName(person, true),
+                  ]),
+              ],
+              "",
+            )
+      }${select(
+        H("Address"),
         "profileSharedAddress",
         [
           ["physical", C("Physical address")],
           ["mailing", C("Mailing address")],
+          ...(state.data.addresses || []).map(({ id, label }) => [id, label]),
         ],
         member.sharedAddress || "physical",
       )}${foodPreferenceFields(member.foodPreferences)}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;

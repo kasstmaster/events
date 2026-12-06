@@ -1186,9 +1186,7 @@ try {
   assert.equal(await p.locator(".event-summary").count(), 1);
   assert.equal(await p.locator('.toolbar [data-action="share"]').count(), 0);
   assert.equal(
-    await p
-      .getByRole("button", { name: "Share Invitation", exact: true })
-      .count(),
+    await p.getByRole("button", { name: "Evite", exact: true }).count(),
     1,
   );
   for (const width of [320, 390, 1440]) {
