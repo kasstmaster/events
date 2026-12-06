@@ -94,7 +94,7 @@ import {
   importAnyList,
   syncStatus,
 } from "./household-integrations.js";
-import { addressInput } from "./addresses.js";
+import { addressInput, saveAddressDraft } from "./addresses.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import {
   identityAPI,
@@ -2612,23 +2612,12 @@ export function createHandler({
                 )
                   fail(403, "Only the host can edit this status.");
                 let address = input.address;
-                if (input.addressDraft) {
-                  const draft = input.addressDraft;
-                  if (typeof draft !== "object" || Array.isArray(draft))
-                    fail(400, "Invalid shared address.");
-                  const key = draft.id ? text(draft.id, 100) : id();
-                  const current = draft.id ? owned("address", key) : null;
-                  if (current && !Number.isSafeInteger(draft.version))
-                    fail(409, "Address changed. Review it before saving.");
-                  const savedAddress = store.put(
-                    "address",
-                    key,
+                if (input.addressDraft)
+                  address = saveAddressDraft(
+                    store,
                     household,
-                    addressInput(draft, current || {}),
-                    current ? draft.version : undefined,
+                    input.addressDraft,
                   );
-                  address = savedAddress.id;
-                }
                 nextRecord = guestInput(
                   { ...input, address },
                   store,

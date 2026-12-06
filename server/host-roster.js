@@ -1,6 +1,6 @@
 import { id, text, fail } from "./model.js";
 import { foodPreferences } from "./food-preferences.js";
-import { addressInput } from "./addresses.js";
+import { addressInput, saveAddressDraft } from "./addresses.js";
 import { contactPhone } from "./features.js";
 import { revokeUserSessions } from "./device-sessions.js";
 export function ensureHostRoster(store, household) {
@@ -123,10 +123,9 @@ export function saveHostRoster(store, session, input, version) {
         fail(400, "Check family members.");
       used.add(key);
       const parent = text(value.parent || "", 100),
-        sharedAddress = text(
-          value.sharedAddress || old?.sharedAddress || "physical",
-          100,
-        );
+        sharedAddress = value.addressDraft
+          ? saveAddressDraft(store, session.household, value.addressDraft)
+          : text(value.sharedAddress || old?.sharedAddress || "physical", 100);
       if (
         !["physical", "mailing"].includes(sharedAddress) &&
         !store.get("address", sharedAddress, session.household)
@@ -190,6 +189,7 @@ export function saveHostRoster(store, session, input, version) {
           label: current.name,
         }),
         mailingSame: input.mailingSame !== false,
+        notes: text(input.notes ?? current.notes ?? "", 20000),
         members: [
           ...members,
           ...current.members

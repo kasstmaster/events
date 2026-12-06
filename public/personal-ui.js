@@ -21,6 +21,7 @@ export function personalTools({
   foodPreferenceFields,
   readFoodPreferences,
   saveFamilyDetails,
+  familyAddresses,
 }) {
   const current = () => state.data?.personal;
   const esc = (value) =>
@@ -38,7 +39,7 @@ export function personalTools({
   function addressFields(prefix, address = {}) {
     return ui`<div class="form-grid">${field(H("Street / PO Box"), prefix + "Street", address.street || "", "text", 'autocomplete="street-address" maxlength="500"')}${field(H("City"), prefix + "City", address.city || "", "text", 'autocomplete="address-level2" maxlength="100"')}${field(H("State"), prefix + "State", address.state || "", "text", 'autocomplete="address-level1" maxlength="80"')}${field(H("Zip Code"), prefix + "Zip", address.zip || "", "text", 'autocomplete="postal-code" maxlength="30"')}</div>`;
   }
-  function memberRow(member, members = []) {
+  function memberRow(member, members = [], useAddressPicker = false) {
     if (state.hostOnly)
       return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${contactIdentityFields(field, member, { prefix: "profile" })}${
         member.owner || member.parent
@@ -62,16 +63,25 @@ export function personalTools({
               ],
               "",
             )
-      }${select(
-        H("Address"),
-        "profileSharedAddress",
-        [
-          ["physical", C("Physical address")],
-          ["mailing", C("Mailing address")],
-          ...(state.data.addresses || []).map(({ id, label }) => [id, label]),
-        ],
-        member.sharedAddress || "physical",
-      )}${foodPreferenceFields(member.foodPreferences)}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
+      }${
+        useAddressPicker
+          ? familyAddresses.markup({
+              address: member.sharedAddress || "physical",
+            })
+          : select(
+              H("Address"),
+              "profileSharedAddress",
+              [
+                ["physical", C("Physical address")],
+                ["mailing", C("Mailing address")],
+                ...(state.data.addresses || []).map(({ id, label }) => [
+                  id,
+                  label,
+                ]),
+              ],
+              member.sharedAddress || "physical",
+            )
+      }${foodPreferenceFields(member.foodPreferences)}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
 
     const duplicate =
       members.filter(
@@ -135,8 +145,12 @@ export function personalTools({
           suffix: row.querySelector('[name="profileSuffix"]').value,
           phone: row.querySelector('[name="profilePhone"]').value,
           parent: row.querySelector('[name="profileParent"]').value,
-          sharedAddress: row.querySelector('[name="profileSharedAddress"]')
-            .value,
+          sharedAddress:
+            row.querySelector('[name="address"],[name="profileSharedAddress"]')
+              .value || "physical",
+          ...(form.elements.addressSearch
+            ? { addressDraft: familyAddresses.value(form) }
+            : {}),
           foodPreferences: readFoodPreferences(row),
         }),
       );
@@ -175,6 +189,7 @@ export function personalTools({
     }
     return {
       physical: address("physical"),
+      ...(fd.has("familyNotes") ? { notes: fd.get("familyNotes") } : {}),
       mailing: address("mailing"),
       mailingSame: fd.has("mailingSame"),
       sharing: fd.get("profileSharing"),
@@ -214,7 +229,7 @@ export function personalTools({
       ? [
           ...p.members.filter(
             (m) =>
-              m.parent &&
+              m.parent === person.parent &&
               !m.archived &&
               (m.sharedAddress || "physical") ===
                 (person.sharedAddress || "physical"),
@@ -233,7 +248,7 @@ export function personalTools({
       : "";
     return ui`${inline ? "" : topbar({ title: C("Family"), back: "page-back", extra: controls })}<section class="panel">${editorOnly ? "" : ui`<p>${C("Household ID")} · <code>${esc(data.account.householdId || p.publicCode)}</code></p>`}${
       edit
-        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => memberRow(m, p.members)).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="allowChildSignIn" ${membership.allowSignIn ? "checked" : ""}>Allow Sign-In</label><p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}<p class="form-error" role="alert"></p>${editorOnly ? editorActions("Save", "personal-edit-cancel") : ui`<button>${C("Save")}</button>${inline ? button("personal-edit-cancel", H("Cancel")) : ""}`}</form>`
+        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => memberRow(m, p.members, editorOnly && !childBatch)).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="allowChildSignIn" ${membership.allowSignIn ? "checked" : ""}>Allow Sign-In</label><p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}<p class="form-error" role="alert"></p>${editorOnly ? editorActions("Save", "personal-edit-cancel") : ui`<button>${C("Save")}</button>${inline ? button("personal-edit-cancel", H("Cancel")) : ""}`}</form>`
         : ui`<ul class="browse-rows">${p.members
             .filter((m) => !m.archived)
             .map(
@@ -288,9 +303,7 @@ export function personalTools({
         const form = document.querySelector(
           'form[data-form="personal-family"]',
         );
-        const parent = current().profile.members.find(
-          (m) => !m.parent && !m.archived,
-        )?.id;
+        const parent = form.querySelector('[name="profileParent"]')?.value;
         target.insertAdjacentHTML(
           "beforebegin",
           memberRow(
@@ -298,7 +311,9 @@ export function personalTools({
               id: crypto.randomUUID(),
               first: "",
               parent,
-              sharedAddress: "physical",
+              sharedAddress:
+                form.querySelector('[name="profileSharedAddress"]')?.value ||
+                "physical",
             },
             current().profile.members,
           ),
@@ -347,13 +362,31 @@ export function personalTools({
         render();
         return true;
       }
-      if (action === "personal-add-adult" || action === "personal-add-child") {
+      if (action === "personal-edit-children") {
+        const child = current().profile.members.find(
+          (member) => !member.archived && member.parent === target.dataset.id,
+        );
+        if (child) {
+          state.familyMemberEditing = child.id;
+          state.familyMemberDraft = null;
+          render();
+          return true;
+        }
+      }
+      if (
+        [
+          "personal-add-adult",
+          "personal-add-child",
+          "personal-edit-children",
+        ].includes(action)
+      ) {
         const parent =
-          action === "personal-add-child"
-            ? current().profile.members.find((p) => !p.parent && !p.archived)
-                ?.id
-            : "";
-        if (action === "personal-add-child" && !parent)
+          action === "personal-add-adult"
+            ? ""
+            : target.dataset.id ||
+              current().profile.members.find((p) => !p.parent && !p.archived)
+                ?.id;
+        if (action !== "personal-add-adult" && !parent)
           throw Error("Save an adult family entry first.");
         state.familyMemberDraft = {
           id: crypto.randomUUID(),
@@ -361,6 +394,9 @@ export function personalTools({
           last: "",
           phone: "",
           parent: parent || "",
+          sharedAddress:
+            current().profile.members.find((member) => member.id === parent)
+              ?.sharedAddress || "physical",
         };
         state.familyMemberEditing = state.familyMemberDraft.id;
         render();

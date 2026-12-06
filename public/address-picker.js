@@ -7,10 +7,13 @@ export function addressPicker({
   button,
   escape,
   onChange,
+  formSelector = "form[data-form=guest]",
+  listAddresses = () => state.data.addresses,
+  clearLabel = "Remove address from guest",
 }) {
   let draft = null;
-  const form = () => document.querySelector("form[data-form=guest]");
-  const addresses = () => state.data.addresses;
+  const form = () => document.querySelector(formSelector);
+  const addresses = listAddresses;
   const norm = (value) =>
     value
       .normalize("NFKD")
@@ -24,10 +27,11 @@ export function addressPicker({
     const f = form(),
       a = selected(),
       box = f.querySelector("#address-details");
+    if (!box) return;
     box.innerHTML = draft
       ? ui`<fieldset><legend>${draft.id ? C("Edit shared address") : C("New shared address")}</legend>${draft.id ? "<p>Saving updates this address for everyone who uses it. Their invite code stays the same.</p>" : ""}${field(H("Address title"), "addressLabel", draft.label || "", "text", 'required maxlength="100"')}${field(H("Street / PO Box"), "addressStreet", addressParts(draft).street, "text", 'maxlength="500" autocomplete="address-line1"')}${field(H("City"), "addressCity", addressParts(draft).city, "text", 'maxlength="100" autocomplete="address-level2"')}<div class="form-grid">${field(H("State"), "addressState", addressParts(draft).state, "text", 'maxlength="100" autocomplete="address-level1"')}${field(H("Zip Code"), "addressZip", addressParts(draft).zip, "text", 'maxlength="30" autocomplete="postal-code"')}</div>${field(H("Address contact phone (optional)"), "addressPhone", draft.phone || "", "tel")}${button("address-cancel-edit", H("Cancel address changes"))}</fieldset>`
       : a
-        ? ui`<p><strong>${escape(a.label)}</strong></p><p class="event-details">${escape(a.lines)}</p>${button("address-edit-selected", H("Edit this address"))}${button("address-clear", H("Remove address from guest"))}`
+        ? ui`<p><strong>${escape(a.label)}</strong></p><p class="event-details">${escape(a.lines)}</p>${a.readOnly ? "" : button("address-edit-selected", H("Edit this address"))}${button("address-clear", H(clearLabel))}`
         : "";
   }
   function suggestions() {
@@ -64,7 +68,7 @@ export function addressPicker({
       return ui`<div class="address-picker"><input type="hidden" name="address" value="${escape(guest.address || "")}">${field(H("Shared address (optional)"), "addressSearch", a?.label || "", "text", 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-options" placeholder="Type an address title or street address"')}<div id="address-options" role="listbox" aria-label="Matching shared addresses" hidden></div><div id="address-details"></div></div>`;
     },
     mount() {
-      details();
+      if (form()?.elements.addressSearch) details();
     },
     input(event) {
       const f = form();
@@ -98,8 +102,9 @@ export function addressPicker({
         ].includes(action)
       )
         return false;
-      const f = form(),
-        query = f.elements.addressSearch.value;
+      const f = form();
+      if (!f?.contains(target)) return false;
+      const query = f.elements.addressSearch.value;
       if (action === "address-select") {
         const a = addresses().find((a) => a.id === target.dataset.id);
         f.elements.address.value = a.id;
@@ -161,7 +166,7 @@ export function addressPicker({
     bind() {
       document.addEventListener("keydown", (event) => {
         const f = form();
-        if (!f || !f.contains(event.target)) return;
+        if (!f?.elements.addressSearch || !f.contains(event.target)) return;
         if (
           event.target.name === "addressSearch" &&
           event.key === "ArrowDown"
