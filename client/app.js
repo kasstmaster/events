@@ -61,6 +61,7 @@ import {
   sorting,
   topbar,
   editorActions,
+  contactIdentityFields,
   row,
   searchBox,
   ordered,
@@ -1333,7 +1334,7 @@ function render(target = $("#app"), example = false) {
   )
     content = weddingImport.page();
   else if (state.hostOnly && state.view === "share-event" && role === "host")
-    content = ui`${topbar({ title: C("Share Invitation"), back: "page-back" })}<section class="panel"><ul class="browse-rows">${state.data.events
+    content = ui`${topbar({ title: C("Evite"), back: "page-back" })}<section class="panel"><ul class="browse-rows">${state.data.events
       .filter((e) => !eventHasPassed(e))
       .map((e) =>
         row({
@@ -2112,7 +2113,7 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`<div class="form-grid">${field(H("First name"), "first", guest.first, "text", 'required maxlength="80"')}<span data-guest-surname ${guest.parent ? "hidden" : ""}>${field(H("Last name"), "last", guest.last || "", "text", `${guest.parent || (state.hostOnly && guest.plusOne) ? "" : "required"} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), "suffix", guest.suffix, "text", 'maxlength="30"')}${field(H("Phone number (international)"), "phone", guest.phone || "", "tel", 'placeholder="+15551234567"')}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
+  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
@@ -2293,9 +2294,14 @@ function addressBookHouseholdHeader({
   controls = "",
   extra = "",
   attributes = "",
-  className = "",
+  members = [],
+  selection,
 }) {
-  return ui`<li class="browse-category ${className}" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}</li>`;
+  const targets = selection && contactSelectionTargets();
+  const selected = targets
+    ? members.filter(({ id }) => targets.has(id)).length
+    : 0;
+  return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
 }
 function addressBookPerson(person, action, controls = "") {
   return row({
@@ -2328,9 +2334,6 @@ function addressBookFamily() {
     .toLowerCase()
     .includes(search);
   const roster = addressBookFamilyMembers();
-  const selected = roster.filter((member) =>
-    contactInviteSelection.has(member.id),
-  ).length;
   const members = roster
     .map((member) => ({ ...member, hostFamily: true }))
     .filter(
@@ -2354,10 +2357,9 @@ function addressBookFamily() {
         "",
         " address-book-family-edit",
       ),
-      className: "address-book-family",
-      extra: roster.length
-        ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-family ${selected === roster.length ? "checked" : ""} ${selected && selected < roster.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`
-        : "",
+      attributes: 'data-address-group="family" data-address-family',
+      members: roster,
+      selection: "data-contact-family",
     }) +
     (state.familyMemberEditing === "details"
       ? ui`<li class="inline-contact">${personal.familyPage(true, true, householdDetailsFields(false, true))}</li>`
@@ -2414,21 +2416,15 @@ function contactsPage() {
         const householdID = members.find(
           (guest) => guest.inviteCode,
         )?.inviteCode;
-        const selected = members.filter((guest) =>
-          selectedContacts.has(guest.id),
-        ).length;
         const header = addressBookHouseholdHeader({
           title: ui`<span data-address-title>${escape(key ? label : C("No shared address"))}</span>`,
           code: key ? householdID : "",
           lines: key ? address?.lines : "",
           controls: notePencil(address),
           attributes: `data-address-group="${escape(key)}"`,
-          extra: key
-            ? householdNotes(address) +
-              (members.length
-                ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" data-contact-household="${escape(key)}" ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`
-                : "")
-            : "",
+          extra: key ? householdNotes(address) : "",
+          members,
+          selection: key ? `data-contact-household="${escape(key)}"` : "",
         });
         return (
           header +
@@ -3050,8 +3046,8 @@ async function share(event = selectedEvent()) {
     state.shareURL = link;
     const qr = "/api/host/qr?event=" + encodeURIComponent(event.id);
     modal(
-      C("Share Invitation"),
-      ui`<p>${escape(event.title)}</p><img class="qr" src="${escape(qr)}" alt="Event QR code"><p class="share-link">${escape(link)}</p><div class="row">${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="${escape(qr)}" download="event-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open event</a></div><p class="small muted">Guests open this event without signing in. Share each recipient household's ID on its QR enclosure for RSVP.</p>`,
+      C("Evite"),
+      ui`<p>${escape(event.title)}</p><img class="qr" src="${escape(qr)}" alt="Event QR code"><p class="share-link">${escape(link)}</p><div class="row evite-primary">${button("send-evite", H("Send Evite"), `data-id="${escape(event.id)}"`)}</div><div class="row">${button("copy-link", H("Copy link"))}<a class="button secondary" href="${escape(qr)}" download="event-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open event</a></div><p class="small muted">Guests open this event without signing in. Share each recipient household's ID on its QR enclosure for RSVP.</p>`,
     );
     return;
   }
@@ -3061,6 +3057,67 @@ async function share(event = selectedEvent()) {
     ui`<p>${escape(state.data.household.name)}</p><img class="qr" src="/api/host/qr" alt="Household sign-in QR code"><p class="share-link">${escape(link)}</p><div class="row">${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="/api/host/qr" download="household-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open guest page</a></div><p class="small muted">Your link stays the same when you add events or change your design. A new web address is used after activation. Existing /h/ links always keep working. Guests sign in with their names and address invite code.</p>`,
   );
 }
+let eviteAttachment;
+function openEvite(event) {
+  const invited = new Set(event.invited);
+  const guests = state.data.guests.filter(
+    (guest) => invited.has(guest.id) && !guest.parent && !guest.deceased,
+  );
+  const link = state.shareURL;
+  const details = [event.date && dateLabel(event.date), event.time]
+    .filter(Boolean)
+    .join(" · ");
+  const body = [`You're invited to ${event.title}!`, details, `RSVP: ${link}`]
+    .filter(Boolean)
+    .join("\n");
+  const separator =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+      ? "&"
+      : "?";
+  const validPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone || "");
+  eviteAttachment = null;
+  modal(
+    C("Send Evite"),
+    ui`
+    <img class="evite-artwork" data-evite-preview hidden alt="${H("Invitation image")}">
+    <p class="evite-message">${escape(body)}</p>
+    <p>${C("Open an individual draft for each guest, then send it in Messages.")}</p>
+    <ul class="browse-rows">${guests.map((guest) => ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div>${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(guest.inviteCode ? body + "\nHousehold ID: " + guest.inviteCode : body))}">${C("Open text")}</a>` : ""}</li>`).join("") || ui`<li>${C("No invited adult guests.")}</li>`}</ul>
+    <div data-evite-image-actions></div>
+    <div class="row">${button("close", H("Cancel"))}</div>
+  `,
+  );
+  const controls = document.querySelector("[data-evite-image-actions]");
+  prepareEviteImage(event)
+    .then(async (file) => {
+      if (!controls.isConnected || !file) return;
+      eviteAttachment = { files: [file], text: body };
+      const canShare = navigator.canShare?.(eviteAttachment);
+      const image = await readImageData(file);
+      if (!controls.isConnected) return;
+      const url = URL.createObjectURL(file);
+      const preview = document.querySelector("[data-evite-preview]");
+      preview.src = image;
+      preview.hidden = false;
+      document
+        .querySelector("#editor")
+        .addEventListener("close", () => URL.revokeObjectURL(url), {
+          once: true,
+        });
+      controls.innerHTML = ui`<div class="row">${canShare ? button("share-evite-image", H("Share Evite with image")) : ""}<a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div>${canShare ? ui`<p class="small">${C("Choose Messages and one recipient to share the image with the invitation text.")}</p>` : ""}`;
+    })
+    .catch(() => {
+      if (controls.isConnected)
+        controls.textContent = C("Invitation image could not be prepared.");
+    });
+}
+async function prepareEviteImage(event) {
+  const editor = await ensureTools();
+  const image = await editor.invitationImage(event);
+  return new File([image], "Invitation.png", { type: "image/png" });
+}
+
 async function fileData(input) {
   const file = input?.files?.[0];
   if (!file) return null;
@@ -3068,6 +3125,9 @@ async function fileData(input) {
     throw new Error("Choose an image smaller than 2 MB.");
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
     throw new Error("Choose a PNG, JPEG or WebP image.");
+  return readImageData(file);
+}
+function readImageData(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -4955,6 +5015,25 @@ async function runAction(target) {
     }
     if (action === "share-details") {
       await share();
+      return;
+    }
+    if (action === "send-evite") {
+      const event = state.data.events.find(({ id }) => id === key);
+      if (
+        event &&
+        state.shareURL &&
+        state.session.role === "host" &&
+        !state.preview
+      )
+        openEvite(event);
+      return;
+    }
+    if (action === "share-evite-image" && eviteAttachment) {
+      try {
+        await navigator.share(eviteAttachment);
+      } catch (error) {
+        if (error.name !== "AbortError") throw error;
+      }
       return;
     }
     if (action === "copy-link") {

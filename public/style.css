@@ -1621,12 +1621,23 @@ body.card-editor-active {
   justify-self: start;
 }
 .toolbar .event-summary {
-  flex: 2;
+  flex: 0 1 auto;
   min-width: 0;
-  container-type: inline-size;
+  max-width: 100%;
 }
 .toolbar .event-summary .totals {
+  gap: clamp(6px, 2vw, 18px);
+  margin-inline: 0;
+  justify-content: center;
   text-align: center;
+}
+.toolbar:has(> .event-summary) {
+  justify-content: center;
+  gap: clamp(6px, 2vw, 20px);
+}
+.toolbar:has(> .event-summary) > .nav-control {
+  flex: 0 1 auto;
+  min-width: 44px;
 }
 .top-shell .event-summary {
   padding: 4px 0 10px;
@@ -2656,7 +2667,7 @@ body #app .contacts-select-event {
   justify-self: center;
   object-fit: contain;
 }
-.address-book-family .address-guest-id {
+.address-title-content .address-guest-id {
   white-space: normal;
 }
 #contacts-sync-status:empty {
@@ -3208,19 +3219,6 @@ body #notice {
   display: none;
 }
 
-/* Keep the shared event-selection dialog centered, including on phones. */
-dialog.centered-popup {
-  width: min(520px, calc(100% - 32px));
-  height: auto;
-  max-height: 85dvh;
-  margin: auto;
-  border-radius: 22px;
-}
-.contact-event-options {
-  max-height: 45dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
 .contact-event-options label.check {
   padding: 8px;
   overflow-wrap: anywhere;
@@ -3830,10 +3828,10 @@ body
 }
 
 @media screen {
-  html:has(dialog[open] .information-popup-content):not(
+  html:has(dialog[open].gather-popup):not(
       :has(dialog[open].event-popup-page-scroll)
     ),
-  body:has(dialog[open] .information-popup-content):not(
+  body:has(dialog[open].gather-popup):not(
       :has(dialog[open].event-popup-page-scroll)
     ) {
     overflow: hidden;
@@ -3849,7 +3847,8 @@ body
     position: fixed;
     inset: var(--popup-background-top, 0px) 0 auto;
   }
-  dialog[open]:has(.information-popup-content) {
+  dialog[open].gather-popup {
+    width: min(650px, calc(100% - 32px));
     position: fixed;
     inset: 0;
     margin: auto;
@@ -3859,12 +3858,11 @@ body
     max-height: calc(100dvh - 32px);
     overflow: hidden;
   }
-  dialog[open]:has(.information-popup-content) > .dialog-body {
+  dialog[open].gather-popup .dialog-body {
     min-height: 0;
     overflow: hidden;
   }
-  dialog[open]:has(.information-popup-content)
-    > :is(.dialog-head, .dialog-foot) {
+  dialog[open].gather-popup > :is(.dialog-head, .dialog-foot) {
     position: static;
     flex-shrink: 0;
   }
@@ -3875,7 +3873,7 @@ body
     max-height: none;
     overflow: visible;
   }
-  dialog[open].event-popup-page-scroll > .dialog-body {
+  dialog[open].event-popup-page-scroll .dialog-body {
     overflow: visible;
   }
 }
@@ -3933,4 +3931,20 @@ dialog form:has(> .editor-actions) {
     > #main:has(> .event-role-preview-control, .editor-actions) {
     padding-top: calc(44px + 1.5em);
   }
+}
+
+.evite-primary {
+  margin-block: 12px;
+}
+.evite-primary button {
+  width: 100%;
+  font-weight: 700;
+}
+.evite-artwork {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+.evite-message {
+  white-space: pre-wrap;
 }

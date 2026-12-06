@@ -196,7 +196,7 @@ export function pageToolbar(
         ? [
             {
               action: "share-details",
-              label: "Share Invitation",
+              label: "Evite",
               icon: "share",
             },
           ]

@@ -18,7 +18,7 @@ export function bindEventConfirmations() {
   document.gatherEventConfirmationsBound = true;
   const initialScroll = new WeakMap();
   const layouts = new WeakMap();
-  const popup = "dialog:has(.information-popup-content)";
+  const popup = "dialog:not(.inline-management)";
   const root = document.documentElement;
   let historyDialog;
   const closesOnBack = (dialog) =>
@@ -28,6 +28,8 @@ export function bindEventConfirmations() {
     (event) => {
       const dialog = event.target;
       if (event.newState !== "open" || !closesOnBack(dialog)) return;
+      dialog.classList.add("gather-popup");
+      initialScroll.set(dialog, window.scrollY);
       if (!history.state?.gatherPopup)
         history.pushState({ ...history.state, gatherPopup: true }, "");
       historyDialog = dialog;
@@ -60,6 +62,7 @@ export function bindEventConfirmations() {
     if (!update) return;
     layouts.delete(dialog);
     update.observer.disconnect();
+    update.contentObserver.disconnect();
     window.removeEventListener("resize", update.layout);
     const usedPageScroll = dialog.classList.contains("event-popup-page-scroll");
     dialog.classList.remove("event-popup-page-scroll");
@@ -69,22 +72,12 @@ export function bindEventConfirmations() {
   }
 
   document.addEventListener(
-    "beforetoggle",
-    (event) => {
-      if (event.newState === "open" && event.target.matches?.(popup))
-        initialScroll.set(event.target, window.scrollY);
-    },
-    true,
-  );
-
-  document.addEventListener(
     "toggle",
     (event) => {
       const dialog = event.target;
       if (event.newState !== "open" || !dialog.open || !dialog.matches?.(popup))
         return;
-      const message = dialog.querySelector(".information-popup-content");
-      const body = message.closest(".dialog-body");
+      const body = dialog.querySelector(".dialog-body");
       if (!body) return;
       const start = initialScroll.get(dialog) ?? window.scrollY;
       const layout = () => {
@@ -95,7 +88,7 @@ export function bindEventConfirmations() {
         }
         const height = [...dialog.children].reduce(
           (total, child) =>
-            total + (child === body ? child.scrollHeight : child.offsetHeight),
+            total + Math.max(child.scrollHeight, child.offsetHeight),
           0,
         );
         const tall = height > window.innerHeight - 32;
@@ -115,9 +108,22 @@ export function bindEventConfirmations() {
         }
       };
       const observer = new ResizeObserver(() => requestAnimationFrame(layout));
-      layouts.set(dialog, { observer, layout, start });
-      observer.observe(body);
-      observer.observe(message);
+      const observeContent = () => {
+        observer.disconnect();
+        observer.observe(dialog);
+        const current = dialog.querySelector(".dialog-body");
+        if (current) {
+          observer.observe(current);
+          for (const child of current.children) observer.observe(child);
+        }
+      };
+      const contentObserver = new MutationObserver(() => {
+        observeContent();
+        requestAnimationFrame(layout);
+      });
+      layouts.set(dialog, { observer, contentObserver, layout, start });
+      observeContent();
+      contentObserver.observe(dialog, { childList: true, subtree: true });
       window.addEventListener("resize", layout);
       layout();
     },

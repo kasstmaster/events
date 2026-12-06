@@ -49,7 +49,7 @@ export async function clickNavigation(page, label) {
   }
   if (["Household link and QR", "Household Link and QR"].includes(label))
     label = "Share Invitation";
-  if (["Settings", "Share Link", "Share Invitation"].includes(label)) {
+  if (["Settings", "Share Link", "Share Invitation", "Evite"].includes(label)) {
     await page
       .locator(
         `.toolbar [data-action="${label === "Settings" ? "settings" : "share-details"}"]`,
