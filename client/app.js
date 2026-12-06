@@ -1530,6 +1530,7 @@ function render(target = $("#app"), example = false) {
         `[data-contact-editor="${state.editingGuest?.id || "new"}"]`,
       )
       ?.append(existingGuest);
+  if (!example && state.view === "contacts") familyAddresses.mount();
   const embeddedTop = target.querySelector("#main .app-topbar");
   if (embeddedTop)
     target.querySelector("#top-navigation").replaceChildren(embeddedTop);
@@ -2360,9 +2361,10 @@ function addressBookFamily() {
       attributes: 'data-address-group="family" data-address-family',
       members: roster,
       selection: "data-contact-family",
+      extra: householdNotes(profile),
     }) +
     (state.familyMemberEditing === "details"
-      ? ui`<li class="inline-contact">${personal.familyPage(true, true, householdDetailsFields(false, true))}</li>`
+      ? ui`<li class="inline-contact">${personal.familyPage(true, true, householdDetailsFields(false, true) + area(H("Private household notes"), "familyNotes", profile?.notes || "", 'maxlength="20000"'))}</li>`
       : "") +
     members
       .map(
@@ -2373,7 +2375,17 @@ function addressBookFamily() {
             contactSelectionCheckbox(
               member,
               contactInviteSelection.has(member.id),
-            ) + tool("address-book-family", "Edit contact", member.id, "edit"),
+            ) +
+              tool("address-book-family", "Edit contact", member.id, "edit") +
+              (!member.parent
+                ? menu("Contact actions", "more", [
+                    {
+                      action: "personal-edit-children",
+                      label: "Add / edit children",
+                      id: member.id,
+                    },
+                  ])
+                : ""),
           ) +
           (state.familyMemberEditing === member.id
             ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
@@ -3076,6 +3088,8 @@ function openEvite(event) {
       ? "&"
       : "?";
   const validPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone || "");
+  const messageFor = (guest) =>
+    guest.inviteCode ? body + "\nHousehold ID: " + guest.inviteCode : body;
   eviteAttachment = null;
   modal(
     C("Send Evite"),
@@ -3083,7 +3097,7 @@ function openEvite(event) {
     <img class="evite-artwork" data-evite-preview hidden alt="${H("Invitation image")}">
     <p class="evite-message">${escape(body)}</p>
     <p>${C("Open an individual draft for each guest, then send it in Messages.")}</p>
-    <ul class="browse-rows">${guests.map((guest) => ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div>${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(guest.inviteCode ? body + "\nHousehold ID: " + guest.inviteCode : body))}">${C("Open text")}</a>` : ""}</li>`).join("") || ui`<li>${C("No invited adult guests.")}</li>`}</ul>
+    <ul class="browse-rows">${guests.map((guest) => ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div><div class="row" data-evite-message="${escape(messageFor(guest))}">${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(messageFor(guest)))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div></li>`).join("") || ui`<li>${C("No invited adult guests.")}</li>`}</ul>
     <div data-evite-image-actions></div>
     <div class="row">${button("close", H("Cancel"))}</div>
   `,
@@ -3105,7 +3119,13 @@ function openEvite(event) {
         .addEventListener("close", () => URL.revokeObjectURL(url), {
           once: true,
         });
-      controls.innerHTML = ui`<div class="row">${canShare ? button("share-evite-image", H("Share Evite with image")) : ""}<a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div>${canShare ? ui`<p class="small">${C("Choose Messages and one recipient to share the image with the invitation text.")}</p>` : ""}`;
+      controls.innerHTML = ui`<div class="row"><a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div><p class="small">${C("If your browser can’t share the image to Messages, download it and attach it to the text. If the draft is empty, use Copy message and paste it.")}</p>`;
+      if (canShare && navigator.share)
+        for (const row of document.querySelectorAll("[data-evite-message]"))
+          row.insertAdjacentHTML(
+            "beforeend",
+            button("share-evite-image", H("Share Evite with image")),
+          );
     })
     .catch(() => {
       if (controls.isConnected)
@@ -4009,7 +4029,11 @@ async function runAction(target) {
       else eventEditor(selectedEvent(), "table");
       return;
     }
-    if (guestAddresses.action(action, target)) return;
+    if (
+      guestAddresses.action(action, target) ||
+      familyAddresses.action(action, target)
+    )
+      return;
     if (action.startsWith("event-action-")) {
       state.actionEvent = state.data.events.find((e) => e.id === key);
       if (!state.actionEvent) return;
@@ -5028,9 +5052,27 @@ async function runAction(target) {
         openEvite(event);
       return;
     }
-    if (action === "share-evite-image" && eviteAttachment) {
+    if (action === "copy-evite-message") {
+      const row = target.closest("[data-evite-message]");
+      const message = row.dataset.eviteMessage;
       try {
-        await navigator.share(eviteAttachment);
+        await navigator.clipboard.writeText(message);
+        notify(C("Evite message copied."));
+      } catch {
+        const fallback = document.createElement("textarea");
+        fallback.value = message;
+        fallback.readOnly = true;
+        fallback.setAttribute("aria-label", H("Evite message"));
+        row.append(fallback);
+        fallback.select();
+        notify(C("Copy the selected message."));
+      }
+      return;
+    }
+    if (action === "share-evite-image" && eviteAttachment) {
+      const text = target.closest("[data-evite-message]").dataset.eviteMessage;
+      try {
+        await navigator.share({ files: eviteAttachment.files, text });
       } catch (error) {
         if (error.name !== "AbortError") throw error;
       }
@@ -5255,6 +5297,36 @@ const guestAddresses = addressPicker({
   onChange: queueGuestMatches,
 });
 guestAddresses.bind();
+const familyAddresses = addressPicker({
+  state,
+  field,
+  button,
+  escape,
+  formSelector: 'form[data-form="personal-family"][data-edit-scope="person"]',
+  listAddresses: () => {
+    const profile = state.data.personal.profile;
+    return [
+      {
+        ...profile.physical,
+        id: "physical",
+        label: C("Family physical address"),
+        readOnly: true,
+      },
+      {
+        ...(profile.mailingSame ? profile.physical : profile.mailing),
+        id: "mailing",
+        label: C("Family mailing address"),
+        readOnly: true,
+      },
+      ...state.data.addresses,
+    ];
+  },
+  onChange: (form) => {
+    form.dataset.dirty = "true";
+  },
+  clearLabel: "Use family physical address",
+});
+familyAddresses.bind();
 document.addEventListener("change", (event) => {
   const form = event.target.closest('form[data-form="register"]');
   if (form && event.target.name === "logoChoice") {
@@ -5269,7 +5341,10 @@ document.addEventListener("input", (event) => {
   );
   if (form) form.dataset.dirty = "true";
 });
-document.addEventListener("input", (event) => guestAddresses.input(event));
+document.addEventListener("input", (event) => {
+  guestAddresses.input(event);
+  familyAddresses.input(event);
+});
 let chromeObserver, observedTop, observedFooter;
 function fitEventSummary() {
   const items = [
@@ -5743,6 +5818,7 @@ const personal = personalTools({
   signInControls: () => family.signInControls(),
   foodPreferenceFields,
   readFoodPreferences,
+  familyAddresses,
   async saveFamilyDetails(form, profile, profileVersion) {
     const household = state.data.household;
     const logo = form.elements.removeLogo?.checked

@@ -650,6 +650,40 @@ try {
         'form[data-form="personal-family"]',
       );
       await inlineFamily.waitFor();
+      const sharedAddress = inlineFamily.getByRole("combobox", {
+        name: "Shared address (optional)",
+      });
+      await sharedAddress.waitFor();
+      if (width === 390) {
+        await sharedAddress.fill("Family Annex");
+        await inlineFamily
+          .getByRole("button", { name: "Create new address" })
+          .click();
+        await inlineFamily.getByLabel("Street / PO Box").fill("17 Family Lane");
+        await inlineFamily
+          .getByRole("button", { name: "Save", exact: true })
+          .click();
+        await inlineFamily.waitFor({ state: "detached" });
+        const address = store
+          .list("address", host.household)
+          .find((record) => record.label === "Family Annex");
+        assert.equal(address.street, "17 Family Lane");
+        assert.ok(
+          store
+            .get(
+              "host-family-roster",
+              "family:" + host.household,
+              host.household,
+            )
+            .members.some((member) => member.sharedAddress === address.id),
+        );
+        await familyContact
+          .getByRole("button", { name: "Edit contact", exact: true })
+          .click();
+        await sharedAddress.waitFor();
+        assert.equal(await sharedAddress.inputValue(), "Family Annex");
+      }
+
       await inlineFamily
         .getByRole("button", { name: "Cancel", exact: true })
         .click();
@@ -1151,6 +1185,9 @@ try {
         decodeURIComponent(sms),
         /^sms:\+15550100100.*Synthetic event[\s\S]*RSVP:/,
       );
+      await drafts
+        .getByRole("button", { name: "Copy message", exact: true })
+        .waitFor();
       const artwork = drafts.getByRole("img", { name: "Invitation image" });
       await artwork.waitFor();
       await artwork.evaluate((image) => image.decode());
