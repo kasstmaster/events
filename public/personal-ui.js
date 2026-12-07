@@ -126,7 +126,7 @@ export function personalTools({
   function familyFields(data = current(), includeMembers = true) {
     if (!data) return "";
     const p = data.profile;
-    const profileAddressFields = ui`<fieldset data-layout-item="physical"><legend>Physical address</legend>${addressFields("physical", p.physical)}${state.session.role === "host" ? field(H("Move-in date"), "physicalMovedIn", p.physicalMovedIn || "", "date") : ""}</fieldset><fieldset data-layout-item="mailing"><legend>Mailing address</legend><label class="check"><input type="checkbox" name="mailingSame" ${p.mailingSame ? "checked" : ""}>${C("Same as physical address")}</label><div data-mailing-fields ${p.mailingSame ? "hidden" : ""}>${addressFields("mailing", p.mailing)}</div></fieldset>`;
+    const profileAddressFields = ui`<fieldset data-layout-item="physical"><legend>Physical address</legend>${addressFields("physical", p.physical)}${state.session.role === "host" ? field(H("Move-in date"), "physicalMovedIn", p.physicalMovedIn || "", "date") : ""}</fieldset><fieldset data-layout-item="mailing"><legend>Mailing address</legend>${checkbox(C("Same as physical address"), "mailingSame", { checked: p.mailingSame })}<div data-mailing-fields ${p.mailingSame ? "hidden" : ""}>${addressFields("mailing", p.mailing)}</div></fieldset>`;
     const memberFields = includeMembers
       ? ui`<div data-personal-members>${p.members
           .filter((m) => !m.archived)
@@ -151,7 +151,7 @@ export function personalTools({
             ["selected", C("Selected contacts")],
           ],
           p.sharing,
-        )}<div data-share-recipients>${data.contacts.map((c) => ui`<label class="check"><input type="checkbox" name="profileRecipient" value="${c.id}" ${c.selected ? "checked" : ""} ${c.blocked ? "disabled" : ""}>${esc(c.name)}${c.blocked ? C(" · blocked") : ""}</label>`).join("") || ui`<p>${C("Contacts appear here when someone adds your household as a contact.")}</p>`}</div></fieldset>`;
+        )}<div data-share-recipients>${data.contacts.map((c) => ui`${checkbox(ui`${esc(c.name)}${c.blocked ? C(" · blocked") : ""}`, "profileRecipient", { value: c.id, checked: c.selected, extra: `${c.blocked ? "disabled" : ""}` })}`).join("") || ui`<p>${C("Contacts appear here when someone adds your household as a contact.")}</p>`}</div></fieldset>`;
     return ui`${householdCode}<input type="hidden" name="profileVersion" value="${p.version}"><div data-layout="personalFamily">${profileAddressFields}${members}${sharing}</div>`;
   }
   function collectFamily(form) {

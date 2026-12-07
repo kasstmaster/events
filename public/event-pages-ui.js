@@ -502,10 +502,10 @@ export function eventPagesUI({
                       ["members", C("Selected individual members")],
                     ],
                     editing.audience || "public",
-                  )}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`${checkbox(C("Remove page image"), "removeImage")}` : ""}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
+                  )}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`${checkbox(C("Remove page image"), "removeImage")}` : ""}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`${checkbox(escape(role.name), "roles", { value: role.id, checked: (editing.roles || []).includes(role.id) })}`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
                     .map(
                       (p) =>
-                        ui`<label class="check"><input type="checkbox" name="members" value="${escape(p.id)}" ${(editing.members || []).includes(p.id) ? "checked" : ""}>${escape(names(p))}</label>`,
+                        ui`${checkbox(escape(names(p)), "members", { value: p.id, checked: (editing.members || []).includes(p.id) })}`,
                     )
                     .join(
                       "",

@@ -159,7 +159,7 @@ export function familyTools(ctx) {
   }
   function notificationFields() {
     const p = data().preferences;
-    return ui`${field(H("IANA timezone"), "timezone", p.timezone || data().timezone || "UTC")}<label class="check"><input name="notifications" type="checkbox" ${p.notifications !== false ? "checked" : ""}>Enable in-app task reminders</label>${field(H("Quiet hours start · 0–23"), "quietStart", p.quietStart || 0, "number", 'min="0" max="23"')}${field(H("Quiet hours end · 0–23"), "quietEnd", p.quietEnd || 0, "number", 'min="0" max="23"')}${
+    return ui`${field(H("IANA timezone"), "timezone", p.timezone || data().timezone || "UTC")}${checkbox(C("Enable in-app task reminders"), "notifications", { checked: p.notifications !== false })}${field(H("Quiet hours start · 0–23"), "quietStart", p.quietStart || 0, "number", 'min="0" max="23"')}${field(H("Quiet hours end · 0–23"), "quietEnd", p.quietEnd || 0, "number", 'min="0" max="23"')}${
       manager()
         ? select(
             H("Settings for"),
@@ -359,7 +359,7 @@ export function familyTools(ctx) {
       const completion =
         occurrence && !r.cancelled
           ? occurrence.assignees.includes(d.member.id)
-            ? `<label class="check"><input type="checkbox" aria-label="${H("Complete this occurrence")}" data-family-occurrence="${occurrence.id}" ${complete(occurrence) ? "checked" : ""}>${H("Complete")}</label>`
+            ? `${checkbox(H("Complete"), null, { checked: complete(occurrence), extra: `aria-label="${H("Complete this occurrence")}" data-family-occurrence="${occurrence.id}"` })}`
             : `<span class="browse-status">${H(complete(occurrence) ? "Complete" : "Pending")}</span>`
           : "";
       const meta =
@@ -438,7 +438,7 @@ export function familyTools(ctx) {
             id: c.id,
             controls:
               !o.cancelled && !c.cancelled && o.assignees.includes(d.member.id)
-                ? `<label class="check"><input type="checkbox" aria-label="${H("Complete this occurrence")}" data-family-occurrence="${o.id}" ${complete ? "checked" : ""}>${H("Complete")}</label>`
+                ? `${checkbox(H("Complete"), null, { checked: complete, extra: `aria-label="${H("Complete this occurrence")}" data-family-occurrence="${o.id}"` })}`
                 : "",
           });
         })
@@ -468,7 +468,7 @@ export function familyTools(ctx) {
               )
                 .map(
                   (item) =>
-                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}"><label class="check"><input aria-label="${H("Complete")} ${escape(item.title)}" type="checkbox" data-family-check="${item.id}" ${item.completed ? "checked" : ""}></label><span class="family-item-title browse-row-content">${escape(item.title)}</span>${
+                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}">${checkbox("", null, { checked: item.completed, extra: `aria-label="${H("Complete")} ${escape(item.title)}"  data-family-check="${item.id}"` })}<span class="family-item-title browse-row-content">${escape(item.title)}</span>${
                       adult()
                         ? `<div class="browse-row-actions">${tool("family-item-edit", "Edit item", item.id, "edit")}${menu(
                             "Item actions",
@@ -541,7 +541,7 @@ export function familyTools(ctx) {
             .members.filter((m) => m.role === "kid" && !m.disabled)
             .map(
               (m) =>
-                ui`<label class="check"><input name="childAccess" type="checkbox" value="${m.id}" ${(r.childAccess || []).includes(m.id) ? "checked" : ""}>${escape(m.name)}</label>`,
+                ui`${checkbox(escape(m.name), "childAccess", { value: m.id, checked: (r.childAccess || []).includes(m.id) })}`,
             )
             .join("") || "<p>Create a kid account in Family members first.</p>"
         }</fieldset>`
@@ -562,7 +562,7 @@ export function familyTools(ctx) {
         .members.filter((m) => !m.disabled && (manager() || m.role !== "kid"))
         .map(
           (m) =>
-            ui`<label class="check"><input type="checkbox" name="assignees" value="${m.id}" ${(r.assignees || []).includes(m.id) ? "checked" : ""}>${escape(m.name)}</label>`,
+            ui`${checkbox(escape(m.name), "assignees", { value: m.id, checked: (r.assignees || []).includes(m.id) })}`,
         )
         .join(
           "",

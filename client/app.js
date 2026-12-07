@@ -88,6 +88,8 @@ import {
   dialogHeading,
   dialogBody,
   checkbox,
+  choiceInput,
+  radio,
 } from "/ui-runtime.js";
 import {
   resolveUI,
@@ -1884,7 +1886,7 @@ const selectedEvent = () =>
     (e) => (e.invitationKey || e.id) === state.event,
   );
 function familyLogoChoice() {
-  return ui`<fieldset><legend>Family logo / icon</legend><label class="check"><input type="radio" name="logoChoice" value="request" checked>Ask Kassandra to create an icon for me</label><label class="check"><input type="radio" name="logoChoice" value="upload">Upload my own icon</label><div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
+  return ui`<fieldset><legend>Family logo / icon</legend>${radio(C("Ask Kassandra to create an icon for me"), "logoChoice", { value: "request", checked: true })}${radio(C("Upload my own icon"), "logoChoice", { value: "upload" })}<div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
 }
 function householdDetailsFields(inline = false, iconOnly = false) {
   const household = state.data.household;
@@ -2362,7 +2364,7 @@ function openContactEventPicker() {
   );
   modal(
     C("Select an Event"),
-    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`<label class="check"><input type="checkbox" data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}" ${contactEventSelection.has(event.id) ? "checked" : ""}>${escape(event.title)}</label>`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div>${!contactUninvite && adults.length ? ui`<fieldset><legend>${C("Allow a plus one")}</legend>${adults.map((guest) => ui`<label class="check"><input type="checkbox" data-invite-plus-one value="${escape(guest.id)}">${escape(fullName(guest))}</label>`).join("")}</fieldset>` : ""}<p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
+    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`${checkbox(escape(event.title), null, { checked: contactEventSelection.has(event.id), extra: `data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}"` })}`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div>${!contactUninvite && adults.length ? ui`<fieldset><legend>${C("Allow a plus one")}</legend>${adults.map((guest) => ui`${checkbox(escape(fullName(guest)), null, { value: guest.id, extra: "data-invite-plus-one" })}`).join("")}</fieldset>` : ""}<p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
     "",
     C("Save"),
     true,
@@ -2393,7 +2395,24 @@ function addressBookHouseholdHeader({
   const selected = targets
     ? members.filter(({ id }) => targets.has(id)).length
     : 0;
-  return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
+  return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${
+    selection && members.length
+      ? ui`<label class="check contact-household-select">${C("Select all in household")}${choiceInput(
+          "checkbox",
+          null,
+          {
+            checked: selected === members.length,
+            extra: [
+              selection,
+              selected && selected < members.length ? "data-partial" : "",
+              contactInviteSaving ? "disabled" : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          },
+        )}</label>`
+      : ""
+  }</li>`;
 }
 function addressBookPerson(
   person,
@@ -2423,7 +2442,7 @@ function addressBookFamilyMembers() {
   );
 }
 function contactSelectionCheckbox(person, selected) {
-  return ui`<label class="check"><input type="checkbox" data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}" ${selected ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`;
+  return ui`${checkbox("", null, { checked: selected, extra: `data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}"  ${contactInviteSaving ? "disabled" : ""}` })}`;
 }
 function addressBookFamily(invitationEvent) {
   if (!state.hostOnly || !canManageHouseholdMembers() || state.eventInviteDraft)
@@ -2896,7 +2915,7 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const secondaryInformation = ui`<details><summary>Edit second information container</summary>${field(H("Second information title (optional)"), "secondaryInformationTitle", e.secondaryInformationTitle || "", "text", 'maxlength="160"')}${informationEditor(e.secondaryInformation, "Second information text (optional)", false, true)}</details>`;
   const deadline = field(H("RSVP deadline"), "deadline", e.deadline, "date");
   const dateAndLocation = ui`<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${grouped ? "" : deadline}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}`;
-  const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div><label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
+  const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div>${checkbox(C("Hide invited and attending totals from guests"), "hideGuestTotals", { checked: e.hideGuestTotals })}`;
   const photos = ui`${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}`;
   const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${checkbox(C("Remove current image"), "removeIcon")}${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
@@ -3062,7 +3081,7 @@ function recipientRSVPPage() {
             ]
               .map(
                 ([choice, label]) =>
-                  ui`<label class="check"><input type="checkbox" data-rsvp-choice="${escape(member.id)}" value="${choice}" ${response === choice ? "checked" : ""}>${C(label)}</label>`,
+                  ui`${checkbox(C(label), null, { value: choice, checked: response === choice, extra: `data-rsvp-choice="${escape(member.id)}"` })}`,
               )
               .join("")}</div></div>`;
           })
@@ -4199,9 +4218,9 @@ async function runAction(target) {
         )
           await ensureWorkspace();
         if (state.view !== "admin-hosts") return;
-        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="confirmRetirement" required>${C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor.")}</label>` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
+        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`${checkbox(C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor."), "confirmRetirement", { extra: "required" })}` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
       } else if (accepting) {
-        fields = ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p><p>${C("After accepting, you can name your own successor when you are ready. Your predecessor keeps access and can revoke yours through their expiration date.")}</p><label class="check"><input type="checkbox" required>${C("I confirm my predecessor can no longer manage Gather because of illness or death.")}</label>`;
+        fields = ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p><p>${C("After accepting, you can name your own successor when you are ready. Your predecessor keeps access and can revoke yours through their expiration date.")}</p>${checkbox(C("I confirm my predecessor can no longer manage Gather because of illness or death."), null, { extra: "required" })}`;
       }
       const title = scheduling
         ? "Schedule succession"

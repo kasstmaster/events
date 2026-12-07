@@ -82,12 +82,18 @@ export const dialogHeading = (title = "", closeLabel = "Close editor") =>
 export const dialogBody = (content) =>
   `<div class="dialog-body">${content}</div>`;
 
-export const checkbox = (
-  label,
+export const choiceInput = (
+  type,
   name,
   { checked = false, value, extra = "" } = {},
 ) =>
-  ui`<label class="check"><input type="checkbox" name="${name}"${value === undefined ? "" : ` value="${escapeMarkup(value)}"`}${checked ? " checked" : ""}${extra ? " " + extra : ""}>${label}</label>`;
+  `<input type="${type}"${name ? ` name="${name}"` : ""}${value === undefined ? "" : ` value="${escapeMarkup(value)}"`}${checked ? " checked" : ""}${extra ? " " + extra : ""}>`;
+
+export const checkbox = (label, name, options) =>
+  ui`<label class="check">${choiceInput("checkbox", name, options)}${label}</label>`;
+
+export const radio = (label, name, options) =>
+  ui`<label class="check">${choiceInput("radio", name, options)}${label}</label>`;
 
 export const administratorPassword = (
   label = "Current administrator password",

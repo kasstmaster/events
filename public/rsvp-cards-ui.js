@@ -1,4 +1,4 @@
-import { ui, C, H, formError } from "./ui-runtime.js";
+import { ui, C, H, formError, checkbox } from "./ui-runtime.js";
 import {
   downloadCardFile,
   drawCardPNG,
@@ -62,11 +62,11 @@ export function rsvpCardsUI({
       render();
     },
     page() {
-      return ui`${topbar({ title: C("QR RSVP cards"), back: "rsvp-cards-close" })}<section class="panel"><p>${state.hostOnly ? "Choose whether to include a separate RSVP card. If you skip it, the invitation includes the invitee’s household name and ID." : "Each selected household receives a separate RSVP enclosure. Its QR opens sign-in and never authenticates the person holding the card."}</p><form data-form="rsvp-cards">${state.hostOnly ? ui`<label class="check"><input name="includeRSVPCard" type="checkbox" ${includeRSVPCard ? "checked" : ""}>${C("Include a separate RSVP card")}</label>` : ""}${state.data.guests
+      return ui`${topbar({ title: C("QR RSVP cards"), back: "rsvp-cards-close" })}<section class="panel"><p>${state.hostOnly ? "Choose whether to include a separate RSVP card. If you skip it, the invitation includes the invitee’s household name and ID." : "Each selected household receives a separate RSVP enclosure. Its QR opens sign-in and never authenticates the person holding the card."}</p><form data-form="rsvp-cards">${state.hostOnly ? ui`${checkbox(C("Include a separate RSVP card"), "includeRSVPCard", { checked: includeRSVPCard })}` : ""}${state.data.guests
         .filter((g) => event()?.invited.includes(g.id))
         .map(
           (g) =>
-            ui`<label class="check"><input name="recipient" type="checkbox" value="${escape(g.id)}" ${selected.has(g.id) ? "checked" : ""}>${escape(fullName(g))}</label>`,
+            ui`${checkbox(escape(fullName(g)), "recipient", { value: g.id, checked: selected.has(g.id) })}`,
         )
         .join(
           "",
