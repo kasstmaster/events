@@ -1484,7 +1484,7 @@ function render(target = $("#app"), example = false) {
   if (standardHome) {
     const incoming = handoffs.filter((handoff) => !handoff.successor);
     if (incoming.length)
-      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.map((handoff) => ui`<p>${C("Predecessor’s expiration date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept as successor"), `data-id="${escape(handoff.id)}"`) : ui`<p>${C("You are the successor.")}</p>`}`).join("")}</section>`;
+      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.some((handoff) => handoff.canAccept) ? ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p>` : ""}${incoming.map((handoff) => ui`<p>${C("Predecessor’s expiration date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept as successor"), `data-id="${escape(handoff.id)}"`) : ui`<p>${C("You are the successor.")}</p>`}`).join("")}</section>`;
   }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
@@ -2055,7 +2055,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -4190,7 +4190,7 @@ async function runAction(target) {
         if (state.view !== "admin-hosts") return;
         fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="confirmRetirement" required>${C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor.")}</label>` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
       } else if (accepting) {
-        fields = ui`<p>${C("Accepting enables your administrator tools. Your predecessor keeps access and can revoke yours through their expiration date.")}</p>`;
+        fields = ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p><p>${C("After accepting, you can name your own successor when you are ready. Your predecessor keeps access and can revoke yours through their expiration date.")}</p><label class="check"><input type="checkbox" required>${C("I confirm my predecessor can no longer manage Gather because of illness or death.")}</label>`;
       }
       const title = scheduling
         ? "Schedule succession"

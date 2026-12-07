@@ -1930,6 +1930,10 @@ try {
     .locator(".settings-details")
     .getByRole("button", { name: "Hosts", exact: true })
     .waitFor();
+  await promoted
+    .locator(".settings-details")
+    .getByRole("button", { name: "Family History", exact: true })
+    .waitFor();
   const credentials = promoted.locator(".settings-details details").filter({
     has: promoted.getByText("Token and credential locations", { exact: true }),
   });
