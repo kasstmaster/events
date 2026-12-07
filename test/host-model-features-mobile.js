@@ -809,6 +809,12 @@ try {
     assert.equal(await background(page), "#554422");
     if (width === 390) {
       await page.locator('.toolbar [data-action="invite-guests"]').click();
+      const invitedContact = page
+        .locator("[data-contact-already-invited]")
+        .filter({
+          has: page.getByLabel("Select Casey Example", { exact: true }),
+        });
+      await invitedContact.waitFor();
       await page.getByLabel("Select Casey Example", { exact: true }).check();
       await page
         .locator(".contacts-selection-actions")
@@ -1353,12 +1359,13 @@ try {
       "#appearance-toolbar .information-top-toolbar",
     );
     await textToolbar
+      .getByRole("button", { name: "Style", exact: true })
+      .click();
+    await textToolbar
       .getByRole("button", { name: "Bold", exact: true })
       .click();
     assert.ok(await note.locator("b, strong").count());
-    await textToolbar
-      .getByRole("button", { name: "Add button", exact: true })
-      .click();
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
     await form
       .getByLabel("Button label", { exact: true })
       .fill("Open directions");
@@ -1367,9 +1374,7 @@ try {
       .fill("https://example.com/directions");
     assert.equal(await textToolbar.count(), 0);
     await note.focus();
-    await textToolbar
-      .getByRole("button", { name: "Add button", exact: true })
-      .click();
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
     await form
       .getByRole("button", { name: "Remove button", exact: true })
       .last()
@@ -1912,6 +1917,17 @@ try {
     .locator(".settings-details")
     .getByRole("button", { name: "Hosts", exact: true })
     .waitFor();
+  const credentials = promoted.locator(".settings-details details").filter({
+    has: promoted.getByText("Token and credential locations", { exact: true }),
+  });
+  await credentials.locator("summary").click();
+  await credentials
+    .getByText("GitHub token for AnyList sync", { exact: true })
+    .waitFor();
+  assert.doesNotMatch(
+    await credentials.textContent(),
+    /GITHUB_TOKEN|ANYLIST_IMPORT_SECRET/,
+  );
   assert.equal(await promoted.locator("dialog[open]").count(), 0);
   assert.ok(await promoted.evaluate(() => scrollY > 0));
   await promoted.close();

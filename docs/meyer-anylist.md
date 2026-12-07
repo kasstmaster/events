@@ -45,6 +45,12 @@ Cloudflare native Fetch rejects `redirect: "error"` before sending a request. Th
 
 HTTP 401 from the fixed GitHub workflow-dispatch endpoint means GitHub rejected the configured credential value; it is distinct from a transport failure or the Cloudflare deployment credential. Error messages name the actual Worker secret selected: GITHUB_TOKEN takes precedence when present, otherwise EVENTS_ACTIONS_TOKEN. Neither value is returned or logged. A token's display name, a Cloudflare token or an AnyList password cannot authenticate GitHub. Configure the full active GitHub personal access token privately (without Bearer/quotes); existing stored values cannot be read back through APIs. Do not replace tokens or broaden permissions based on transport errors alone. HTTP 403/404 instead points to repository/workflow access and needs separate review.
 
+To replace a rejected dispatch token:
+
+1. In [GitHub fine-grained tokens](https://github.com/settings/personal-access-tokens), generate a token for the `kasstmaster` resource owner. Select only `events` and grant **Actions** read/write. Set an expiration.
+2. In [Cloudflare](https://dash.cloudflare.com/), open **Workers & Pages → events → Settings → Variables and Secrets**. Replace the encrypted **GITHUB_TOKEN** with the full token and apply the change.
+3. In Gather, retry the intended AnyList sync and check the [AnyList workflow runs](https://github.com/kasstmaster/events/actions/workflows/sync-meyer-anylist.yml). A run appearing confirms GitHub accepted the dispatch. Check the run result to verify the sync completed.
+
 AnyList categories supply shared-address data using `HOUSEHOLD TITLE - Street / PO Box, City ST ZIP` (a comma before the state is optional). Suite/building/PMB commas remain part of the street field. Each sync also refreshes structured address fields when source category text is unchanged, repairing earlier unsplit imports without replacing address/person IDs or four-digit Guest IDs. Unfamiliar mailing formats remain intact in Street / PO Box. Private website address notes survive category address updates.
 
 ## Explicit outbound reconciliation

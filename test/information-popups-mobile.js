@@ -139,27 +139,27 @@ try {
     });
     assert.equal(await tools.count(), 0);
     await p.locator("[data-information-input]").focus();
-    await tools
-      .getByRole("button", { name: "Pop-up text", exact: true })
-      .waitFor();
-    await tools
+    const textToolbar = p.locator(".information-top-toolbar");
+    const insert = textToolbar.getByRole("button", {
+      name: "Insert",
+      exact: true,
+    });
+    const popupAction = textToolbar.getByRole("button", {
+      name: "Pop-up text",
+      exact: true,
+    });
+    await insert.click();
+    await popupAction.waitFor();
+    await textToolbar
       .getByRole("button", { name: "Add link", exact: true })
-      .waitFor({ state: "visible" });
+      .waitFor();
+    assert.equal(await textToolbar.locator(":scope > :visible").count(), 2);
     assert.equal(
       workspaceRequested,
       false,
       "Opening Settings does not load workspace data",
     );
-    const actions = await tools.locator("button").allTextContents();
-    assert.ok(actions.includes("Pop-up text"), "Pop-up text action exists");
-    assert.ok(actions.includes("Add link"), "Add link action exists");
-    assert.equal(
-      actions.indexOf("Pop-up text") + 1,
-      actions.indexOf("Add link"),
-    );
-    await tools
-      .getByRole("button", { name: "Pop-up text", exact: true })
-      .click();
+    await popupAction.click();
     await p
       .getByText("Highlight the words that should open the pop-up first.", {
         exact: true,
@@ -174,9 +174,8 @@ try {
       "rgba(0, 0, 0, 0)",
     );
     await highlight(p);
-    await tools
-      .getByRole("button", { name: "Pop-up text", exact: true })
-      .click();
+    if (!(await popupAction.isVisible())) await insert.click();
+    await popupAction.click();
     const popupInput = p.getByRole("textbox", {
       name: "Pop-up text",
       exact: true,
@@ -187,6 +186,9 @@ try {
       await popupInput.press("Control+a");
       const formatToolbar = p.locator(".information-top-toolbar");
       await formatToolbar
+        .getByRole("button", { name: "Style", exact: true })
+        .click();
+      await formatToolbar
         .getByRole("button", { name: "Bold", exact: true })
         .click();
       const bold = popupInput.locator("b, strong").first();
@@ -195,6 +197,7 @@ try {
         "700",
       );
       const popupEditor = popupInput.locator("..");
+      await insert.click();
       await formatToolbar
         .getByRole("button", { name: "Add two columns" })
         .click();
@@ -359,9 +362,8 @@ try {
     assert.deepEqual(errors, []);
     await p.locator('.toolbar [data-action="settings"]').click();
     await highlight(p);
-    await tools
-      .getByRole("button", { name: "Pop-up text", exact: true })
-      .click();
+    if (!(await popupAction.isVisible())) await insert.click();
+    await popupAction.click();
     assert.ok((await popupInput.textContent()).startsWith(instructions));
     if (formatPopup) {
       await popupInput.getByRole("img", { name: "Venue map" }).click();

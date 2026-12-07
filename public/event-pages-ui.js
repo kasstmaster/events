@@ -490,7 +490,7 @@ export function eventPagesUI({
           ? ""
           : ui`<section class="panel">${eventContainerTitle("Event pages")}<p>Add pages for details like directions, dress code, or a weekend schedule. Use Create to add a page, then choose who can open it from the event.</p>${
               editing
-                ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
+                ? ui`<form data-form="event-page"><fieldset><legend>Page buttons</legend>${button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : "")}<div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div></fieldset>${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
                     H("Who can open this page?"),
                     "audience",
                     [
@@ -513,7 +513,7 @@ export function eventPagesUI({
                     )
                     .join(
                       "",
-                    )}</fieldset>${informationEditor(editing.content || [], undefined, false, false, button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : ""))}<fieldset><legend>Page buttons</legend><div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div></fieldset><p class="form-error" role="alert"></p>${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+                    )}</fieldset>${informationEditor(editing.content || [])}<p class="form-error" role="alert"></p>${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
                 : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id, "trash")}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
@@ -532,12 +532,9 @@ export function eventPagesUI({
           fields.insertAdjacentHTML("beforeend", pageButtonFields());
           fields.lastElementChild.querySelector("input").focus();
         }
-        const add = document.querySelector(
-          '[data-action="event-page-button-add"]',
-        );
+        const add = form.querySelector('[data-action="event-page-button-add"]');
         if (add) add.disabled = fields.childElementCount >= 10;
-        if (action === "event-page-button-remove")
-          form.querySelector("[data-rich-text-input]")?.focus();
+        if (action === "event-page-button-remove") add?.focus();
         return true;
       }
       if (action === "event-member-pages") {

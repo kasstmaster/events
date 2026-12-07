@@ -1474,6 +1474,8 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
+  if (role === "admin" && state.session.platformAdmin && state.view === "home")
+    content += credentialInventory();
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
@@ -2053,7 +2055,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -2062,6 +2064,59 @@ function hostSettingsContent() {
       };
   }
   return null;
+}
+function credentialInventory() {
+  const locations = [
+    [
+      "GitHub token for AnyList sync",
+      "GitHub personal access token settings. Store the replacement in the events Worker under Settings → Variables and Secrets.",
+    ],
+    [
+      "AnyList account credentials",
+      "AnyList account settings and Events repository → Settings → Secrets and variables → Actions.",
+    ],
+    [
+      "AnyList callback signing secret",
+      "The events Worker’s Variables and Secrets and the Events repository’s Actions secrets. Both copies must match.",
+    ],
+    [
+      "Cloudflare deployment token",
+      "Cloudflare API Tokens and the Events repository’s Actions secrets.",
+    ],
+    [
+      "Household domain provisioning token",
+      "Cloudflare API Tokens in the domain owner’s account and the events Worker’s Variables and Secrets.",
+    ],
+    [
+      "Household gateway signing secret",
+      "Variables and Secrets on both the events Worker and the household gateway Worker. Both copies must match.",
+    ],
+    [
+      "Google sign-in client secret",
+      "Google Cloud Console → Google Auth Platform → Clients, and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Firebase web API key",
+      "Firebase Console → Project settings → General → Your apps, and the events Worker’s configuration, when configured.",
+    ],
+    [
+      "Host verification email API key",
+      "The email provider’s API key settings and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Twilio authentication token",
+      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Temporary administrator setup token",
+      "The events Worker’s Variables and Secrets during initial setup.",
+    ],
+    [
+      "GitHub Actions temporary token",
+      "GitHub creates this for each workflow run. Review its permissions in the workflow configuration.",
+    ],
+  ];
+  return ui`<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
 }
 function inlineHouseholdDetails() {
   if (
@@ -2345,14 +2400,20 @@ function addressBookHouseholdHeader({
     : 0;
   return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
 }
-function addressBookPerson(person, action, selected, actions = []) {
+function addressBookPerson(
+  person,
+  action,
+  selected,
+  actions = [],
+  invited = false,
+) {
   return row({
     title: escape(fullName(person)),
     meta: escape(person.deceased ? C("Deceased") : person.phone || ""),
     symbol: person.parent ? "child" : "contacts",
     action,
     id: person.id,
-    attributes: `data-contact-kind="${person.parent ? "child" : "adult"}"`,
+    attributes: `data-contact-kind="${person.parent ? "child" : "adult"}" ${invited ? "data-contact-already-invited" : ""}`,
     controls:
       (person.deceased ? "" : contactSelectionCheckbox(person, selected)) +
       tool(action, "Edit contact", person.id, "edit") +
@@ -2369,7 +2430,7 @@ function addressBookFamilyMembers() {
 function contactSelectionCheckbox(person, selected) {
   return ui`<label class="check"><input type="checkbox" data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}" ${selected ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`;
 }
-function addressBookFamily() {
+function addressBookFamily(invitationEvent) {
   if (!state.hostOnly || !canManageHouseholdMembers() || state.eventInviteDraft)
     return "";
   const profile = state.data.personal?.profile;
@@ -2379,6 +2440,7 @@ function addressBookFamily() {
     .toLowerCase()
     .includes(search);
   const roster = addressBookFamilyMembers();
+  const familyInvited = new Set(invitationEvent?.familyInvited || []);
   const members = roster
     .map((member) => ({ ...member, hostFamily: true }))
     .filter(
@@ -2426,6 +2488,7 @@ function addressBookFamily() {
                     id: member.id,
                   },
                 ],
+            familyInvited.has(member.id) || familyInvited.has(member.rsvpID),
           ) +
           (state.familyMemberEditing === member.id
             ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
@@ -2454,6 +2517,12 @@ function contactsPage() {
       .includes(contactSearch.toLowerCase()),
   );
   const selectedContacts = contactSelectionTargets();
+  const invitationID =
+    contactInviteOriginEvent || state.eventInviteDraft?.record?.id;
+  const invitationEvent =
+    invitationID &&
+    state.data.events.find((event) => event.id === invitationID);
+  const alreadyInvited = new Set(invitationEvent?.invited || []);
   const grouped = householdGroups(guests, state.data.addresses);
   const households = new Map(
     householdGroups(contacts, state.data.addresses).map((group) => [
@@ -2461,7 +2530,7 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily()}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
     grouped
       .map(({ key, people: rows, address, label }) => {
         const members = households.get(key).filter((guest) => !guest.deceased);
@@ -2483,19 +2552,29 @@ function contactsPage() {
           rows
             .map(
               (g) =>
-                addressBookPerson(g, "edit-guest", selectedContacts.has(g.id), [
-                  ...(g.deceased
-                    ? []
-                    : [
-                        { action: "contact-invite", label: "Invite", id: g.id },
-                        {
-                          action: "contact-uninvite",
-                          label: "Uninvite",
-                          id: g.id,
-                        },
-                      ]),
-                  { action: "delete-guest", label: "Remove", id: g.id },
-                ]) +
+                addressBookPerson(
+                  g,
+                  "edit-guest",
+                  selectedContacts.has(g.id),
+                  [
+                    ...(g.deceased
+                      ? []
+                      : [
+                          {
+                            action: "contact-invite",
+                            label: "Invite",
+                            id: g.id,
+                          },
+                          {
+                            action: "contact-uninvite",
+                            label: "Uninvite",
+                            id: g.id,
+                          },
+                        ]),
+                    { action: "delete-guest", label: "Remove", id: g.id },
+                  ],
+                  !g.deceased && alreadyInvited.has(g.id),
+                ) +
                 (state.editingGuest?.id === g.id
                   ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
                   : ""),
@@ -2769,27 +2848,42 @@ function informationEditor(
   label = "Information text",
   popup = false,
   secondary = false,
-  actions = "",
 ) {
-  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${[
-    ["bold", "Bold"],
-    ["italic", "Italic"],
-    ["underline", "Underline"],
-    ["justifyLeft", "Left"],
-    ["justifyCenter", "Center"],
-    ["justifyRight", "Right"],
-    ["justifyFull", "Justify"],
-    ...(!popup ? [["popup", "Pop-up text"]] : []),
-    ["link", "Add link"],
-    ["unlink", "Remove link"],
-  ]
-    .map(
-      ([action, label]) =>
-        ui`<button type="button" data-information-action="${action}" aria-label="${H(label)}">${C(label)}</button>`,
-    )
-    .join(
-      "",
-    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="appearance-actions information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button>${actions}</div></template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+  const groups = [
+    [
+      "style",
+      "Style",
+      [
+        ["bold", "Bold"],
+        ["italic", "Italic"],
+        ["underline", "Underline"],
+      ],
+    ],
+    [
+      "align",
+      "Align",
+      [
+        ["justifyLeft", "Left"],
+        ["justifyCenter", "Center"],
+        ["justifyRight", "Right"],
+        ["justifyFull", "Justify"],
+      ],
+    ],
+    [
+      "insert",
+      "Insert",
+      [
+        ["link", "Add link", "Link"],
+        ["unlink", "Remove link", "Unlink"],
+        ["image", "Add image", "Image", "layout"],
+        ["2", "Add two columns", "2 cols", "layout"],
+        ["3", "Add three columns", "3 cols", "layout"],
+        ["remove-columns", "Remove columns", "No cols", "layout"],
+        ...(!popup ? [["popup", "Pop-up text", "Pop-up"]] : []),
+      ],
+    ],
+  ];
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -3049,7 +3143,7 @@ async function dashboard() {
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.address ? ui`${notePencil(group.address)}${householdNotes(group.address)}` : ""}${withPlusOnes(
+            ui`<li class="rsvp-household"><div class="rsvp-person rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${withPlusOnes(
               group.people,
             )
               .map(
