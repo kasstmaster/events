@@ -8,7 +8,7 @@ import {
 } from "./central-membership.js";
 import { revokeGuestDevices } from "./guest-auth.js";
 import { createHash } from "node:crypto";
-import { id, text, fail, normalizeName } from "./model.js";
+import { id, text, fail } from "./model.js";
 import {
   identityFor,
   guestRelations,

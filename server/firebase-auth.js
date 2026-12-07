@@ -1,15 +1,18 @@
+import {
+  decodeFirebaseToken,
+  firebaseSignatureVerifier,
+  firebaseTokenAccounts,
+} from "./firebase-token.js";
 import { hostOnlyMode } from "./host-model.js";
 import { boundLoginContext, enrollmentSession } from "./firebase-routing.js";
 import { GATHER_ORIGIN } from "./gather-flags.js";
 import { auditAccount } from "./account-management.js";
 import { firebaseEnroll } from "./firebase-enrollment.js";
-import { Buffer } from "node:buffer";
-import { webcrypto, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, text, checkPassword } from "./model.js";
 import { compareName } from "./guest-identities.js";
 import { contactPhone } from "./features.js";
 import {
-  subjectByKey,
   passwordlessContact,
   accountForOrigin,
   authHash,
@@ -29,7 +32,7 @@ const project = (env) =>
   /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(env.FIREBASE_PROJECT_ID || "")
     ? env.FIREBASE_PROJECT_ID
     : fail(503, "Sign-in is not configured.");
-const cache = new Map();
+const verifySignature = firebaseSignatureVerifier();
 export function firebaseConfig(env) {
   if (!firebaseEnabled(env)) return null;
   const projectId = project(env),
@@ -47,12 +50,7 @@ export async function verifyFirebaseToken(
   { fetcher = fetch, now = Date.now } = {},
 ) {
   try {
-    if (typeof raw !== "string" || raw.length > 12000) throw 0;
-    const parts = raw.split(".");
-    if (parts.length !== 3) throw 0;
-    const [header, claim] = parts
-      .slice(0, 2)
-      .map((p) => JSON.parse(Buffer.from(p, "base64url").toString("utf8")));
+    const { parts, header, claim } = decodeFirebaseToken(raw);
     const pid = project(env),
       seconds = Math.floor(now() / 1000);
     if (
@@ -76,49 +74,12 @@ export async function verifyFirebaseToken(
       !claim.firebase?.identities?.phone?.includes(claim.phone_number)
     )
       throw 0;
-    let keys = cache.get(pid);
-    if (!keys || keys.expires <= now()) {
-      const response = await fetcher(
-        "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-        { redirect: "error", signal: AbortSignal.timeout(10000) },
-      );
-      if (!response.ok) throw 0;
-      const data = await response.json();
-      if (!Array.isArray(data.keys) || data.keys.length > 20) throw 0;
-      keys = { keys: data.keys, expires: now() + 300000 };
-      cache.set(pid, keys);
-    }
-    const jwk = keys.keys.find((k) => k.kid === header.kid && k.kty === "RSA");
-    if (!jwk) throw 0;
-    const key = await webcrypto.subtle.importKey(
-      "jwk",
-      jwk,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"],
+    await verifySignature(parts, header.kid, pid, fetcher, now);
+    const users = await firebaseTokenAccounts(
+      raw,
+      env.FIREBASE_API_KEY,
+      fetcher,
     );
-    if (
-      !(await webcrypto.subtle.verify(
-        "RSASSA-PKCS1-v1_5",
-        key,
-        Buffer.from(parts[2], "base64url"),
-        Buffer.from(parts[0] + "." + parts[1]),
-      ))
-    )
-      throw 0;
-    const lookup = await fetcher(
-      "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
-        encodeURIComponent(env.FIREBASE_API_KEY),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: raw }),
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-    if (!lookup.ok) throw 0;
-    const users = (await lookup.json()).users;
     if (
       !Array.isArray(users) ||
       users.length !== 1 ||

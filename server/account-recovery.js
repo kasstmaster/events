@@ -1,5 +1,4 @@
 import { assertInheritanceTarget } from "./platform-access.js";
-import { accessFor } from "./guest-access.js";
 import { verifiedGuestContact } from "./guest-auth.js";
 import { randomBytes } from "node:crypto";
 import { id, text, fail } from "./model.js";

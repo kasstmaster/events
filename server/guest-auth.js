@@ -9,15 +9,10 @@ import {
 } from "node:crypto";
 import { fail, text } from "./model.js";
 import { accessCandidates, accessFor } from "./guest-access.js";
-import {
-  guestRelations,
-  compareName,
-  identityFor,
-} from "./guest-identities.js";
+import { guestRelations, compareName } from "./guest-identities.js";
 import {
   privateIdentity,
   personalAccount,
-  recipientBlocked,
   profileForIdentity,
 } from "./personal-accounts.js";
 import { contactPhone } from "./features.js";

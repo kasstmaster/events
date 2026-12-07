@@ -115,11 +115,10 @@ import {
   claimPermanentCode,
   guestBrandHousehold,
 } from "./guest-identities.js";
-import { familyAPI, familyWorkspace, membersView } from "./family-api.js";
+import { familyAPI, familyWorkspace } from "./family-api.js";
 import { familyMember, manager } from "./family-permissions.js";
 import { featureAPI } from "./feature-api.js";
 import {
-  uiConfig,
   hostUI,
   effectiveUI,
   safeEvent,
@@ -137,7 +136,6 @@ import {
   fail,
   text,
   email,
-  normalizeName,
   checkPassword,
   hashPassword,
   id,

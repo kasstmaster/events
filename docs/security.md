@@ -25,6 +25,11 @@ protected reads and mutations still validate independently. Public invitation
 reads use only the allowlisted event projection. Private-page hydration requires
 the individual grant after public content renders.
 
+Firebase ID-token decoding, signature verification and provider account lookup
+share `server/firebase-token.js`. Each caller maintains its own signing-key
+cache and applies its existing project, sign-in provider, claim, account,
+and activation rules before granting any Gather access.
+
 # Security boundaries and release prerequisites
 
 This is a new application in `kasstmaster/events`. It does not read, migrate, write to or deploy the existing Meyers Gatherings site or its private data repository. The reference informed adult-level RSVPs, child association, declined attendance, menu claims and deadline behavior; its codebase was not copied.

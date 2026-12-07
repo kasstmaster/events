@@ -2,7 +2,7 @@ import {
   platformAdministrator,
   assertInheritanceTarget,
 } from "./platform-access.js";
-import { fail, checkPassword, hashPassword } from "./model.js";
+import { fail, hashPassword } from "./model.js";
 import { hostSignupEnabled, hostAccountStamp } from "./host-signup.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
 import { revokeUserSessions } from "./device-sessions.js";

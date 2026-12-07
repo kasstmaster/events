@@ -9,11 +9,7 @@ import {
   refreshDeviceSession,
   deleteDeviceSessions,
 } from "./device-sessions.js";
-import {
-  membership,
-  workspaceId,
-  centralPerson,
-} from "./central-membership.js";
+import { membership, workspaceId } from "./central-membership.js";
 import { platformAdministrator } from "./platform-access.js";
 import { randomBytes, createHash } from "node:crypto";
 import { fail, checkPassword } from "./model.js";
