@@ -1359,7 +1359,7 @@ try {
   );
   await click(p, "Cancel");
   await click(p, "Edit Event");
-  assert.equal(await p.locator(".appearance-categories button").count(), 7);
+  assert.equal(await p.locator(".appearance-categories button").count(), 8);
   await click(p, "Cancel");
   await click(p, "Settings");
   await p.getByText("Table templates", { exact: true }).waitFor();

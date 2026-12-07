@@ -134,6 +134,10 @@ export function design(value = {}) {
       if (!["normal", "bold", "italic", "boldItalic"].includes(val))
         fail(400, "Choose a supported text style.");
       result[key] = val;
+    } else if (key === "eventTitleVisibility") {
+      if (!["show", "hide"].includes(val))
+        fail(400, "Choose whether to show the event title.");
+      result[key] = val;
     } else if (key === "borderStyle" || key.endsWith("BorderStyle")) {
       if (!["solid", "dashed", "dotted", "none"].includes(val))
         fail(400, "Choose a supported border style.");
@@ -156,7 +160,9 @@ export function design(value = {}) {
               ? [0, 100]
               : key === "titleSize"
                 ? [22, 64]
-                : [14, 28];
+                : key === "eventImageSize"
+                  ? [40, 740]
+                  : [14, 28];
       if (!Number.isInteger(val) || val < min || val > max)
         fail(400, "Appearance value is out of range.");
       result[key] = val;
