@@ -234,6 +234,9 @@ const { existsSync, mkdirSync } = require("node:fs");
     await message.fill("Please read before opening the registry.");
     await message.press("Control+a");
     const formatting = alpha.page.locator(".information-top-toolbar");
+    await formatting
+      .getByRole("button", { name: "Style", exact: true })
+      .click();
     await formatting.getByRole("button", { name: "Bold", exact: true }).click();
     await formatting
       .getByRole("button", { name: "Italic", exact: true })
@@ -250,6 +253,9 @@ const { existsSync, mkdirSync } = require("node:fs");
       ...Array.from({ length: 39 }, (_, index) => 10 + index + " px"),
     ]);
     await textSize.selectOption("11");
+    await formatting
+      .getByRole("button", { name: "Align", exact: true })
+      .click();
     await formatting
       .getByRole("button", { name: "Center", exact: true })
       .click();

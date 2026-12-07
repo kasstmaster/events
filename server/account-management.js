@@ -2,7 +2,10 @@ import { revokeFirebaseMappings } from "./firebase-auth.js";
 import { id, text, fail, checkPassword, hashPassword } from "./model.js";
 import { contactPhone } from "./features.js";
 import { addressInput } from "./addresses.js";
-import { platformAdministrator } from "./platform-access.js";
+import {
+  platformAdministrator,
+  assertInheritanceTarget,
+} from "./platform-access.js";
 import {
   personalAccount,
   profileForIdentity,
@@ -296,6 +299,8 @@ export async function accountManagementAPI(ctx) {
     await confirmAdministrator(store, session, input.password);
     const p = principal(store, input.id),
       action = text(input.action, 30, true);
+    if (p.user)
+      assertInheritanceTarget(store, session, p.user, p.auth.household);
     if (action === "send")
       fail(
         410,

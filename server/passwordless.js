@@ -117,7 +117,7 @@ export function subjects(store) {
         (centralApproved ? profile.sourceHousehold : relation?.household);
       if (
         store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           household || "",
         )
       )

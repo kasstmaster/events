@@ -713,6 +713,9 @@ try {
         .first()
         .fill("15 Family Lane");
       await inlineFamily
+        .getByLabel("Move-in date", { exact: true })
+        .fill("2020-05-01");
+      await inlineFamily
         .getByRole("button", { name: "Save", exact: true })
         .click();
       await inlineFamily.waitFor({ state: "detached" }).catch(async (error) => {
@@ -722,6 +725,12 @@ try {
         );
       });
       await familyCard.getByText("15 Family Lane", { exact: true }).waitFor();
+      assert.equal(
+        store
+          .get("family-address-history", host.household, host.household)
+          .addresses.at(-1).movedIn,
+        "2020-05-01",
+      );
       await familyMembers
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
@@ -736,6 +745,9 @@ try {
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
         await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
+        await childForm
+          .getByLabel("Family relationship", { exact: true })
+          .selectOption("Adopted daughter");
         assert.equal(
           await childForm.getByLabel("Last name", { exact: true }).isVisible(),
           false,
@@ -777,6 +789,7 @@ try {
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
           .members.find((member) => member.first === "Jamie");
+        assert.equal(savedChild.relationship, "Adopted daughter");
         assert.deepEqual(savedChild.foodPreferences, {
           allergens: ["citrus"],
           allergic: [],
@@ -809,6 +822,12 @@ try {
     assert.equal(await background(page), "#554422");
     if (width === 390) {
       await page.locator('.toolbar [data-action="invite-guests"]').click();
+      const invitedContact = page
+        .locator("[data-contact-already-invited]")
+        .filter({
+          has: page.getByLabel("Select Casey Example", { exact: true }),
+        });
+      await invitedContact.waitFor();
       await page.getByLabel("Select Casey Example", { exact: true }).check();
       await page
         .locator(".contacts-selection-actions")
@@ -1353,12 +1372,13 @@ try {
       "#appearance-toolbar .information-top-toolbar",
     );
     await textToolbar
+      .getByRole("button", { name: "Style", exact: true })
+      .click();
+    await textToolbar
       .getByRole("button", { name: "Bold", exact: true })
       .click();
     assert.ok(await note.locator("b, strong").count());
-    await textToolbar
-      .getByRole("button", { name: "Add button", exact: true })
-      .click();
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
     await form
       .getByLabel("Button label", { exact: true })
       .fill("Open directions");
@@ -1367,9 +1387,7 @@ try {
       .fill("https://example.com/directions");
     assert.equal(await textToolbar.count(), 0);
     await note.focus();
-    await textToolbar
-      .getByRole("button", { name: "Add button", exact: true })
-      .click();
+    await form.getByRole("button", { name: "Add button", exact: true }).click();
     await form
       .getByRole("button", { name: "Remove button", exact: true })
       .last()
@@ -1403,6 +1421,39 @@ try {
     await page.getByRole("button", { name: "Save role", exact: true }).click();
     await page
       .getByRole("button", { name: "Bride & Groom " + width, exact: true })
+      .waitFor();
+    await chooseCreate("Create Event Page");
+    await form.locator('[name="title"]').fill("Role details " + width);
+    await form.locator('[name="audience"]').selectOption("roles");
+    await allowedRoles
+      .getByLabel("Bride & Groom " + width, { exact: true })
+      .check();
+    await form.getByRole("button", { name: "Save page", exact: true }).click();
+    const rows = page.locator("[data-page-sort]");
+    const rolePage = rows.filter({
+      has: page.getByRole("button", {
+        name: "Role details " + width,
+        exact: true,
+      }),
+    });
+    await rolePage
+      .getByText("Bride & Groom " + width, { exact: true })
+      .waitFor();
+    await currentPage
+      .getByText("Selected individual members", { exact: true })
+      .waitFor();
+    const pageIcon = await rolePage
+      .locator(".browse-row-icon path")
+      .getAttribute("d");
+    assert.ok(pageIcon.includes("M7 3h10"));
+    if (width === 1366) {
+      const icon = rolePage.locator(".browse-row-icon");
+      await icon.dragTo(rows.first().locator(".browse-row-icon"));
+    } else await rolePage.getByRole("button", { name: "Move page up" }).click();
+    const reorderedIndex = width === 1366 ? 0 : (await rows.count()) - 2;
+    await rows
+      .nth(reorderedIndex)
+      .getByRole("button", { name: "Role details " + width, exact: true })
       .waitFor();
     if (width === 390 || width === 1366) {
       await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -1819,6 +1870,39 @@ try {
     ),
     false,
   );
+  await adminPage
+    .getByRole("button", {
+      name: "Schedule succession",
+      exact: true,
+    })
+    .click();
+  const handoff = adminPage.locator(
+    'form[data-form="administrator-inheritance"]',
+  );
+  await handoff.getByLabel("Registered successor").selectOption(host.user);
+  await handoff.getByLabel("Confirm successor email").fill("host@example.test");
+  await handoff.getByLabel("Predecessor expiration date").fill("2099-12-01");
+  await handoff.getByLabel("Current password").fill(password);
+  await handoff
+    .getByRole("button", {
+      name: "Schedule succession",
+      exact: true,
+    })
+    .click();
+  await adminPage.getByText(/host@example\.test · 2099-12-01/).waitFor();
+  await adminPage
+    .getByRole("button", { name: "Cancel succession", exact: true })
+    .click();
+  await handoff.getByLabel("Current password").fill(password);
+  await handoff
+    .getByRole("button", { name: "Cancel succession", exact: true })
+    .click();
+  await adminPage
+    .getByRole("button", {
+      name: "Schedule succession",
+      exact: true,
+    })
+    .waitFor();
   await adminContext.close();
 
   store.put("platform-access", host.user, "platform", {
@@ -1846,8 +1930,40 @@ try {
     .locator(".settings-details")
     .getByRole("button", { name: "Hosts", exact: true })
     .waitFor();
+  const credentials = promoted.locator(".settings-details details").filter({
+    has: promoted.getByText("Token and credential locations", { exact: true }),
+  });
+  await credentials.locator("summary").click();
+  await credentials
+    .getByText("GitHub token for AnyList sync", { exact: true })
+    .waitFor();
+  assert.doesNotMatch(
+    await credentials.textContent(),
+    /GITHUB_TOKEN|ANYLIST_IMPORT_SECRET/,
+  );
   assert.equal(await promoted.locator("dialog[open]").count(), 0);
   assert.ok(await promoted.evaluate(() => scrollY > 0));
+  await promoted
+    .getByRole("button", { name: "Family Biography", exact: true })
+    .click();
+  const biographyForm = promoted.locator('form[data-form="host-biography"]');
+  await biographyForm
+    .getByRole("textbox", { name: "Family biography", exact: true })
+    .fill("Our family story");
+  await biographyForm
+    .getByLabel("Earlier addresses and move-in dates")
+    .fill("2004-05-01 | 123 Main Street");
+  await biographyForm
+    .getByRole("button", { name: "Save biography", exact: true })
+    .click();
+  await promoted
+    .getByText("Family biography saved.", { exact: true })
+    .waitFor();
+  const biography = store.get("family-biography", host.household, "platform");
+  assert.equal(biography.content[0].text, "Our family story");
+  assert.deepEqual(biography.priorAddresses, [
+    { movedIn: "2004-05-01", address: "123 Main Street" },
+  ]);
   await promoted.close();
   console.log(
     "Password-confirmed host administration uses full-page existing controls on mobile",

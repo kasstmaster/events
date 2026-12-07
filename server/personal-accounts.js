@@ -1,3 +1,4 @@
+import { trackFamilyAddress } from "./family-history.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { revokeFirebaseMappings } from "./firebase-auth.js";
 import {
@@ -252,7 +253,7 @@ function hostedHouseholds(store, profile) {
       (h) =>
         h &&
         !store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           h,
         ),
     );
@@ -260,7 +261,7 @@ function hostedHouseholds(store, profile) {
 function hostProfile(store, household) {
   if (
     store.one(
-      "SELECT household FROM household_deletions WHERE household=?",
+      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
       household,
     )
   )
@@ -528,7 +529,7 @@ function guestRelationsIncludingChildren(store, identity) {
       (r) =>
         !isolatedAddressBook(store, r.household) &&
         !store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           r.household,
         ),
     )
@@ -538,7 +539,7 @@ function guestRelationsIncludingChildren(store, identity) {
         r.record &&
         !r.record.deceased &&
         !store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           r.household,
         ),
     );
@@ -754,6 +755,17 @@ export function savePersonalProfile(store, session, input, expected) {
     const name = profile.name;
     const physical = addressInput({ ...input.physical, label: name }),
       mailing = addressInput({ ...input.mailing, label: name });
+    if (
+      session.role === "host" &&
+      profile.sourceHousehold === session.household
+    )
+      trackFamilyAddress(
+        store,
+        session.household,
+        profile.physical,
+        physical,
+        input.physicalMovedIn,
+      );
     const known = new Map(profile.members.map((m) => [m.id, m])),
       ids = new Set();
     const members = input.members.map((p) => {
@@ -814,6 +826,10 @@ export function savePersonalProfile(store, session, input, expected) {
         first: text(p.first, 80, true),
         last: p.parent ? old?.last || "" : text(p.last || "", 80),
         suffix: p.parent ? "" : text(p.suffix || "", 30),
+        relationship:
+          session.role === "host"
+            ? text(p.relationship ?? old?.relationship ?? "", 40)
+            : old?.relationship || "",
         phone: p.parent ? "" : contactPhone(p.phone || ""),
         parent: text(p.parent || "", 100),
       };
@@ -856,6 +872,18 @@ export function savePersonalProfile(store, session, input, expected) {
       {
         ...profile,
         physical,
+        ...(session.role === "host"
+          ? {
+              physicalMovedIn:
+                store
+                  .get(
+                    "family-address-history",
+                    session.household,
+                    session.household,
+                  )
+                  ?.addresses.at(-1)?.movedIn || "",
+            }
+          : {}),
         mailing,
         mailingSame: input.mailingSame === true,
         members,

@@ -1413,6 +1413,14 @@ body.card-editor-active {
   display: flex;
   color: var(--toolbar-color);
 }
+[data-page-sort] .browse-row-icon {
+  cursor: grab;
+  touch-action: none;
+}
+[data-page-drop-target] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 .browse-row-icon svg {
   width: 28px;
   height: 28px;
@@ -3048,13 +3056,6 @@ body #app .event-information-invitation .invitation-rsvp span {
   background: var(--input-background);
   color: var(--input-color);
 }
-.information-formatting {
-  margin: 0 0 12px;
-  flex-wrap: wrap;
-}
-.information-formatting button {
-  padding: 8px 10px;
-}
 /* Let nested formatting inherit its enclosing text run instead of restyling
    each tag with the page's default font and emphasis. */
 :is(.information-input, .event-additional-content, .information-popup-content)
@@ -3145,14 +3146,16 @@ body :is(input, textarea)::placeholder {
   text-align: center;
   min-width: 0;
 }
-.rsvp-person {
+:is(.rsvp-person, .rsvp-household-heading) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--action-gap, 8px);
   padding: 8px 0;
 }
-.rsvp-person > button {
+:is(.rsvp-person, .rsvp-household-heading) > button {
+  flex: 0 0 5rem;
+  width: 5rem;
   margin-left: auto;
 }
 .rsvp-household {
@@ -4021,13 +4024,44 @@ form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
   gap: 4px;
   padding: 4px 8px;
 }
-.information-top-toolbar .information-formatting {
-  display: flex;
-  flex-wrap: wrap;
-}
 dialog > .information-top-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--information-dialog-offset, 0px);
   z-index: 3;
   background: var(--panel);
+}
+
+body:has(.information-top-toolbar) .event-summary {
+  display: none;
+}
+.information-top-toolbar
+  :is(.information-primary, .information-options:not([hidden])) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.information-top-toolbar [hidden] {
+  display: none;
+}
+body :is(#app, #editor) .information-top-toolbar :is(button, select) {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 2px;
+  font-size: clamp(10px, 2.7vw, 14px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.information-top-toolbar [aria-expanded="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.rsvp-household-heading h3 {
+  margin: 0;
+}
+.rsvp-notes-button span {
+  display: none;
+}
+[data-contact-already-invited] {
+  background-color: color-mix(in srgb, #58a96a 16%, var(--panel));
 }

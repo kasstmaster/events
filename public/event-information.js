@@ -470,6 +470,20 @@ export function bindInformationEditor(
 ) {
   const ranges = new WeakMap();
   let toolbar, activeField;
+  const refreshToolbar = () => {
+    const dialog = toolbar?.parentElement;
+    if (dialog?.matches("dialog")) {
+      const actions = dialog.querySelector(".editor-actions");
+      const bottom = actions?.getBoundingClientRect().bottom || 0;
+      const offset = Math.max(
+        0,
+        bottom + 4 - dialog.getBoundingClientRect().top,
+      );
+      toolbar.style.setProperty("--information-dialog-offset", offset + "px");
+    }
+    changedToolbar();
+  };
+
   const hideToolbar = () => {
     if (!toolbar) return;
     toolbar.remove();
@@ -493,16 +507,9 @@ export function bindInformationEditor(
     toolbar = doc.createElement("div");
     toolbar.className = "information-top-toolbar no-print";
     toolbar.append(template.content.cloneNode(true));
-    const addButton = toolbar.querySelector(
-      '[data-action="event-page-button-add"]',
-    );
-    if (addButton)
-      addButton.disabled =
-        field.closest("form").querySelector("[data-event-page-buttons]")
-          .childElementCount >= 10;
     if (dialog) mount.prepend(toolbar);
     else mount.append(toolbar);
-    changedToolbar();
+    refreshToolbar();
   };
   const updateToolbar = (event) => {
     const editor = event.target.closest?.("[data-rich-text-input]");
@@ -519,6 +526,39 @@ export function bindInformationEditor(
     )
       hideToolbar();
   };
+  const setOptions = (group) => {
+    if (!toolbar) return;
+    for (const button of toolbar.querySelectorAll("[data-information-group]"))
+      button.setAttribute(
+        "aria-expanded",
+        String(button.dataset.informationGroup === group),
+      );
+    for (const options of toolbar.querySelectorAll(
+      "[data-information-options]",
+    ))
+      options.hidden = options.dataset.informationOptions !== group;
+    refreshToolbar();
+  };
+  doc.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-information-group]");
+    if (button && toolbar?.contains(button))
+      setOptions(
+        button.getAttribute("aria-expanded") === "true"
+          ? null
+          : button.dataset.informationGroup,
+      );
+  });
+  doc.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !toolbar?.contains(event.target)) return;
+    const group = toolbar.querySelector(
+      '[data-information-group][aria-expanded="true"]',
+    );
+    if (!group) return;
+    event.preventDefault();
+    group.focus();
+    setOptions(null);
+  });
+  doc.defaultView.addEventListener("resize", refreshToolbar);
   doc.addEventListener("focusin", updateToolbar);
   doc.addEventListener("pointerdown", updateToolbar, true);
   const observer = new MutationObserver(() => {
@@ -838,7 +878,7 @@ export function bindInformationEditor(
   doc.addEventListener("pointerdown", (event) => {
     if (
       event.target.closest(
-        "[data-information-action], [data-information-layout-action]",
+        "[data-information-action], [data-information-layout-action], [data-information-group]",
       )
     )
       event.preventDefault();

@@ -112,7 +112,7 @@ export function guestRelations(store, identity) {
       (link) =>
         !isolatedAddressBook(store, link.household) &&
         !store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           link.household,
         ),
     )
@@ -306,7 +306,7 @@ export function matchingGuests(store, household, input) {
   )) {
     if (
       store.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         row.household,
       ) ||
       (row.household === household && row.id === input.existingId)
@@ -514,7 +514,7 @@ export async function identityAPI(ctx) {
           !store.get("guest", r.guest, r.household)?.deceased &&
           r.expires > Date.now() &&
           !store.one(
-            "SELECT household FROM household_deletions WHERE household=?",
+            "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
             r.household,
           ),
       );
@@ -622,7 +622,7 @@ export function guestBrandHousehold(store, session) {
     entry &&
     store.household(entry) &&
     !store.one(
-      "SELECT household FROM household_deletions WHERE household=?",
+      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
       entry,
     )
   )

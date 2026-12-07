@@ -1474,6 +1474,18 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
+  if (role === "admin" && state.session.platformAdmin && state.view === "home")
+    content += credentialInventory();
+  const handoffs = state.session?.administratorInheritance || [];
+  if (state.session?.platformAdmin && state.view === "admin-hosts") {
+    const scheduled = handoffs.find((handoff) => handoff.successor);
+    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-biography-archive", H("Family History"))}</section>`;
+  }
+  if (standardHome) {
+    const incoming = handoffs.filter((handoff) => !handoff.successor);
+    if (incoming.length)
+      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.map((handoff) => ui`<p>${C("Predecessor’s expiration date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept as successor"), `data-id="${escape(handoff.id)}"`) : ui`<p>${C("You are the successor.")}</p>`}`).join("")}</section>`;
+  }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
   if (standardEvent && !example)
@@ -2043,7 +2055,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -2052,6 +2064,59 @@ function hostSettingsContent() {
       };
   }
   return null;
+}
+function credentialInventory() {
+  const locations = [
+    [
+      "GitHub token for AnyList sync",
+      "GitHub personal access token settings. Store the replacement in the events Worker under Settings → Variables and Secrets.",
+    ],
+    [
+      "AnyList account credentials",
+      "AnyList account settings and Events repository → Settings → Secrets and variables → Actions.",
+    ],
+    [
+      "AnyList callback signing secret",
+      "The events Worker’s Variables and Secrets and the Events repository’s Actions secrets. Both copies must match.",
+    ],
+    [
+      "Cloudflare deployment token",
+      "Cloudflare API Tokens and the Events repository’s Actions secrets.",
+    ],
+    [
+      "Household domain provisioning token",
+      "Cloudflare API Tokens in the domain owner’s account and the events Worker’s Variables and Secrets.",
+    ],
+    [
+      "Household gateway signing secret",
+      "Variables and Secrets on both the events Worker and the household gateway Worker. Both copies must match.",
+    ],
+    [
+      "Google sign-in client secret",
+      "Google Cloud Console → Google Auth Platform → Clients, and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Firebase web API key",
+      "Firebase Console → Project settings → General → Your apps, and the events Worker’s configuration, when configured.",
+    ],
+    [
+      "Host verification email API key",
+      "The email provider’s API key settings and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Twilio authentication token",
+      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured.",
+    ],
+    [
+      "Temporary administrator setup token",
+      "The events Worker’s Variables and Secrets during initial setup.",
+    ],
+    [
+      "GitHub Actions temporary token",
+      "GitHub creates this for each workflow run. Review its permissions in the workflow configuration.",
+    ],
+  ];
+  return ui`<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
 }
 function inlineHouseholdDetails() {
   if (
@@ -2335,14 +2400,20 @@ function addressBookHouseholdHeader({
     : 0;
   return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
 }
-function addressBookPerson(person, action, selected, actions = []) {
+function addressBookPerson(
+  person,
+  action,
+  selected,
+  actions = [],
+  invited = false,
+) {
   return row({
     title: escape(fullName(person)),
     meta: escape(person.deceased ? C("Deceased") : person.phone || ""),
     symbol: person.parent ? "child" : "contacts",
     action,
     id: person.id,
-    attributes: `data-contact-kind="${person.parent ? "child" : "adult"}"`,
+    attributes: `data-contact-kind="${person.parent ? "child" : "adult"}" ${invited ? "data-contact-already-invited" : ""}`,
     controls:
       (person.deceased ? "" : contactSelectionCheckbox(person, selected)) +
       tool(action, "Edit contact", person.id, "edit") +
@@ -2359,7 +2430,7 @@ function addressBookFamilyMembers() {
 function contactSelectionCheckbox(person, selected) {
   return ui`<label class="check"><input type="checkbox" data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}" ${selected ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`;
 }
-function addressBookFamily() {
+function addressBookFamily(invitationEvent) {
   if (!state.hostOnly || !canManageHouseholdMembers() || state.eventInviteDraft)
     return "";
   const profile = state.data.personal?.profile;
@@ -2369,6 +2440,7 @@ function addressBookFamily() {
     .toLowerCase()
     .includes(search);
   const roster = addressBookFamilyMembers();
+  const familyInvited = new Set(invitationEvent?.familyInvited || []);
   const members = roster
     .map((member) => ({ ...member, hostFamily: true }))
     .filter(
@@ -2416,6 +2488,7 @@ function addressBookFamily() {
                     id: member.id,
                   },
                 ],
+            familyInvited.has(member.id) || familyInvited.has(member.rsvpID),
           ) +
           (state.familyMemberEditing === member.id
             ? ui`<li class="inline-contact">${personal.familyPage(true, true)}</li>`
@@ -2444,6 +2517,12 @@ function contactsPage() {
       .includes(contactSearch.toLowerCase()),
   );
   const selectedContacts = contactSelectionTargets();
+  const invitationID =
+    contactInviteOriginEvent || state.eventInviteDraft?.record?.id;
+  const invitationEvent =
+    invitationID &&
+    state.data.events.find((event) => event.id === invitationID);
+  const alreadyInvited = new Set(invitationEvent?.invited || []);
   const grouped = householdGroups(guests, state.data.addresses);
   const households = new Map(
     householdGroups(contacts, state.data.addresses).map((group) => [
@@ -2451,7 +2530,7 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily()}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
     grouped
       .map(({ key, people: rows, address, label }) => {
         const members = households.get(key).filter((guest) => !guest.deceased);
@@ -2473,19 +2552,29 @@ function contactsPage() {
           rows
             .map(
               (g) =>
-                addressBookPerson(g, "edit-guest", selectedContacts.has(g.id), [
-                  ...(g.deceased
-                    ? []
-                    : [
-                        { action: "contact-invite", label: "Invite", id: g.id },
-                        {
-                          action: "contact-uninvite",
-                          label: "Uninvite",
-                          id: g.id,
-                        },
-                      ]),
-                  { action: "delete-guest", label: "Remove", id: g.id },
-                ]) +
+                addressBookPerson(
+                  g,
+                  "edit-guest",
+                  selectedContacts.has(g.id),
+                  [
+                    ...(g.deceased
+                      ? []
+                      : [
+                          {
+                            action: "contact-invite",
+                            label: "Invite",
+                            id: g.id,
+                          },
+                          {
+                            action: "contact-uninvite",
+                            label: "Uninvite",
+                            id: g.id,
+                          },
+                        ]),
+                    { action: "delete-guest", label: "Remove", id: g.id },
+                  ],
+                  !g.deceased && alreadyInvited.has(g.id),
+                ) +
                 (state.editingGuest?.id === g.id
                   ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
                   : ""),
@@ -2759,27 +2848,42 @@ function informationEditor(
   label = "Information text",
   popup = false,
   secondary = false,
-  actions = "",
 ) {
-  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-formatting" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${[
-    ["bold", "Bold"],
-    ["italic", "Italic"],
-    ["underline", "Underline"],
-    ["justifyLeft", "Left"],
-    ["justifyCenter", "Center"],
-    ["justifyRight", "Right"],
-    ["justifyFull", "Justify"],
-    ...(!popup ? [["popup", "Pop-up text"]] : []),
-    ["link", "Add link"],
-    ["unlink", "Remove link"],
-  ]
-    .map(
-      ([action, label]) =>
-        ui`<button type="button" data-information-action="${action}" aria-label="${H(label)}">${C(label)}</button>`,
-    )
-    .join(
-      "",
-    )}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div><div class="appearance-actions information-formatting" role="group" aria-label="Content layout"><button type="button" data-information-layout-action="image">Add image</button><button type="button" data-information-layout-action="2">Add two columns</button><button type="button" data-information-layout-action="3">Add three columns</button><button type="button" data-information-layout-action="remove-columns">Remove columns</button>${actions}</div></template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+  const groups = [
+    [
+      "style",
+      "Style",
+      [
+        ["bold", "Bold"],
+        ["italic", "Italic"],
+        ["underline", "Underline"],
+      ],
+    ],
+    [
+      "align",
+      "Align",
+      [
+        ["justifyLeft", "Left"],
+        ["justifyCenter", "Center"],
+        ["justifyRight", "Right"],
+        ["justifyFull", "Justify"],
+      ],
+    ],
+    [
+      "insert",
+      "Insert",
+      [
+        ["link", "Add link", "Link"],
+        ["unlink", "Remove link", "Unlink"],
+        ["image", "Add image", "Image", "layout"],
+        ["2", "Add two columns", "2 cols", "layout"],
+        ["3", "Add three columns", "3 cols", "layout"],
+        ["remove-columns", "Remove columns", "No cols", "layout"],
+        ...(!popup ? [["popup", "Pop-up text", "Pop-up"]] : []),
+      ],
+    ],
+  ];
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -3039,7 +3143,7 @@ async function dashboard() {
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><h3>${escape(group.label)}</h3>${group.address ? ui`${notePencil(group.address)}${householdNotes(group.address)}` : ""}${withPlusOnes(
+            ui`<li class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${withPlusOnes(
               group.people,
             )
               .map(
@@ -3352,6 +3456,54 @@ async function submit(form) {
     await saved(
       C(
         "Household identity saved. New domains remain pending until verified; existing links remain valid.",
+      ),
+    );
+    return;
+  }
+  if (kind === "host-biography") {
+    await api("/api/host/family-biography", {
+      method: "PUT",
+      version: Number(form.elements.biographyVersion.value),
+      data: {
+        priorAddresses: value.priorAddresses,
+        content: readInformation(
+          form.querySelector("[data-secondary-information-input]"),
+        ),
+      },
+    });
+    await saved(C("Family biography saved."));
+    return;
+  }
+  if (kind === "administrator-inheritance") {
+    const operation = state.inheritanceOperation;
+    if (!operation) return;
+    const accepting = operation.action === "administrator-inheritance-accept";
+    await api(
+      `/api/${accepting ? "host" : "admin"}/administrator-inheritance`,
+      {
+        method: "POST",
+        data: {
+          ...value,
+          version: operation.handoff?.version || 0,
+          revision: operation.handoff?.revision || "",
+          ...(accepting ? { source: operation.handoff.id } : {}),
+          ...(data.has("confirmRetirement") ? { confirmRetirement: true } : {}),
+          ...(operation.action === "administrator-inheritance-cancel"
+            ? { cancel: true }
+            : {}),
+        },
+      },
+    );
+    state.inheritanceOperation = null;
+    await saved(
+      C(
+        accepting
+          ? "You accepted as successor. Open Administrator Tools from Home."
+          : operation.action === "administrator-inheritance-cancel"
+            ? operation.handoff?.accepted
+              ? "Successor access revoked."
+              : "Scheduled handoff cancelled."
+            : "Succession scheduled.",
       ),
     );
     return;
@@ -4009,6 +4161,83 @@ async function runAction(target) {
       state.adminMode = false;
     if (action === "admin-templates") {
       await tools.action("cards", target);
+      return;
+    }
+    if (
+      [
+        "administrator-inheritance-schedule",
+        "administrator-inheritance-cancel",
+        "administrator-inheritance-accept",
+      ].includes(action)
+    ) {
+      const accepting = action === "administrator-inheritance-accept";
+      const scheduling = action === "administrator-inheritance-schedule";
+      const handoff = state.session.administratorInheritance?.find((item) =>
+        accepting ? item.id === key && item.canAccept : item.successor,
+      );
+      if (!scheduling && !handoff) return;
+      state.inheritanceOperation = { action, handoff };
+      let fields = "";
+      if (scheduling) {
+        const hosts = (await api("/api/admin?view=home")).hosts.filter(
+          (host) => !host.platformAdmin,
+        );
+        if (
+          state.session.role === "host" &&
+          !Object.hasOwn(state.data, "addresses")
+        )
+          await ensureWorkspace();
+        if (state.view !== "admin-hosts") return;
+        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="confirmRetirement" required>${C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor.")}</label>` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
+      } else if (accepting) {
+        fields = ui`<p>${C("Accepting enables your administrator tools. Your predecessor keeps access and can revoke yours through their expiration date.")}</p>`;
+      }
+      const title = scheduling
+        ? "Schedule succession"
+        : accepting
+          ? "Accept as successor"
+          : handoff?.accepted
+            ? "Revoke successor access"
+            : "Cancel succession";
+      modal(
+        C(title),
+        fields +
+          field(
+            H("Current password"),
+            "password",
+            "",
+            "password",
+            'required autocomplete="current-password"',
+          ),
+        "administrator-inheritance",
+        C(title),
+      );
+      return;
+    }
+    if (action === "family-biography-archive") {
+      const biographies = await api("/api/admin/family-biography-archive");
+      if (!target.isConnected) return;
+      modal(
+        C("Family History"),
+        biographies
+          .map(
+            ({ name, content, addresses, members, events }) =>
+              ui`<section><h3>${escape(name)}</h3><div class="event-additional-content">${renderInformation(content)}</div>${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}</section>`,
+          )
+          .join("") ||
+          ui`<p>${C("No family biographies have been archived yet.")}</p>`,
+      );
+      return;
+    }
+    if (action === "family-biography-edit") {
+      const biography = await api("/api/host/family-biography");
+      if (!target.isConnected) return;
+      modal(
+        C("Family Biography"),
+        ui`<input type="hidden" name="biographyVersion" value="${biography.version}">${informationEditor(biography.content, "Family biography", false, true)}${area(H("Earlier addresses and move-in dates"), "priorAddresses", (biography.priorAddresses || []).map(({ address, movedIn }) => (movedIn ? movedIn + " | " + address : address)).join("\n"), 'placeholder="2004-05-01 | 123 Main Street" maxlength="20000"')}<p class="small">${C("Enter one address per line. Add its move-in date before a vertical bar if known.")}</p>`,
+        "host-biography",
+        C("Save biography"),
+      );
       return;
     }
     if (action === "grant-platform-access") {

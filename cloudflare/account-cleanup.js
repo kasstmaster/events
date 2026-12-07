@@ -1,3 +1,4 @@
+import { settleAdministratorInheritance } from "../server/platform-access.js";
 import {
   domainZone,
   domainAccount,
@@ -11,8 +12,15 @@ export async function runAccountCleanup(
   { fetcher = fetch, now = Date.now } = {},
 ) {
   if (env.ACCOUNT_CLEANUP_ENABLED === "false") return;
+  settleAdministratorInheritance(store);
+  // An unavailable successor must never cause an overdue retirement to spin or run.
+  store.run(
+    "UPDATE household_deletions SET next_attempt=? WHERE phase='scheduled' AND next_attempt<=?",
+    now() + 300000,
+    now(),
+  );
   const job = store.one(
-    "SELECT * FROM household_deletions WHERE phase!='complete' AND next_attempt<=? ORDER BY next_attempt LIMIT 1",
+    "SELECT * FROM household_deletions WHERE phase NOT IN ('complete','scheduled') AND next_attempt<=? ORDER BY next_attempt LIMIT 1",
     now(),
   );
   if (!job) return;

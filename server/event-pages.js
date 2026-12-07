@@ -328,6 +328,39 @@ export async function eventPagesAPI(ctx) {
     return true;
   }
   if (host[2] === "pages") {
+    if (method === "PUT" && !host[3]) {
+      const { pages: order } = await body(req);
+      if (!Array.isArray(order)) fail(400, "Choose a page order.");
+      const pages = store.transaction(() => {
+        const current = eventPages(store, event, household);
+        const byID = new Map(current.map((page) => [page.id, page]));
+        if (
+          order.length !== current.length ||
+          new Set(order.map((page) => page?.id)).size !== current.length ||
+          order.some(
+            (page) =>
+              !page ||
+              !byID.has(page.id) ||
+              byID.get(page.id).version !== page.version,
+          )
+        )
+          fail(409, "Event pages changed. Refresh before sorting.");
+        return order.map(({ id }, position) => {
+          const page = byID.get(id);
+          return page.position === position
+            ? page
+            : store.put(
+                "event-page",
+                id,
+                household,
+                { ...page, position },
+                page.version,
+              );
+        });
+      });
+      json(res, { pages });
+      return true;
+    }
     if (method === "GET") {
       if (host[3]) {
         const page = store.get("event-page", host[3], household);

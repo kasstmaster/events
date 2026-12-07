@@ -509,7 +509,7 @@ export class Store {
       if (!existing) fail(404, "Household not found.");
       if (
         this.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           household,
         )
       )
@@ -679,7 +679,7 @@ export class Store {
     const record = this.unpack(row);
     if (
       this.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         record.id,
       )
     )
@@ -711,7 +711,7 @@ export class Store {
     if (
       session.household &&
       this.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         session.household,
       )
     )

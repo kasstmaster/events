@@ -28,7 +28,9 @@ export function eventPagesUI({
     member = null,
     memberGrant = "",
     memberPages = [],
-    eventID = "";
+    eventID = "",
+    draggedPage = null,
+    ordering = false;
   addEventListener("gather-invitation-fragment", () => {
     pending = takeInvitationFragment();
     load();
@@ -96,6 +98,116 @@ export function eventPagesUI({
       api(hostPath("roles")),
     ]);
   };
+  function pageAudience(page) {
+    if (page.audience === "public")
+      return C(
+        state.hostOnly
+          ? "Any invited household after verification"
+          : "Everyone with the event link",
+      );
+    if (page.audience === "members") return C("Selected individual members");
+    const names = roleCatalog.roles
+      .filter((role) => page.roles.includes(role.id))
+      .map((role) => role.name);
+    return names.length ? escape(names.join(", ")) : C("No active roles");
+  }
+  async function movePage(id, destination, offset = 0) {
+    if (ordering || !catalog || state.view !== "event-pages-manage") return;
+    const event = eventID;
+    const pages = [...catalog.pages];
+    const from = pages.findIndex((page) => page.id === id);
+    const to = destination
+      ? pages.findIndex((page) => page.id === destination)
+      : from + offset;
+    if (from < 0 || to < 0 || to >= pages.length || from === to) return;
+    pages.splice(to, 0, pages.splice(from, 1)[0]);
+    ordering = true;
+    try {
+      const result = await api(hostPath("pages"), {
+        method: "PUT",
+        data: { pages: pages.map(({ id, version }) => ({ id, version })) },
+      });
+      if (eventID === event && state.view === "event-pages-manage") {
+        catalog.pages = result.pages;
+        const selected = state.data.events?.find(({ id }) => id === event);
+        if (selected)
+          selected.extraPages = result.pages.map(({ id, title, position }) => ({
+            id,
+            title,
+            position,
+          }));
+        render();
+        document
+          .querySelector(`[data-page-sort="${CSS.escape(id)}"] .browse-open`)
+          ?.focus({ preventScroll: true });
+      }
+    } finally {
+      ordering = false;
+    }
+  }
+  document.addEventListener("dragstart", (e) => {
+    const page = e.target.closest("[data-page-sort]");
+    if (!page || ordering) return;
+    if (pageDragPointer !== null) {
+      e.preventDefault();
+      return;
+    }
+    draggedPage = page.dataset.pageSort;
+    e.dataTransfer.setData("text/plain", draggedPage);
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.addEventListener("dragover", (e) => {
+    if (draggedPage && e.target.closest("[data-page-sort]")) e.preventDefault();
+  });
+  document.addEventListener("drop", (e) => {
+    const target = e.target.closest("[data-page-sort]");
+    if (!draggedPage || !target) return;
+    e.preventDefault();
+    const id = draggedPage;
+    draggedPage = null;
+    movePage(id, target.dataset.pageSort).catch((error) =>
+      notify(error.message),
+    );
+  });
+  document.addEventListener("dragend", () => {
+    draggedPage = null;
+  });
+  let pageDragPointer = null;
+  let pageDropTarget = null;
+  const setPageDropTarget = (row) => {
+    pageDropTarget?.removeAttribute("data-page-drop-target");
+    pageDropTarget = row;
+    row?.setAttribute("data-page-drop-target", "");
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest("[data-page-sort] .browse-row-icon");
+    if (!e.isPrimary || e.button !== 0 || !handle || ordering) return;
+    e.preventDefault();
+    pageDragPointer = e.pointerId;
+    draggedPage = handle.closest("[data-page-sort]").dataset.pageSort;
+    handle.setPointerCapture(e.pointerId);
+  });
+  const pageRowAt = (e) =>
+    document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest("[data-page-sort]") || null;
+  document.addEventListener("pointermove", (e) => {
+    if (pageDragPointer === e.pointerId) setPageDropTarget(pageRowAt(e));
+  });
+  function finishPageDrag(e) {
+    if (pageDragPointer !== e.pointerId) return;
+    const row = e.type === "pointerup" && pageRowAt(e);
+    const id = draggedPage;
+    pageDragPointer = draggedPage = null;
+    setPageDropTarget(null);
+    if (row && id)
+      movePage(id, row.dataset.pageSort).catch((error) =>
+        notify(error.message),
+      );
+  }
+  document.addEventListener("pointerup", finishPageDrag);
+  document.addEventListener("pointercancel", finishPageDrag);
+  document.addEventListener("lostpointercapture", finishPageDrag);
   function previousLinks() {
     const grants = catalog.grants.filter(
       (grant) => !grant.revoked && grant.expires > Date.now(),
@@ -378,7 +490,7 @@ export function eventPagesUI({
           ? ""
           : ui`<section class="panel">${eventContainerTitle("Event pages")}<p>Add pages for details like directions, dress code, or a weekend schedule. Use Create to add a page, then choose who can open it from the event.</p>${
               editing
-                ? ui`<form data-form="event-page">${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
+                ? ui`<form data-form="event-page"><fieldset><legend>Page buttons</legend>${button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : "")}<div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div></fieldset>${field(H("Page title"), "title", editing.title || "", "text", 'required maxlength="160"')}${select(
                     H("Who can open this page?"),
                     "audience",
                     [
@@ -401,8 +513,8 @@ export function eventPagesUI({
                     )
                     .join(
                       "",
-                    )}</fieldset>${informationEditor(editing.content || [], undefined, false, false, button("event-page-button-add", H("Add button"), (editing.buttons || []).length >= 10 ? "disabled" : ""))}<fieldset><legend>Page buttons</legend><div class="event-page-button-fields" data-event-page-buttons>${(editing.buttons || []).map(pageButtonFields).join("")}</div></fieldset><p class="form-error" role="alert"></p>${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
-                : ui`<ul class="browse-rows">${catalog.pages.map((p) => row({ title: escape(p.title), action: "event-page-edit", id: p.id, symbol: "edit", controls: tool("event-page-archive", "Remove page", p.id, "trash") })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
+                    )}</fieldset>${informationEditor(editing.content || [])}<p class="form-error" role="alert"></p>${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
+                : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id, "trash")}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
     },
@@ -420,12 +532,9 @@ export function eventPagesUI({
           fields.insertAdjacentHTML("beforeend", pageButtonFields());
           fields.lastElementChild.querySelector("input").focus();
         }
-        const add = document.querySelector(
-          '[data-action="event-page-button-add"]',
-        );
+        const add = form.querySelector('[data-action="event-page-button-add"]');
         if (add) add.disabled = fields.childElementCount >= 10;
-        if (action === "event-page-button-remove")
-          form.querySelector("[data-rich-text-input]")?.focus();
+        if (action === "event-page-button-remove") add?.focus();
         return true;
       }
       if (action === "event-member-pages") {
@@ -536,6 +645,14 @@ export function eventPagesUI({
         editingRole = null;
         state.view = "event-pages-manage";
         render();
+        return true;
+      }
+      if (action === "event-page-up" || action === "event-page-down") {
+        await movePage(
+          target.dataset.id,
+          null,
+          action === "event-page-up" ? -1 : 1,
+        );
         return true;
       }
       if (action === "event-page-new") {

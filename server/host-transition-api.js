@@ -1,3 +1,4 @@
+import { assertInheritanceTarget } from "./platform-access.js";
 import { ensureHostRoster } from "./host-roster.js";
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
@@ -105,6 +106,7 @@ export async function hostTransitionAPI(ctx) {
         at: Date.now(),
       });
     for (const house of plan.households) {
+      assertInheritanceTarget(store, session, null, house.id);
       isolateAddressBook(store, house.id, house.fingerprint, session.user);
       // Historical households without a host can still have invited guests.
       if (house.owner) ensureHostRoster(store, house.id);

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
+import { revokeUserSessions } from "./device-sessions.js";
 import { cancelReminders } from "./reminders.js";
 export function deletionSummary(store, userId) {
   const user = store.one(
@@ -72,7 +73,7 @@ export function requestDeletion(store, userId, input) {
     )
       fail(409, "The household changed. Review the deletion summary again.");
     store.run(
-      "INSERT OR IGNORE INTO household_deletions(household,user,email,label,phase) VALUES(?,?,?,?, 'pending')",
+      "INSERT INTO household_deletions(household,user,email,label,phase) VALUES(?,?,?,?, 'pending') ON CONFLICT(household) DO UPDATE SET user=excluded.user,email=excluded.email,label=excluded.label,phase='pending',next_attempt=0 WHERE household_deletions.phase='scheduled'",
       summary.household,
       userId,
       summary.email,
@@ -97,6 +98,111 @@ export function requestDeletion(store, userId, input) {
 }
 export function finalizeDeletion(store, job) {
   store.transaction(() => {
+    const retirement = store.get(
+      "administrator-inheritance",
+      job.user,
+      "platform",
+    )?.expired;
+    if (retirement) {
+      const users = new Set(
+        store
+          .all("SELECT id,email FROM users WHERE household=?", job.household)
+          .map(({ id, email }) => {
+            revokeUserSessions(store, id);
+            store.run("DELETE FROM approvals WHERE email=?", email);
+            for (const kind of ["platform-access", "host-auth-account"]) {
+              const record = store.get(kind, id, "platform");
+              if (record) store.remove(kind, id, "platform", record.version);
+            }
+            return id;
+          }),
+      );
+      for (const kind of [
+        "host-google-account",
+        "host-firebase-account",
+        "host-recovery",
+        "account-recovery",
+        "account-admin-audit",
+      ])
+        for (const record of store.list(kind, "platform"))
+          if (
+            users.has(record.user) ||
+            users.has(record.actor) ||
+            users.has(record.subject?.replace(/^user:/, ""))
+          )
+            store.remove(kind, record.id, "platform", record.version);
+      const profiles = new Set(
+        [...users]
+          .map((user) => {
+            const identity = store.get(
+              "host-person",
+              user,
+              job.household,
+            )?.identity;
+            return (
+              identity &&
+              store.get("personal-member", identity, "platform")?.profile
+            );
+          })
+          .filter(Boolean),
+      );
+      for (const key of profiles) {
+        const profile = store.get("personal-household", key, "platform");
+        if (profile?.sourceHousehold !== job.household) continue;
+        for (const { identity } of profile.members || []) {
+          const member =
+            identity && store.get("personal-member", identity, "platform");
+          if (member?.profile === profile.id)
+            store.remove(
+              "personal-member",
+              member.id,
+              "platform",
+              member.version,
+            );
+        }
+        store.remove(
+          "personal-household",
+          profile.id,
+          "platform",
+          profile.version,
+        );
+      }
+      for (const reference of store
+        .list("public-event", "platform")
+        .filter((record) => record.household === job.household))
+        store.remove(
+          "public-event",
+          reference.id,
+          "platform",
+          reference.version,
+        );
+      const biography = store.get(
+        "family-biography",
+        job.household,
+        "platform",
+      );
+      if (biography)
+        store.remove(
+          "family-biography",
+          biography.id,
+          "platform",
+          biography.version,
+        );
+      for (const account of store
+        .list("person-account", "platform")
+        .filter((record) => users.has(record.hostUser)))
+        store.put(
+          "person-account",
+          account.id,
+          "platform",
+          { ...account, hostUser: undefined, hostHousehold: undefined },
+          account.version,
+        );
+      store.run(
+        "DELETE FROM users WHERE household=? AND role='host'",
+        job.household,
+      );
+    }
     store.run(
       "DELETE FROM users WHERE id=? AND household=? AND role='host'",
       job.user,

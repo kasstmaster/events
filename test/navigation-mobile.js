@@ -1529,7 +1529,17 @@ try {
     .getByRole("dialog")
     .getByText("Private household detail", { exact: true })
     .waitFor();
-  await p.getByRole("button", { name: "RSVP", exact: true }).click();
+  const noteAction = p.getByRole("button", {
+    name: "Edit private notes",
+    exact: true,
+  });
+  assert.equal(await noteAction.locator("span").isVisible(), false);
+  const rsvpAction = p.getByRole("button", { name: "RSVP", exact: true });
+  const noteBounds = await noteAction.boundingBox();
+  const rsvpBounds = await rsvpAction.boundingBox();
+  assert.equal(noteBounds.x, rsvpBounds.x);
+  assert.equal(noteBounds.width, rsvpBounds.width);
+  await rsvpAction.click();
   await p
     .getByRole("heading", { name: "Record guest RSVP", exact: true })
     .waitFor();
@@ -1786,6 +1796,10 @@ try {
       throw Error("Selection text is missing");
     }, text);
   }
+  await p
+    .locator(".information-top-toolbar")
+    .getByRole("button", { name: "Style", exact: true })
+    .click();
   for (const label of ["Bold", "Italic", "Underline"]) {
     await selectInformation("Bring a jacket.");
     await p
@@ -1794,6 +1808,10 @@ try {
       .click();
   }
   await selectInformation("Email the host");
+  await p
+    .locator(".information-top-toolbar")
+    .getByRole("button", { name: "Insert", exact: true })
+    .click();
   await p
     .locator(".information-top-toolbar")
     .getByRole("button", { name: "Add link", exact: true })
