@@ -58,7 +58,6 @@ import {
   tool,
   toolContents,
   menu,
-  sorting,
   topbar,
   editorActions,
   contactIdentityFields,
@@ -73,7 +72,15 @@ import {
   familyHomeTopbar,
   familyTools,
 } from "/family-ui.js";
-import { ui, M, C, H, configureCopy } from "/ui-runtime.js";
+import {
+  ui,
+  M,
+  C,
+  H,
+  configureCopy,
+  escapeMarkup as escape,
+  formError,
+} from "/ui-runtime.js";
 import {
   resolveUI,
   order,
@@ -97,14 +104,6 @@ bindInformationEditor(document, {
     ),
 });
 const $ = (selector) => document.querySelector(selector);
-const escape = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 const contactByID = (id) =>
   state.data?.guests?.find((guest) => guest.id === id) ||
   state.data?.deceasedContacts?.find((guest) => guest.id === id);
@@ -846,7 +845,7 @@ function setupPage() {
     return ui`<section class="auth panel"><h1>Setup is complete</h1><p>This site already has an administrator. Setup cannot replace the account.</p>${button("host-login", H("Host Login"), "", "")}</section>`;
   if (!setup.enabled)
     return ui`<section class="auth panel"><h1>Administrator setup</h1><p>The site owner must first add an encrypted <strong>ADMIN_SETUP_TOKEN</strong> secret to the <strong>events</strong> Worker in Cloudflare, then refresh this page.</p><p>Use a unique random token of 32–256 characters from a password manager. No installation or local server is needed.</p>${button("reload", H("Check again"), "", "")}</section>`;
-  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}<p class="form-error" role="alert"></p><button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
+  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
 }
 function subdomainField() {
   return (
@@ -906,11 +905,11 @@ function authPage(designTarget) {
   )
     return passwordless.page();
   if (state.view === "family-login" && household)
-    return ui`<section class="auth"><div class="panel"><h1>${escape(household.name)}</h1><h2>Family member sign-in</h2><form data-form="family-login">${field(H("Username"), "login", "", "text", 'required autocomplete="username"')}${field(H("Password"), "password", "", "password", 'required autocomplete="current-password"')}<p class="form-error" role="alert"></p><button>Sign in</button></form></div></section>`;
+    return ui`<section class="auth"><div class="panel"><h1>${escape(household.name)}</h1><h2>Family member sign-in</h2><form data-form="family-login">${field(H("Username"), "login", "", "text", 'required autocomplete="username"')}${field(H("Password"), "password", "", "password", 'required autocomplete="current-password"')}${formError}<button>Sign in</button></form></div></section>`;
   if (state.view !== "register" && state.view !== "family-login")
-    return ui`<section class="auth"><p class="eyebrow">${household ? escape(household.name) : C("Welcome to Gather")}</p>${household ? ui`<h1>INVITED YOU TO A NEW EVENT</h1>` : ui`<h1>Sign in</h1>`}<form data-form="unified-login">${field(H("Name, email or username"), "account", "", "text", 'required autocomplete="username" maxlength="200"')}${field(H("Password or Household ID"), "secret", "", "password", 'required autocomplete="current-password" maxlength="200"')}<div id="unified-suffix" hidden>${field(H("Suffix"), "suffix", "", "text", 'maxlength="30"')}</div><p class="form-error" role="alert"></p><button>${C("Sign in")}</button></form><div class="row">${button("username-recovery", H("Forgot username?"))}${button("register", H("Create your account"))}${household ? button("family-login", H("Family member sign-in")) : ""}</div></section>`;
+    return ui`<section class="auth"><p class="eyebrow">${household ? escape(household.name) : C("Welcome to Gather")}</p>${household ? ui`<h1>INVITED YOU TO A NEW EVENT</h1>` : ui`<h1>Sign in</h1>`}<form data-form="unified-login">${field(H("Name, email or username"), "account", "", "text", 'required autocomplete="username" maxlength="200"')}${field(H("Password or Household ID"), "secret", "", "password", 'required autocomplete="current-password" maxlength="200"')}<div id="unified-suffix" hidden>${field(H("Suffix"), "suffix", "", "text", 'maxlength="30"')}</div>${formError}<button>${C("Sign in")}</button></form><div class="row">${button("username-recovery", H("Forgot username?"))}${button("register", H("Create your account"))}${household ? button("family-login", H("Family member sign-in")) : ""}</div></section>`;
   const register = state.view === "register";
-  return ui`${household ? topbar({ back: "page-back" }) : ""}<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}<p class="form-error" role="alert"></p><button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p></section>`;
+  return ui`${household ? topbar({ back: "page-back" }) : ""}<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}${formError}<button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p></section>`;
 }
 function topActions(event) {
   if (state.settingsOpen && state.session?.role === "host")
@@ -933,7 +932,7 @@ function topActions(event) {
   return "";
 }
 function settingsPage() {
-  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}<p class="form-error" role="alert"></p>${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
+  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}${formError}${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
 }
 function patchHomeCollections() {
   const main = $("#main");
@@ -1387,7 +1386,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "visitor" && recipientRSVPSteps.includes(state.view))
     content = recipientRSVPPage();
   else if (role && state.view === "rsvp-page")
-    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p>${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
+    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}${formError}${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -1417,7 +1416,7 @@ function render(target = $("#app"), example = false) {
   } else if (role === "admin" || (role === "host" && state.adminMode)) {
     content =
       state.view === "admin-approvals"
-        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}<p class="form-error" role="alert"></p><button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
+        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
         : state.view === "admin-hosts"
           ? ui`<section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
             hostAdmin.transitionPage() +
@@ -1858,7 +1857,7 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
-  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}<p class="form-error" role="alert"></p></div>${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
+  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}${formError}</div>${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
   if (inline) {
     $("#main").append(dialog);
     if (!dialog.open) dialog.show();
@@ -1906,7 +1905,7 @@ function householdDetailsFields(inline = false, iconOnly = false) {
   return iconOnly
     ? icon
     : inline
-      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p></div></section>`
+      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}${formError}</div></section>`
       : ui`${icon}${timezone}`;
 }
 function householdDetails() {
@@ -2047,7 +2046,7 @@ function hostSettingsContent() {
           ["drink", C("Drinks")],
         ],
         "potluck",
-      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="form-error" role="alert"></p>${editorActions("Save dish", "settings-editor-cancel")}</form></div>`,
+      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}${formError}${editorActions("Save dish", "settings-editor-cancel")}</form></div>`,
     };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
@@ -2131,7 +2130,7 @@ function inlineHouseholdDetails() {
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p>${state.settingsOpen ? "" : editorActions("Save event", "settings-editor-cancel")}</form></section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}${formError}${state.settingsOpen ? "" : editorActions("Save event", "settings-editor-cancel")}</form></section>`;
   }
   if (state.hostOnly) return "";
   const members =
@@ -2211,7 +2210,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p>${editorActions("Save", "guest-cancel")}</form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2968,7 +2967,7 @@ function recipientFamilyMember(person = {}) {
 }
 function recipientFamilyPage() {
   const family = state.visitor.family;
-  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p>${editorActions("Save family information", "recipient-family-cancel")}</form></section>`;
+  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}${formError}${editorActions("Save family information", "recipient-family-cancel")}</form></section>`;
 }
 function rsvpAllergyNotice(event) {
   const allergies = event.foodAllergies || { ingredients: [], dishes: [] };
@@ -3074,9 +3073,9 @@ function recipientRSVPPage() {
           .join("")}</fieldset>`
       : step === 1
         ? finalStep === 1
-          ? ui`<form data-form="rsvp">${allergyNotice}<input type="hidden" name="customItems" value="${escape(draft.customItems)}"><p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`
+          ? ui`<form data-form="rsvp">${allergyNotice}<input type="hidden" name="customItems" value="${escape(draft.customItems)}">${formError}${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`
           : allergyNotice
-        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}<p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`;
+        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}${formError}${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`;
   return ui`${topbar({ title: C(title), back: "recipient-rsvp-back" })}<section class="panel" id="recipient-rsvp"><h1 id="recipient-rsvp-title" tabindex="-1">${C(title)}</h1>${eventHouseholdID(event.householdID)}${content}${step < finalStep ? ui`<div class="row">${button("recipient-rsvp-next", H("Continue"))}${button("recipient-rsvp-cancel", H("Cancel"))}</div>` : ""}</section>`;
 }
 function rsvp(event = selectedEvent(), manual = false) {

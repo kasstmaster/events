@@ -16,6 +16,12 @@ The combined **Address book** manages reusable adults/children and their optiona
 
 The centralized copy catalog is generated with `npm run copy:catalog` from shared UI and server validation messages. `public/ui-runtime.js` renders edited copy as escaped text. Never translate protocol values, record IDs, URLs, field names or user content. When adding interface text, use the shared copy helpers and regenerate the catalog. Dynamic dates, names, counts and provider status codes remain data, not editable wording.
 
+Use `escapeMarkup` for dynamic text rendered into HTML or SVG. The shared
+`formError` markup supplies the existing live alert target for form errors.
+The rich-text editor restores the saved selection the same way for formatting
+menus and buttons. The family profile uses one address and member renderer
+with the existing role-dependent controls.
+
 Layout is validated structured ordering, not arbitrary HTML/CSS: host home, guest home, event sections, login form, administration sections, navigation, home actions and event actions. Drag lists also have Move up/down buttons for keyboard and touch. RSVP and registries move together; registries stay directly below RSVP. Unsupported or duplicate keys are rejected server-side.
 
 **Preview guest experience** selects a household and event or its login page. It uses an in-memory preview person, never creates a guest or RSVP, and disables mutation actions. The preview API returns safe public branding/event data, without private notes, contacts or reminders. Actual guests still see only their own invitations and party.

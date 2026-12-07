@@ -7,17 +7,16 @@ import {
   popupRuns,
   renderInformation,
 } from "./event-information.js";
-import { C, H, M, ui } from "./ui-runtime.js";
+import {
+  C,
+  H,
+  M,
+  ui,
+  escapeMarkup as escape,
+  formError,
+} from "./ui-runtime.js";
 import { order } from "./ui-system.js";
 
-const escape = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 export const button = (action, label, extra = "", className = "secondary") =>
   ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
 
@@ -628,5 +627,5 @@ export function eventPage(
 export const recipientAccessTopbar = () =>
   topbar({ title: C("RSVP"), back: "rsvp-cancel" });
 export function recipientAccessContent(short = false) {
-  return ui`<section class="panel"><h1>Household ID</h1><p>${short ? "Enter the four-digit Household ID from your RSVP card." : "You can find your Household ID on your RSVP card."}</p><form data-form="recipient-access"><label>Household ID<input name="householdID" type="text" value="" required maxlength="64" autocomplete="off" ${short ? 'inputmode="numeric"' : ""}></label><p class="form-error" role="alert"></p><div class="row"><button>Continue</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
+  return ui`<section class="panel"><h1>Household ID</h1><p>${short ? "Enter the four-digit Household ID from your RSVP card." : "You can find your Household ID on your RSVP card."}</p><form data-form="recipient-access"><label>Household ID<input name="householdID" type="text" value="" required maxlength="64" autocomplete="off" ${short ? 'inputmode="numeric"' : ""}></label>${formError}<div class="row"><button>Continue</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
 }

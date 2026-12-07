@@ -1,5 +1,5 @@
 import { memberName } from "./first-paint.js";
-import { ui, C, H } from "./ui-runtime.js";
+import { ui, C, H, escapeMarkup as esc, formError } from "./ui-runtime.js";
 import {
   topbar,
   editorActions,
@@ -23,18 +23,6 @@ export function personalTools({
   familyAddresses,
 }) {
   const current = () => state.data?.personal;
-  const esc = (value) =>
-    String(value ?? "").replace(
-      /[&<>"']/g,
-      (c) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[c],
-    );
   function addressFields(prefix, address = {}) {
     return ui`<div class="form-grid">${field(H("Street / PO Box"), prefix + "Street", address.street || "", "text", 'autocomplete="street-address" maxlength="500"')}${field(H("City"), prefix + "City", address.city || "", "text", 'autocomplete="address-level2" maxlength="100"')}${field(H("State"), prefix + "State", address.state || "", "text", 'autocomplete="address-level1" maxlength="80"')}${field(H("Zip Code"), prefix + "Zip", address.zip || "", "text", 'autocomplete="postal-code" maxlength="30"')}</div>`;
   }
@@ -131,34 +119,33 @@ export function personalTools({
   function familyFields(data = current(), includeMembers = true) {
     if (!data) return "";
     const p = data.profile;
-    if (state.hostOnly)
-      return ui`<input type="hidden" name="profileVersion" value="${p.version}"><div data-layout="personalFamily"><fieldset data-layout-item="physical"><legend>Physical address</legend>${addressFields("physical", p.physical)}${state.session.role === "host" ? field(H("Move-in date"), "physicalMovedIn", p.physicalMovedIn || "", "date") : ""}</fieldset><fieldset data-layout-item="mailing"><legend>Mailing address</legend><label class="check"><input type="checkbox" name="mailingSame" ${p.mailingSame ? "checked" : ""}>${C("Same as physical address")}</label><div data-mailing-fields ${p.mailingSame ? "hidden" : ""}>${addressFields("mailing", p.mailing)}</div></fieldset>${
-        includeMembers
-          ? ui`<div data-personal-members>${p.members
-              .filter((m) => !m.archived)
-              .map((m) => memberRow(m, p.members))
-              .join("")}</div>`
-          : ""
-      }</div>`;
-
-    return ui`<p>${C("Household ID")} · <code>${esc(data.account.householdId || p.publicCode)}</code></p><input type="hidden" name="profileVersion" value="${p.version}"><div data-layout="personalFamily"><fieldset data-layout-item="physical"><legend>Physical address</legend>${addressFields("physical", p.physical)}${state.session.role === "host" ? field(H("Move-in date"), "physicalMovedIn", p.physicalMovedIn || "", "date") : ""}</fieldset><fieldset data-layout-item="mailing"><legend>Mailing address</legend><label class="check"><input type="checkbox" name="mailingSame" ${p.mailingSame ? "checked" : ""}>${C("Same as physical address")}</label><div data-mailing-fields ${p.mailingSame ? "hidden" : ""}>${addressFields("mailing", p.mailing)}</div></fieldset>${
-      includeMembers
-        ? ui`<fieldset data-layout-item="members"><legend>Family information</legend><div data-personal-members>${p.members
-            .filter((m) => !m.archived)
-            .map((m) => memberRow(m, p.members))
-            .join(
-              "",
-            )}</div><div class="row">${button("personal-add-adult", H("Add adult"))}${button("personal-add-child", H("Add child"))}</div></fieldset>`
-        : ""
-    }<fieldset data-layout-item="sharing"><legend>Share updated information</legend>${select(
-      H("Who receives my updated information automatically"),
-      "profileSharing",
-      [
-        ["everyone", C("Everyone who has me as a contact")],
-        ["selected", C("Selected contacts")],
-      ],
-      p.sharing,
-    )}<div data-share-recipients>${data.contacts.map((c) => ui`<label class="check"><input type="checkbox" name="profileRecipient" value="${c.id}" ${c.selected ? "checked" : ""} ${c.blocked ? "disabled" : ""}>${esc(c.name)}${c.blocked ? C(" · blocked") : ""}</label>`).join("") || ui`<p>${C("Contacts appear here when someone adds your household as a contact.")}</p>`}</div></fieldset></div>`;
+    const profileAddressFields = ui`<fieldset data-layout-item="physical"><legend>Physical address</legend>${addressFields("physical", p.physical)}${state.session.role === "host" ? field(H("Move-in date"), "physicalMovedIn", p.physicalMovedIn || "", "date") : ""}</fieldset><fieldset data-layout-item="mailing"><legend>Mailing address</legend><label class="check"><input type="checkbox" name="mailingSame" ${p.mailingSame ? "checked" : ""}>${C("Same as physical address")}</label><div data-mailing-fields ${p.mailingSame ? "hidden" : ""}>${addressFields("mailing", p.mailing)}</div></fieldset>`;
+    const memberFields = includeMembers
+      ? ui`<div data-personal-members>${p.members
+          .filter((m) => !m.archived)
+          .map((m) => memberRow(m, p.members))
+          .join("")}</div>`
+      : "";
+    const householdCode = state.hostOnly
+      ? ""
+      : ui`<p>${C("Household ID")} · <code>${esc(data.account.householdId || p.publicCode)}</code></p>`;
+    const members = state.hostOnly
+      ? memberFields
+      : includeMembers
+        ? ui`<fieldset data-layout-item="members"><legend>Family information</legend>${memberFields}<div class="row">${button("personal-add-adult", H("Add adult"))}${button("personal-add-child", H("Add child"))}</div></fieldset>`
+        : "";
+    const sharing = state.hostOnly
+      ? ""
+      : ui`<fieldset data-layout-item="sharing"><legend>Share updated information</legend>${select(
+          H("Who receives my updated information automatically"),
+          "profileSharing",
+          [
+            ["everyone", C("Everyone who has me as a contact")],
+            ["selected", C("Selected contacts")],
+          ],
+          p.sharing,
+        )}<div data-share-recipients>${data.contacts.map((c) => ui`<label class="check"><input type="checkbox" name="profileRecipient" value="${c.id}" ${c.selected ? "checked" : ""} ${c.blocked ? "disabled" : ""}>${esc(c.name)}${c.blocked ? C(" · blocked") : ""}</label>`).join("") || ui`<p>${C("Contacts appear here when someone adds your household as a contact.")}</p>`}</div></fieldset>`;
+    return ui`${householdCode}<input type="hidden" name="profileVersion" value="${p.version}"><div data-layout="personalFamily">${profileAddressFields}${members}${sharing}</div>`;
   }
   function collectFamily(form) {
     const fd = new FormData(form),
@@ -257,7 +244,7 @@ export function personalTools({
       return ui`${topbar({ title: C("Private sign-in"), back: "page-back" })}<section class="panel"><p>Use your registered email and password.</p>${field(H("Registered email"), "registeredEmail", a.email, "email", "readonly")}</section>`;
     if (a.method === "firebase")
       return ui`${topbar({ title: C("Phone sign-in"), back: "page-back" })}<section class="panel"><p>Your phone sign-in is verified. This device stays signed in until you sign out or access is revoked.</p>${field(H("Verified phone"), "verifiedPhone", a.recoveryPhone || "", "tel", "readonly")}<p>Use Recover Account if you lose access to your phone.</p>${button("recover-account", H("Recover Account"))}</section>`;
-    return ui`${topbar({ title: C(a.needsUsername ? "Create private sign-in" : "Private sign-in"), back: a.needsUsername ? "" : "page-back" })}<section class="panel" data-layout="personalAccount"><p data-layout-item="description">Your username is private. It is never shown to family, friends or hosts.</p><form data-form="personal-account" data-layout-item="credentials" data-version="${a.version}">${field(H("Username"), "username", a.username, "text", 'required minlength="3" maxlength="80" autocomplete="username"')}${field(H("Recovery phone number"), "recoveryPhone", a.recoveryPhone, "tel", 'required maxlength="30" autocomplete="tel"')}<p class="form-error" role="alert"></p>${editorActions("Save", "page-back")}</form></section>`;
+    return ui`${topbar({ title: C(a.needsUsername ? "Create private sign-in" : "Private sign-in"), back: a.needsUsername ? "" : "page-back" })}<section class="panel" data-layout="personalAccount"><p data-layout-item="description">Your username is private. It is never shown to family, friends or hosts.</p><form data-form="personal-account" data-layout-item="credentials" data-version="${a.version}">${field(H("Username"), "username", a.username, "text", 'required minlength="3" maxlength="80" autocomplete="username"')}${field(H("Recovery phone number"), "recoveryPhone", a.recoveryPhone, "tel", 'required maxlength="30" autocomplete="tel"')}${formError}${editorActions("Save", "page-back")}</form></section>`;
   }
   function familyPage(inline = false, editorOnly = false, detailsExtra = "") {
     const data = current(),
@@ -287,7 +274,7 @@ export function personalTools({
     );
     return ui`${inline ? "" : topbar({ title: C("Family"), back: "page-back" })}<section class="panel">${editorOnly ? "" : ui`<p>${C("Household ID")} · <code>${esc(data.account.householdId || p.publicCode)}</code></p>`}${
       edit
-        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => memberRow(m, p.members, editorOnly && !childBatch)).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="allowChildSignIn" ${membership.allowSignIn ? "checked" : ""}>Allow Sign-In</label><p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}<p class="form-error" role="alert"></p>${editorActions("Save", "personal-edit-cancel")}</form>`
+        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => memberRow(m, p.members, editorOnly && !childBatch)).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="allowChildSignIn" ${membership.allowSignIn ? "checked" : ""}>Allow Sign-In</label><p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}${formError}${editorActions("Save", "personal-edit-cancel")}</form>`
         : ui`<ul class="browse-rows">${p.members
             .filter((m) => !m.archived)
             .map(
@@ -301,10 +288,10 @@ export function personalTools({
   }
   function contactsPage() {
     const data = current();
-    return ui`${topbar({ title: C("Address Book"), back: "page-back" })}<section class="panel" data-layout="personalContacts">${addressBookDescription()}<form data-form="personal-add-contact" data-layout-item="add">${field(H("Household name"), "name", "", "text", 'required maxlength="100"')}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}<p class="form-error" role="alert"></p><button>${C("Add contact")}</button></form><ul class="browse-rows" data-layout-item="contacts">${data.contacts.map((c) => ui`<li class="browse-row"><div class="grow"><strong>${esc(c.name)}</strong>${c.address ? ui`<p class="contact-mailing-address">${esc(c.address)}</p>` : ""}${c.members ? ui`<ul>${c.members.map((p) => ui`<li>${esc(memberName({ ...p, parent: p.child }, true, c.name))}${p.child ? C(" · child") : p.phone ? " · " + esc(p.phone) : ""}</li>`).join("")}</ul>` : ""}</div><div class="row">${button("personal-block", H(c.blocked ? "Unblock" : "Block"), `data-id="${c.id}" data-blocked="${c.blocked}"`)}${button("personal-remove-contact", H("Remove"), `data-id="${c.id}"`)}</div></li>`).join("")}</ul></section>`;
+    return ui`${topbar({ title: C("Address Book"), back: "page-back" })}<section class="panel" data-layout="personalContacts">${addressBookDescription()}<form data-form="personal-add-contact" data-layout-item="add">${field(H("Household name"), "name", "", "text", 'required maxlength="100"')}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}${formError}<button>${C("Add contact")}</button></form><ul class="browse-rows" data-layout-item="contacts">${data.contacts.map((c) => ui`<li class="browse-row"><div class="grow"><strong>${esc(c.name)}</strong>${c.address ? ui`<p class="contact-mailing-address">${esc(c.address)}</p>` : ""}${c.members ? ui`<ul>${c.members.map((p) => ui`<li>${esc(memberName({ ...p, parent: p.child }, true, c.name))}${p.child ? C(" · child") : p.phone ? " · " + esc(p.phone) : ""}</li>`).join("")}</ul>` : ""}</div><div class="row">${button("personal-block", H(c.blocked ? "Unblock" : "Block"), `data-id="${c.id}" data-blocked="${c.blocked}"`)}${button("personal-remove-contact", H("Remove"), `data-id="${c.id}"`)}</div></li>`).join("")}</ul></section>`;
   }
   function recoveryPage() {
-    return ui`<section class="auth"><h1>Recover Account</h1><form data-form="username-recovery">${field(H("First Name"), "first", "", "text", "required")}${field(H("Last Name"), "last")}${field(H("Household ID"), "householdId", "", "text", 'required pattern="[0-9]{4}" maxlength="4"')}<p class="form-error" role="alert"></p><button>Submit recovery request</button></form>${button("host-login", H("Back"))}</section>`;
+    return ui`<section class="auth"><h1>Recover Account</h1><form data-form="username-recovery">${field(H("First Name"), "first", "", "text", "required")}${field(H("Last Name"), "last")}${field(H("Household ID"), "householdId", "", "text", 'required pattern="[0-9]{4}" maxlength="4"')}${formError}<button>Submit recovery request</button></form>${button("host-login", H("Back"))}</section>`;
   }
   function homeActions() {
     return ui`<div class="guest-account-actions"><section class="panel">${button("personal-family", H("Family information"))}${button("personal-account", H("Private sign-in"))}</section>${addressBookHome(button, "personal-contacts")}</div>`;

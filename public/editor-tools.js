@@ -1,11 +1,6 @@
 import { topbar, tool, editorToolbar, editorActions } from "/browse-ui.js";
-import { ui, M, C, H } from "/ui-runtime.js";
-import {
-  layouts,
-  roleDefaults,
-  layoutLabels,
-  viewLabels,
-} from "./ui-system.js";
+import { ui, M, C, H, formError } from "/ui-runtime.js";
+import { layouts, roleDefaults, viewLabels } from "./ui-system.js";
 import {
   newCard,
   cardFields,
@@ -683,7 +678,7 @@ export function featureTools(ctx) {
   }
   function cardEditorPage() {
     const card = editingCard;
-    return ui`${editorActions("Save", "card-editor-back", "card-save")}<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
+    return ui`${editorActions("Save", "card-editor-back", "card-save")}<form id="card-editor-form" data-form="card" class="card-editor-page">${formError}<p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
       H("Selected item"),
       "cardSelected",
       card.elements.map((e, index) => [

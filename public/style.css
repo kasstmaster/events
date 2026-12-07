@@ -1102,7 +1102,8 @@ dialog:has(form[data-form="ui-settings"]) {
   height: 100px;
   object-fit: contain;
 }
-.preserve-lines {
+.preserve-lines,
+.information-popup-content {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1484,7 +1485,8 @@ body.card-editor-active {
     color-mix(in srgb, var(--border-color) 22%, transparent);
   border-radius: 10px;
 }
-.browse-menu [role="menuitem"] {
+.browse-menu [role="menuitem"],
+.browse-menu [role="menuitemradio"] {
   display: block;
   width: 100%;
   text-align: left;
@@ -1559,14 +1561,6 @@ body.card-editor-active {
   color: var(--status-color);
   font-family: var(--status-font);
   font-size: var(--status-size);
-}
-.browse-menu [role="menuitemradio"] {
-  display: block;
-  width: 100%;
-  text-align: left;
-  white-space: normal;
-  padding: 12px;
-  border-radius: 4px;
 }
 .browse-menu [aria-checked="true"] {
   background: var(--status-background);
@@ -2482,9 +2476,7 @@ body.editing-active
   margin: 0 0 18px;
 }
 @media (max-width: 759px) {
-  .home-events {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .home-events,
   .home-events .host-event-choice {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2763,7 +2755,8 @@ body.card-editor-active #app > header.appearance-active {
   );
 }
 
-.settings-signout:has(> :nth-child(2)) {
+.settings-signout:has(> :nth-child(2)),
+.event-layout-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--action-gap);
@@ -2972,13 +2965,12 @@ body #app .event-information-invitation .invitation-rsvp {
   margin-top: 12px;
   --invitation-tracking-default: 0.06em;
 }
-.event-settings-panels:not([hidden]) {
+.event-settings-panels:not([hidden]),
+.personal-member-row,
+.guest-account-actions,
+#page-settings .browse-rows,
+.inline-household-details {
   display: grid;
-  gap: var(--action-gap);
-}
-.event-layout-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--action-gap);
 }
 .event-layout-options > button {
@@ -3236,20 +3228,12 @@ body :is(input, textarea)::placeholder {
   height: auto;
 }
 
-body #notice,
-body .connection,
-body .form-error {
+body .connection {
   background: transparent;
   box-shadow: none;
 }
 body #notice {
-  color: var(--ink, #172c25);
-  backdrop-filter: none;
   text-shadow: 0 0 2px var(--bg, #fff);
-}
-.personal-member-row {
-  display: grid;
-  gap: var(--action-gap);
 }
 
 /* Retain intentional indentation in saved event content. */
@@ -3284,10 +3268,6 @@ body :is([contenteditable="true"], [contenteditable="plaintext-only"]) * {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-.information-popup-content {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 
 body #notice,
 body .form-error,
@@ -3309,10 +3289,6 @@ body #notice {
   padding: 8px;
   overflow-wrap: anywhere;
 }
-.guest-account-actions {
-  display: grid;
-  gap: var(--action-gap);
-}
 
 .top-shell .browse-heading .contacts-event-picker {
   pointer-events: auto;
@@ -3323,7 +3299,8 @@ body #notice {
   margin: 0;
 }
 
-.rsvp-enclosure-preview svg {
+.rsvp-enclosure-preview svg,
+.information-image img {
   display: block;
   width: 100%;
   height: auto;
@@ -3673,10 +3650,6 @@ body #app #main :is(button, .button, input, select, textarea) {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 
-#page-settings .browse-rows {
-  display: grid;
-  gap: var(--action-gap);
-}
 #page-settings .settings-signout,
 #page-settings .settings-details,
 #page-settings .copy-appearance-settings,
@@ -3687,10 +3660,6 @@ body #app #main :is(button, .button, input, select, textarea) {
 
 #page-settings .settings-details:not(.panel) {
   padding-inline: 0;
-}
-.inline-household-details {
-  display: grid;
-  gap: var(--action-gap);
 }
 
 body
@@ -3901,11 +3870,6 @@ body
 }
 .information-image[data-position="right"] {
   margin-inline-start: auto;
-}
-.information-image img {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 .information-input .information-image {
   cursor: pointer;

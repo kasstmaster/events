@@ -17,8 +17,8 @@ export function C(key) {
     Object.hasOwn(active.copy || {}, key) ? active.copy[key] : key,
   );
 }
-const escape = (value) =>
-  String(value).replace(
+export const escapeMarkup = (value) =>
+  String(value ?? "").replace(
     /[&<>"']/g,
     (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
@@ -26,20 +26,20 @@ const escape = (value) =>
       ],
   );
 export function H(key) {
-  return escape(C(key));
+  return escapeMarkup(C(key));
 }
 export function M(markup) {
   return markup
     .replace(
       /((?:aria-label|placeholder|title)=")([^"]*)(")/g,
-      (_, a, key, b) => a + escape(C(key)) + b,
+      (_, a, key, b) => a + escapeMarkup(C(key)) + b,
     )
     .replace(/(^|>)([^<>]+)(?=<|$)/g, (_, prefix, part) => {
       const key = part.trim();
       return (
         prefix +
         (key && Object.hasOwn(active.copy || {}, key)
-          ? part.replace(key, escape(C(key)))
+          ? part.replace(key, escapeMarkup(C(key)))
           : part)
       );
     });
@@ -51,9 +51,11 @@ export function ui(strings, ...values) {
         M(part) +
         (index < values.length
           ? values[index] instanceof CopyValue
-            ? escape(values[index].value)
+            ? escapeMarkup(String(values[index].value))
             : values[index]
           : ""),
     )
     .join("");
 }
+
+export const formError = '<p class="form-error" role="alert"></p>';

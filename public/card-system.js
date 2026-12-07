@@ -1,3 +1,4 @@
+import { escapeMarkup as escapeCard } from "./ui-runtime.js";
 export const cardKinds = ["invitation", "thank-you", "holiday"];
 export const cardFields = [
   "text",
@@ -24,14 +25,6 @@ export const cardFonts = [
   "Verdana",
   "Times New Roman",
 ];
-export const escapeCard = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 export function populateField(field, context) {
   if (field.field === "text") return field.text || "";
   const value = field.field
@@ -230,3 +223,5 @@ export function snapCardElement(element, canvas, tolerance = 12) {
   element.y = snap(bounds.top, bounds.height, canvas.height, "y");
   return guides;
 }
+
+export { escapeCard };

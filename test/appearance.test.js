@@ -7,6 +7,35 @@ import {
   resolveUI,
 } from "../public/ui-system.js";
 import { design } from "../server/model.js";
+import { escapeCard } from "../public/card-system.js";
+import {
+  C,
+  configureCopy,
+  escapeMarkup,
+  formError,
+  H,
+  ui,
+} from "../public/ui-runtime.js";
+
+test("shared markup escapes dynamic copy and card values and preserves the form alert", () => {
+  const input = `<"A&B's">`;
+  const escaped = "&lt;&quot;A&amp;B&#39;s&quot;&gt;";
+  assert.equal(escapeCard, escapeMarkup);
+  assert.equal(escapeMarkup(input), escaped);
+  assert.equal(escapeMarkup(null), "");
+  assert.equal(escapeMarkup(0), "0");
+  configureCopy({ copy: { Save: input } });
+  try {
+    assert.equal(H("Save"), escaped);
+    assert.equal(
+      ui`<button>${C("Save")}</button>${formError}`,
+      `<button>${escaped}</button><p class="form-error" role="alert"></p>`,
+    );
+  } finally {
+    configureCopy();
+  }
+});
+
 test("legacy appearance maps deterministically before inheritance and category keys cover every legacy role", () => {
   const migrated = categoryDesign({
     textColor: "#112233",

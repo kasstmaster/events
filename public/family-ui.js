@@ -7,14 +7,12 @@ import {
   sorting,
   topbar,
   editorActions,
-  bottom,
   row,
   searchBox,
   ordered,
   folderInSection,
 } from "./browse-ui.js";
-import { ui, C, H } from "./ui-runtime.js";
-import { localSchedule } from "./reminder-time.js";
+import { ui, C, H, escapeMarkup, formError } from "./ui-runtime.js";
 export function familyHomeTopbar(member, preferences, showCreate = true) {
   return topbar({
     title: C("Family Workspace"),
@@ -58,15 +56,6 @@ function familyBrowseContent(data, content, markRead, status = "") {
   const notifications = data.notifications.filter((n) => !n.read);
   return `<div class="browse-content">${notifications.length ? `<details class="browse-notifications"><summary>${H("In-app notifications")} (${notifications.length})</summary><ul class="browse-rows">${notifications.map((n) => row({ title: escapeMarkup(n.title), action: "family-notification", id: n.id, controls: markRead(n.id) })).join("")}</ul></details>` : ""}${content}<p id="family-save-status" class="connection" role="status">${status}</p>${data.pendingHistory ? "<p>Older task history is still being prepared in bounded batches.</p>" : ""}</div>`;
 }
-
-const escapeMarkup = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (character) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        character
-      ],
-  );
 
 export function familyHomeContent(data, button) {
   return (
@@ -454,7 +443,7 @@ export function familyTools(ctx) {
     if (r.type === "list") {
       const draft = itemDrafts.get(r.id) || { title: "", category: "" },
         items = d.items.filter((i) => i.list === r.id);
-      return `${addItemOpen ? ui`<form data-form="family-add-item" class="browse-add-item">${field(H("New item"), "title", draft.title, "text", 'required maxlength="500"')}${select(H("Category"), "category", [["", C("No category")], ...r.categories.map((c) => [c, c])], draft.category)}<button>${H("Add item")}</button><p class="form-error" role="alert"></p></form>` : ""}${[
+      return `${addItemOpen ? ui`<form data-form="family-add-item" class="browse-add-item">${field(H("New item"), "title", draft.title, "text", 'required maxlength="500"')}${select(H("Category"), "category", [["", C("No category")], ...r.categories.map((c) => [c, c])], draft.category)}<button>${H("Add item")}</button>${formError}</form>` : ""}${[
         "",
         ...r.categories,
       ]
@@ -778,7 +767,7 @@ export function familyTools(ctx) {
     },
     refresh,
     notificationSettings: () =>
-      ui`<form data-form="family-preferences">${notificationFields()}<p class="form-error" role="alert"></p>${editorActions("Save", "settings-editor-cancel")}</form>`,
+      ui`<form data-form="family-preferences">${notificationFields()}${formError}${editorActions("Save", "settings-editor-cancel")}</form>`,
     saving,
     async action(actionName, target) {
       if (!actionName.startsWith("family-")) return false;
