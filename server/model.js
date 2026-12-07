@@ -134,6 +134,10 @@ export function design(value = {}) {
       if (!["normal", "bold", "italic", "boldItalic"].includes(val))
         fail(400, "Choose a supported text style.");
       result[key] = val;
+    } else if (key === "eventTitleVisibility") {
+      if (!["show", "hide"].includes(val))
+        fail(400, "Choose whether to show the event title.");
+      result[key] = val;
     } else if (key === "borderStyle" || key.endsWith("BorderStyle")) {
       if (!["solid", "dashed", "dotted", "none"].includes(val))
         fail(400, "Choose a supported border style.");

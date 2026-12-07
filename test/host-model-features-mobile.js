@@ -1196,6 +1196,20 @@ try {
         .fill("110");
       const image = page.locator(".event-hero .event-icon");
       assert.equal((await image.boundingBox()).width, 110);
+      await categories
+        .getByRole("button", { name: "Titles", exact: true })
+        .click();
+      await actions
+        .getByRole("button", { name: "Visibility", exact: true })
+        .click();
+      const visibility = page.getByLabel("Event title visibility", {
+        exact: true,
+      });
+      const pageTitle = page.locator(".event-hero h1");
+      await visibility.selectOption("hide");
+      await pageTitle.waitFor({ state: "hidden" });
+      await visibility.selectOption("show");
+      await pageTitle.waitFor({ state: "visible" });
 
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await page.getByText("Appearance saved.", { exact: true }).waitFor();

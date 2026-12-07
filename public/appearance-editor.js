@@ -44,6 +44,16 @@ export function appearanceEditor({
         "number",
         'min="40" max="740"',
       );
+    if (category === "Titles" && action === "Visibility")
+      return select(
+        H("Event title visibility"),
+        "eventTitleVisibility",
+        [
+          ["show", C("Show")],
+          ["hide", C("Hide")],
+        ],
+        d.eventTitleVisibility,
+      );
     if (prefix) {
       if (action === "Shadow" || action === "Outline") {
         const key = prefix + action;
@@ -230,7 +240,17 @@ export function appearanceEditor({
             ? ["Inner containers", "Outer container"]
             : ["Toolbars", "Buttons"].includes(category)
               ? ["Background", "Border", "Font", "Color", "Style", "Size"]
-              : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
+              : [
+                  "Font",
+                  "Color",
+                  "Style",
+                  "Size",
+                  "Shadow",
+                  "Outline",
+                  ...(editing.eventDesign && category === "Titles"
+                    ? ["Visibility"]
+                    : []),
+                ];
     const container = mount();
     container.innerHTML =
       editorToolbar({
@@ -239,7 +259,7 @@ export function appearanceEditor({
         controlLabel: "Appearance controls",
         categories: [
           ...appearanceCategories,
-          ...(editing.eventImage ? ["Event image"] : []),
+          ...(editing.eventDesign ? ["Event image"] : []),
         ]
           .map(
             (c) =>

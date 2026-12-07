@@ -294,6 +294,9 @@ main {
   object-fit: contain;
   border-radius: 24px;
 }
+.event-hero h1[data-event-edit="title"] {
+  display: var(--event-title-display, block);
+}
 .event-hero h1 {
   font-size: clamp(30px, 6vw, var(--title-size));
   margin-bottom: 14px;

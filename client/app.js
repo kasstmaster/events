@@ -5929,7 +5929,7 @@ async function startAppearance(scope, globalOptions, copiedDesign) {
   await ensureAppearance();
   appearance.start({
     design: initial,
-    eventImage: scope === "event",
+    eventDesign: scope === "event",
     contentActions: [],
     copiedDesign,
     preview: globalOptions?.preview,

@@ -182,6 +182,15 @@ test("light preset uses platform defaults and dark preset is valid appearance da
   assert.equal(dark.background, "#151719");
   assert.equal(dark.textFont, "Verdana");
   assert.deepEqual(design(dark), dark);
+  assert.deepEqual(
+    design({ eventTitleVisibility: "hide", eventImageSize: 110 }),
+    {
+      eventTitleVisibility: "hide",
+      eventImageSize: 110,
+    },
+  );
+  assert.throws(() => design({ eventTitleVisibility: "invisible" }));
+  assert.throws(() => design({ eventImageSize: 741 }));
 });
 
 test("independent toolbar and button roles validate and preserve legacy surface appearance", () => {
