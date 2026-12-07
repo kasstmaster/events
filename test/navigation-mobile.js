@@ -1686,8 +1686,30 @@ try {
     await p.locator(".invitation-rsvp").innerText(),
     /Kindly RSVP by Jun\. 1/,
   );
+  assert.deepEqual(
+    await p
+      .locator(".event-information-invitation")
+      .evaluate((el) => [
+        getComputedStyle(el).marginTop,
+        getComputedStyle(el.querySelector(".invitation-rsvp")).marginTop,
+      ]),
+    ["12px", "12px"],
+  );
   for (const width of [390, 1440]) {
     await p.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await p.locator(".event-hero").evaluate((el) => {
+        el.style.setProperty("--description-size", "28px");
+        const description = el.querySelector("p.event-details");
+        const date = el.querySelector(".invitation-date");
+        const smaller =
+          parseFloat(getComputedStyle(description).fontSize) <
+          parseFloat(getComputedStyle(date).fontSize);
+        el.style.removeProperty("--description-size");
+        return smaller;
+      }),
+    );
+
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
