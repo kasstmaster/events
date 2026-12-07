@@ -1,3 +1,4 @@
+import { trackFamilyAddress } from "./family-history.js";
 import { id, text, fail } from "./model.js";
 import { foodPreferences } from "./food-preferences.js";
 import { addressInput, saveAddressDraft } from "./addresses.js";
@@ -37,6 +38,7 @@ export function ensureHostRoster(store, household) {
       parent: m.parent || "",
       archived: !!m.archived,
       sharedAddress: "physical",
+      relationship: m.relationship || "",
       owner: m.identity === link?.identity,
     };
   });
@@ -138,6 +140,7 @@ export function saveHostRoster(store, session, input, version) {
         first: text(value.first, 80, true),
         last: parent ? "" : text(value.last || "", 80),
         suffix: text(value.suffix || "", 30),
+        relationship: text(value.relationship ?? old?.relationship ?? "", 40),
         phone: parent ? "" : contactPhone(value.phone || ""),
         parent,
         sharedAddress,
@@ -174,16 +177,28 @@ export function saveHostRoster(store, session, input, version) {
         );
         revokeUserSessions(store, link.id);
       }
+    const physical = addressInput({
+      ...(input.physical || current.physical),
+      label: current.name,
+    });
+    trackFamilyAddress(
+      store,
+      session.household,
+      current.physical,
+      physical,
+      input.physicalMovedIn,
+    );
     store.put(
       "host-family-roster",
       "family:" + session.household,
       session.household,
       {
         ...current,
-        physical: addressInput({
-          ...(input.physical || current.physical),
-          label: current.name,
-        }),
+        physical,
+        physicalMovedIn:
+          store
+            .get("family-address-history", session.household, session.household)
+            ?.addresses.at(-1)?.movedIn || "",
         mailing: addressInput({
           ...(input.mailing || current.mailing),
           label: current.name,

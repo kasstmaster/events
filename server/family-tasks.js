@@ -215,7 +215,7 @@ export function runFamilyReminders(store, now = Date.now(), onlyHousehold) {
     const household = row.id;
     if (
       store.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         household,
       )
     )

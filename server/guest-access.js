@@ -120,7 +120,7 @@ export function accessCandidates(store, code) {
     .filter(
       (link) =>
         !store.one(
-          "SELECT household FROM household_deletions WHERE household=?",
+          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
           link.household,
         ),
     )

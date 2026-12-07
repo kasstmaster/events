@@ -1,4 +1,7 @@
-import { platformAdministrator } from "./platform-access.js";
+import {
+  platformAdministrator,
+  assertInheritanceTarget,
+} from "./platform-access.js";
 import { fail, checkPassword, hashPassword } from "./model.js";
 import { hostSignupEnabled, hostAccountStamp } from "./host-signup.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
@@ -56,6 +59,7 @@ export async function hostManagementAPI(ctx) {
   );
   if (!user || input.confirmEmail !== user.email)
     fail(403, "Confirm the registered host email.");
+  assertInheritanceTarget(store, session, user.id, user.household);
   if (input.accountVersion !== hostAccountStamp(user))
     fail(409, "Host account changed. Review it again.");
   if (input.operation === "revoke") {
@@ -74,7 +78,7 @@ export async function hostManagementAPI(ctx) {
     if (
       input.enabled &&
       (store.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         user.household,
       ) ||
         store.one("SELECT role FROM family_members WHERE id=?", user.id)
@@ -119,6 +123,7 @@ export async function hostManagementAPI(ctx) {
       fail(400, "The passwords must match.");
     const password = await hashPassword(input.newPassword);
     store.transaction(() => {
+      assertInheritanceTarget(store, session, user.id, user.household);
       if (
         !platformAdministrator(store, session) ||
         !store.one(

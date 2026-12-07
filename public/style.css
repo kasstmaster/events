@@ -3146,14 +3146,14 @@ body :is(input, textarea)::placeholder {
   text-align: center;
   min-width: 0;
 }
-.rsvp-person {
+:is(.rsvp-person, .rsvp-household-heading) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--action-gap, 8px);
   padding: 8px 0;
 }
-.rsvp-person > button {
+:is(.rsvp-person, .rsvp-household-heading) > button {
   flex: 0 0 5rem;
   width: 5rem;
   margin-left: auto;

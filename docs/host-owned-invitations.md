@@ -219,3 +219,11 @@ Android installation, or production migration. Those separately authorized check
 and the missing authoritative wedding export remain required before activation.
 Codex validates, commits and pushes this branch; the owner creates/reviews/merges
 its PR. No deployment or live settings/data/provider operation is authorized here.
+
+## Administrator succession and family history
+
+A predecessor schedules succession under Administrator Tools and chooses a registered host in a different household. The successor can accept immediately with their own password. Through the expiration date in the selected time zone, the predecessor retains administrator access and can revoke the successor's access. During that overlap, the predecessor's account and household are protected from administrator recovery, deletion, and related changes. The successor can choose a successor of their own after the predecessor's expiration.
+
+Once an accepted succession passes its expiration date, Gather copies the family biography, recorded residences and move-in dates, family names and relationships, and past event titles, dates, and locations into the successor's Family History. Gather then queues the predecessor's household for the existing cleanup process. Cleanup verifies routing ownership before removing routes and records. A nomination without an active successor leaves the predecessor in place. A standalone legacy administrator has no host household to retire.
+
+Hosts can edit their Family Biography in Home Settings, choose relationships under My Family, enter a move-in date with their physical address, and enter older residences in the biography editor. Earlier addresses and dates must be entered when Gather has no record of them.

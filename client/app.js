@@ -1479,12 +1479,12 @@ function render(target = $("#app"), example = false) {
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
-    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H("Cancel scheduled handoff"))}` : ""}${button("administrator-inheritance-schedule", H(scheduled ? "Replace scheduled handoff" : "Schedule administrator handoff"))}</section>`;
+    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-biography-archive", H("Family History"))}</section>`;
   }
   if (standardHome) {
     const incoming = handoffs.filter((handoff) => !handoff.successor);
     if (incoming.length)
-      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.map((handoff) => ui`<p>${C("Handoff date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept administrator handoff"), `data-id="${escape(handoff.id)}"`) : ""}`).join("")}</section>`;
+      content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.map((handoff) => ui`<p>${C("Predecessor’s expiration date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept as successor"), `data-id="${escape(handoff.id)}"`) : ui`<p>${C("You are the successor.")}</p>`}`).join("")}</section>`;
   }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
@@ -3143,7 +3143,7 @@ async function dashboard() {
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><div class="rsvp-person rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${withPlusOnes(
+            ui`<li class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${withPlusOnes(
               group.people,
             )
               .map(
@@ -3460,6 +3460,20 @@ async function submit(form) {
     );
     return;
   }
+  if (kind === "host-biography") {
+    await api("/api/host/family-biography", {
+      method: "PUT",
+      version: Number(form.elements.biographyVersion.value),
+      data: {
+        priorAddresses: value.priorAddresses,
+        content: readInformation(
+          form.querySelector("[data-secondary-information-input]"),
+        ),
+      },
+    });
+    await saved(C("Family biography saved."));
+    return;
+  }
   if (kind === "administrator-inheritance") {
     const operation = state.inheritanceOperation;
     if (!operation) return;
@@ -3473,6 +3487,7 @@ async function submit(form) {
           version: operation.handoff?.version || 0,
           revision: operation.handoff?.revision || "",
           ...(accepting ? { source: operation.handoff.id } : {}),
+          ...(data.has("confirmRetirement") ? { confirmRetirement: true } : {}),
           ...(operation.action === "administrator-inheritance-cancel"
             ? { cancel: true }
             : {}),
@@ -3483,10 +3498,12 @@ async function submit(form) {
     await saved(
       C(
         accepting
-          ? "Administrator handoff accepted. Open Administrator Tools from Home."
+          ? "You accepted as successor. Open Administrator Tools from Home."
           : operation.action === "administrator-inheritance-cancel"
-            ? "Scheduled handoff cancelled."
-            : "Administrator handoff scheduled.",
+            ? operation.handoff?.accepted
+              ? "Successor access revoked."
+              : "Scheduled handoff cancelled."
+            : "Succession scheduled.",
       ),
     );
     return;
@@ -4171,15 +4188,17 @@ async function runAction(target) {
         )
           await ensureWorkspace();
         if (state.view !== "admin-hosts") return;
-        fields = ui`<p>${C("The nominated host can accept on or after the selected date. Your administrator access ends when they accept.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Handoff date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}`;
+        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="confirmRetirement" required>${C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor.")}</label>` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
       } else if (accepting) {
-        fields = ui`<p>${C("Accepting gives you administrator access and ends the outgoing administrator’s access.")}</p>`;
+        fields = ui`<p>${C("Accepting enables your administrator tools. Your predecessor keeps access and can revoke yours through their expiration date.")}</p>`;
       }
       const title = scheduling
-        ? "Schedule administrator handoff"
+        ? "Schedule succession"
         : accepting
-          ? "Accept administrator handoff"
-          : "Cancel scheduled handoff";
+          ? "Accept as successor"
+          : handoff?.accepted
+            ? "Revoke successor access"
+            : "Cancel succession";
       modal(
         C(title),
         fields +
@@ -4192,6 +4211,32 @@ async function runAction(target) {
           ),
         "administrator-inheritance",
         C(title),
+      );
+      return;
+    }
+    if (action === "family-biography-archive") {
+      const biographies = await api("/api/admin/family-biography-archive");
+      if (!target.isConnected) return;
+      modal(
+        C("Family History"),
+        biographies
+          .map(
+            ({ name, content, addresses, members, events }) =>
+              ui`<section><h3>${escape(name)}</h3><div class="event-additional-content">${renderInformation(content)}</div>${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}</section>`,
+          )
+          .join("") ||
+          ui`<p>${C("No family biographies have been archived yet.")}</p>`,
+      );
+      return;
+    }
+    if (action === "family-biography-edit") {
+      const biography = await api("/api/host/family-biography");
+      if (!target.isConnected) return;
+      modal(
+        C("Family Biography"),
+        ui`<input type="hidden" name="biographyVersion" value="${biography.version}">${informationEditor(biography.content, "Family biography", false, true)}${area(H("Earlier addresses and move-in dates"), "priorAddresses", (biography.priorAddresses || []).map(({ address, movedIn }) => (movedIn ? movedIn + " | " + address : address)).join("\n"), 'placeholder="2004-05-01 | 123 Main Street" maxlength="20000"')}<p class="small">${C("Enter one address per line. Add its move-in date before a vertical bar if known.")}</p>`,
+        "host-biography",
+        C("Save biography"),
       );
       return;
     }

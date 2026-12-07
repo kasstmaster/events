@@ -1,3 +1,4 @@
+import { assertInheritanceTarget } from "./platform-access.js";
 import { accessFor } from "./guest-access.js";
 import { verifiedGuestContact } from "./guest-auth.js";
 import { randomBytes } from "node:crypto";
@@ -267,6 +268,14 @@ export async function accountRecoveryAPI(ctx) {
       grant = record.id + "." + secret;
       // Issuance itself revokes access; new authority is granted only after fresh Firebase proof.
       const subject = reviewedPerson;
+      const target = principal(store, subject.key);
+      if (target.user)
+        assertInheritanceTarget(
+          store,
+          session,
+          target.user,
+          target.auth.household,
+        );
       revokeAccount(store, subject.identity, subject.user);
       store.put(
         "account-recovery",

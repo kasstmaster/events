@@ -42,7 +42,7 @@ function availableHost(store, user) {
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
     !store.one(
-      "SELECT household FROM household_deletions WHERE household=?",
+      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
       user.household,
     ) &&
     store.get("host-membership", user.id, user.household)?.enabled !== false

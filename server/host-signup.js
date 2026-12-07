@@ -41,7 +41,7 @@ export function validHostSession(store, session, proof) {
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
     !store.one(
-      "SELECT household FROM household_deletions WHERE household=?",
+      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
       user.household,
     )
   );

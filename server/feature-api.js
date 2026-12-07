@@ -1,3 +1,4 @@
+import { assertInheritanceTarget } from "./platform-access.js";
 import { hostFamilyMembers } from "./host-family.js";
 import { hostOnlyMode } from "./host-model.js";
 import { recipientHouseholdID } from "./public-invitations.js";
@@ -479,7 +480,7 @@ export async function featureAPI({
         .filter(
           (h) =>
             !store.one(
-              "SELECT household FROM household_deletions WHERE household=?",
+              "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
               h.household,
             ),
         )
@@ -667,7 +668,11 @@ export async function featureAPI({
       return true;
     }
     if (method === "POST") {
-      json(res, requestDeletion(store, deletion[1], await body(req)), 202);
+      const input = await body(req);
+      const target = deletionSummary(store, deletion[1]);
+      assertInheritanceTarget(store, session, deletion[1], target.household);
+      requireRole("admin");
+      json(res, requestDeletion(store, deletion[1], input), 202);
       return true;
     }
   }

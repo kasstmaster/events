@@ -10,6 +10,7 @@ import { earlyInteractionScript } from "./early-interaction-script.js";
 import { validFirebaseHostSession } from "./firebase-host-admin.js";
 import { hostFirebaseEnabled, hostFirebaseConfig } from "./firebase-host.js";
 import { weddingImportAPI } from "./wedding-import.js";
+import { familyMoveDate } from "./family-history.js";
 import { eventPagesAPI, eventPages, pageMetadata } from "./event-pages.js";
 import { recipientManagementAPI } from "./recipient-management-api.js";
 import { hostManagementAPI } from "./host-management-api.js";
@@ -88,6 +89,9 @@ import {
   administratorInheritance,
   scheduleAdministratorInheritance,
   acceptAdministratorInheritance,
+  assertInheritanceTarget,
+  settleAdministratorInheritance,
+  inheritedFamilyHistory,
 } from "./platform-access.js";
 import {
   integrationCapabilities,
@@ -1323,7 +1327,7 @@ export function createHandler({
         approvals: store.all("SELECT email,created FROM approvals"),
         ...(!compact ? { templates: store.list("template", "platform") } : {}),
         deletions: store.all(
-          "SELECT household,email,label,phase,error FROM household_deletions",
+          "SELECT household,email,label,phase,error FROM household_deletions WHERE phase!='scheduled'",
         ),
         hosts: store
           .all("SELECT id,email,household FROM users WHERE role='host'")
@@ -1962,7 +1966,7 @@ export function createHandler({
             (selected && user.role !== "host") ||
             (user.household &&
               store.one(
-                "SELECT household FROM household_deletions WHERE household=?",
+                "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
                 user.household,
               ))
           )
@@ -2152,6 +2156,9 @@ export function createHandler({
               host.household,
             )?.owner || host.id;
         store.transaction(() => {
+          assertInheritanceTarget(store, session, owner, host.household);
+          if (!platformAdministrator(store, session))
+            fail(403, "Administrator authorization changed.");
           store.run("UPDATE users SET password=? WHERE id=?", password, owner);
           store.run(
             "UPDATE family_members SET password=?,version=version+1 WHERE id=?",
@@ -2217,7 +2224,7 @@ export function createHandler({
           )?.disabled ||
           (user.household &&
             store.one(
-              "SELECT household FROM household_deletions WHERE household=?",
+              "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
               user.household,
             ))
         )
@@ -2334,7 +2341,16 @@ export function createHandler({
         return;
       }
       if (path.startsWith("/api/admin")) {
+        if (session && platformAdministrator(store, session))
+          settleAdministratorInheritance(store);
         requireRole("admin");
+        if (
+          path === "/api/admin/family-biography-archive" &&
+          method === "GET"
+        ) {
+          json(res, inheritedFamilyHistory(store, session.user));
+          return;
+        }
         if (
           path === "/api/admin/administrator-inheritance" &&
           method === "POST"
@@ -2387,6 +2403,7 @@ export function createHandler({
             res,
             presentHousehold(
               store.transaction(() => {
+                assertInheritanceTarget(store, session, null, rename[1]);
                 const record = store.renameHousehold(
                   rename[1],
                   input,
@@ -2452,6 +2469,71 @@ export function createHandler({
       if (path.startsWith("/api/host")) {
         requireRole("host");
         const household = session.household;
+        if (
+          path === "/api/host/family-biography" &&
+          ["GET", "PUT"].includes(method)
+        ) {
+          if (method === "GET") {
+            json(
+              res,
+              store.get("family-biography", household, "platform") || {
+                version: 0,
+                content: [],
+              },
+            );
+          } else {
+            const input = await body(req);
+            let content;
+            try {
+              content = informationInput(input.content);
+            } catch {
+              fail(400, "Check the family biography content.");
+            }
+            const priorAddresses = text(input.priorAddresses ?? "", 20000)
+              .split("\n")
+              .filter((line) => line.trim())
+              .map((line) => {
+                const divider = line.indexOf("|");
+                return {
+                  movedIn:
+                    divider < 0
+                      ? ""
+                      : familyMoveDate(line.slice(0, divider).trim()),
+                  address: text(
+                    divider < 0 ? line : line.slice(divider + 1),
+                    500,
+                    true,
+                  ),
+                };
+              });
+            if (priorAddresses.length > 200)
+              fail(400, "Enter at most 200 prior addresses.");
+            json(
+              res,
+              store.transaction(() => {
+                const current = store.get(
+                  "family-biography",
+                  household,
+                  "platform",
+                );
+                if ((current?.version || 0) !== version(req))
+                  fail(409, "Family biography changed. Reload before saving.");
+                return store.put(
+                  "family-biography",
+                  household,
+                  "platform",
+                  {
+                    name: store.household(household)?.name || "",
+                    content,
+                    priorAddresses,
+                  },
+                  current?.version,
+                );
+              }),
+            );
+          }
+          return;
+        }
         if (
           path === "/api/host/integrations/anylist" &&
           ["GET", "POST"].includes(method)

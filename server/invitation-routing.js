@@ -59,7 +59,7 @@ export function resolveRSVPReference(store, reference, session, hosts) {
     (member?.status === "approved" &&
       member.role === "adult" &&
       !store.one(
-        "SELECT household FROM household_deletions WHERE household=?",
+        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
         central.profile.sourceHousehold,
       ));
   return {

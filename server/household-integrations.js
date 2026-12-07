@@ -25,7 +25,7 @@ export function integrationHousehold(store, env) {
   if (
     !host ||
     store.one(
-      "SELECT household FROM household_deletions WHERE household=?",
+      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
       host.household,
     )
   )

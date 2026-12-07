@@ -713,6 +713,9 @@ try {
         .first()
         .fill("15 Family Lane");
       await inlineFamily
+        .getByLabel("Move-in date", { exact: true })
+        .fill("2020-05-01");
+      await inlineFamily
         .getByRole("button", { name: "Save", exact: true })
         .click();
       await inlineFamily.waitFor({ state: "detached" }).catch(async (error) => {
@@ -722,6 +725,12 @@ try {
         );
       });
       await familyCard.getByText("15 Family Lane", { exact: true }).waitFor();
+      assert.equal(
+        store
+          .get("family-address-history", host.household, host.household)
+          .addresses.at(-1).movedIn,
+        "2020-05-01",
+      );
       await familyMembers
         .getByRole("button", { name: "Add adult", exact: true })
         .click();
@@ -736,6 +745,9 @@ try {
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
         await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
+        await childForm
+          .getByLabel("Family relationship", { exact: true })
+          .selectOption("Adopted daughter");
         assert.equal(
           await childForm.getByLabel("Last name", { exact: true }).isVisible(),
           false,
@@ -777,6 +789,7 @@ try {
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
           .members.find((member) => member.first === "Jamie");
+        assert.equal(savedChild.relationship, "Adopted daughter");
         assert.deepEqual(savedChild.foodPreferences, {
           allergens: ["citrus"],
           allergic: [],
@@ -1859,7 +1872,7 @@ try {
   );
   await adminPage
     .getByRole("button", {
-      name: "Schedule administrator handoff",
+      name: "Schedule succession",
       exact: true,
     })
     .click();
@@ -1868,25 +1881,25 @@ try {
   );
   await handoff.getByLabel("Registered successor").selectOption(host.user);
   await handoff.getByLabel("Confirm successor email").fill("host@example.test");
-  await handoff.getByLabel("Handoff date").fill("2099-12-01");
+  await handoff.getByLabel("Predecessor expiration date").fill("2099-12-01");
   await handoff.getByLabel("Current password").fill(password);
   await handoff
     .getByRole("button", {
-      name: "Schedule administrator handoff",
+      name: "Schedule succession",
       exact: true,
     })
     .click();
   await adminPage.getByText(/host@example\.test · 2099-12-01/).waitFor();
   await adminPage
-    .getByRole("button", { name: "Cancel scheduled handoff", exact: true })
+    .getByRole("button", { name: "Cancel succession", exact: true })
     .click();
   await handoff.getByLabel("Current password").fill(password);
   await handoff
-    .getByRole("button", { name: "Cancel scheduled handoff", exact: true })
+    .getByRole("button", { name: "Cancel succession", exact: true })
     .click();
   await adminPage
     .getByRole("button", {
-      name: "Schedule administrator handoff",
+      name: "Schedule succession",
       exact: true,
     })
     .waitFor();
@@ -1930,6 +1943,27 @@ try {
   );
   assert.equal(await promoted.locator("dialog[open]").count(), 0);
   assert.ok(await promoted.evaluate(() => scrollY > 0));
+  await promoted
+    .getByRole("button", { name: "Family Biography", exact: true })
+    .click();
+  const biographyForm = promoted.locator('form[data-form="host-biography"]');
+  await biographyForm
+    .getByRole("textbox", { name: "Family biography", exact: true })
+    .fill("Our family story");
+  await biographyForm
+    .getByLabel("Earlier addresses and move-in dates")
+    .fill("2004-05-01 | 123 Main Street");
+  await biographyForm
+    .getByRole("button", { name: "Save biography", exact: true })
+    .click();
+  await promoted
+    .getByText("Family biography saved.", { exact: true })
+    .waitFor();
+  const biography = store.get("family-biography", host.household, "platform");
+  assert.equal(biography.content[0].text, "Our family story");
+  assert.deepEqual(biography.priorAddresses, [
+    { movedIn: "2004-05-01", address: "123 Main Street" },
+  ]);
   await promoted.close();
   console.log(
     "Password-confirmed host administration uses full-page existing controls on mobile",
