@@ -522,23 +522,14 @@ export function settleAdministratorInheritance(store) {
   }
 }
 
-export function inheritedFamilyHistory(store, successor) {
-  const predecessors = new Set([successor]);
-  const handoffs = store
-    .list(inheritanceKind, platform)
-    .filter((record) => record.expired);
-  for (const next of predecessors)
-    for (const record of handoffs)
-      if (record.successor === next) predecessors.add(record.id);
-  predecessors.delete(successor);
-  return [...predecessors].flatMap((predecessor) => {
-    const biography = store.get(
-      "family-biography-archive",
-      predecessor,
-      platform,
-    );
-    if (!biography) return [];
-    const { name, content, addresses, members, events } = biography;
-    return [{ name, content, addresses, members, events }];
-  });
+export function archivedFamilyHistory(store) {
+  return store
+    .list("family-biography-archive", platform)
+    .map(({ name, content, addresses, members, events }) => ({
+      name,
+      content,
+      addresses,
+      members,
+      events,
+    }));
 }

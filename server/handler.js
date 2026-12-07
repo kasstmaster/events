@@ -91,7 +91,7 @@ import {
   acceptAdministratorInheritance,
   assertInheritanceTarget,
   settleAdministratorInheritance,
-  inheritedFamilyHistory,
+  archivedFamilyHistory,
 } from "./platform-access.js";
 import {
   integrationCapabilities,
@@ -2348,7 +2348,7 @@ export function createHandler({
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(res, inheritedFamilyHistory(store, session.user));
+          json(res, archivedFamilyHistory(store));
           return;
         }
         if (
@@ -2469,6 +2469,11 @@ export function createHandler({
       if (path.startsWith("/api/host")) {
         requireRole("host");
         const household = session.household;
+        if (path === "/api/host/family-biography-archive" && method === "GET") {
+          if (session.role !== "host") fail(403, "Host access is required.");
+          json(res, archivedFamilyHistory(store));
+          return;
+        }
         if (
           path === "/api/host/family-biography" &&
           ["GET", "PUT"].includes(method)
