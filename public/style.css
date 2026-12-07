@@ -4031,6 +4031,49 @@ dialog > .information-top-toolbar {
   background: var(--panel);
 }
 
+.top-shell:not(.appearance-active):has(
+    #appearance-toolbar .information-top-toolbar
+  ) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 6px;
+}
+.top-shell:has(#appearance-toolbar .information-top-toolbar) .top-primary {
+  grid-area: 1 / 1;
+  align-self: center;
+  padding-block: 0;
+  min-height: 44px;
+}
+.top-shell:has(#appearance-toolbar .information-top-toolbar)
+  :is(.browse-heading, .browse-top-actions > :not(.editor-actions)) {
+  display: none;
+}
+.top-shell:has(#appearance-toolbar .information-top-toolbar)
+  .top-primary:has([data-action="page-back"])
+  .brand {
+  display: none;
+}
+.top-shell:has(#appearance-toolbar .information-top-toolbar) .app-topbar {
+  padding-block: 0;
+}
+.top-shell:not(.appearance-active)
+  :is(
+    #appearance-toolbar:has(.information-top-toolbar),
+    .information-top-toolbar
+  ) {
+  display: contents;
+}
+.top-shell .information-primary {
+  grid-area: 1 / 2;
+  min-height: 44px;
+  align-self: stretch;
+  align-items: center;
+}
+.top-shell .information-options {
+  grid-area: 2 / 1 / 3 / -1;
+  padding-block: 4px;
+}
 body:has(.information-top-toolbar) .event-summary {
   display: none;
 }
