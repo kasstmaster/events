@@ -1,4 +1,4 @@
-import { editorToolbar, editorActions } from "./browse-ui.js";
+import { editorToolbar, editorActions, tool } from "./browse-ui.js";
 import { C, H, ui } from "./ui-runtime.js";
 import {
   appearanceCategories,
@@ -19,6 +19,7 @@ export function appearanceEditor({
 }) {
   let editing = null,
     category = "",
+    textOpen = false,
     action = "",
     busy = false,
     revision = 0,
@@ -229,6 +230,7 @@ export function appearanceEditor({
     }
     return "";
   }
+  const textCategories = ["Titles", "Description", "Text"];
   function chrome() {
     if (!editing) return;
     const actions =
@@ -253,22 +255,27 @@ export function appearanceEditor({
                 ];
     const container = mount();
     container.innerHTML =
+      tool("appearance-back", "Back", "", "back", "", " appearance-back") +
       editorToolbar({
         categoryLabel: "Appearance categories",
         actionLabel: "Appearance actions",
         controlLabel: "Appearance controls",
         categories: [
-          ...appearanceCategories,
+          ...appearanceCategories.filter(
+            (c) => c === "Text" || !textCategories.includes(c),
+          ),
           ...(editing.eventDesign ? ["Event image"] : []),
         ]
           .map(
             (c) =>
-              ui`<button type="button" data-action="appearance-category" data-id="${c}" aria-pressed="${category === c}">${C(c)}</button>`,
+              ui`<button type="button" data-action="appearance-category" data-id="${c}" aria-pressed="${c === "Text" ? textOpen : category === c}">${C(c)}</button>`,
           )
           .join(""),
-        contentActions: editing.contentActions?.length
-          ? ui`<div class="appearance-content-actions" role="toolbar" aria-label="Event content">${editing.contentActions.map((item) => ui`<button type="button" data-action="${item.action}">${C(item.label)}</button>`).join("")}</div>`
-          : "",
+        contentActions: textOpen
+          ? ui`<div class="appearance-subcategories appearance-actions" role="toolbar" aria-label="${H("Text sections")}">${textCategories.map((c) => ui`<button type="button" data-action="appearance-text-category" data-id="${c}" aria-pressed="${category === c}">${C(c === "Text" ? "Page" : c)}</button>`).join("")}</div>`
+          : editing.contentActions?.length
+            ? ui`<div class="appearance-content-actions" role="toolbar" aria-label="Event content">${editing.contentActions.map((item) => ui`<button type="button" data-action="${item.action}">${C(item.label)}</button>`).join("")}</div>`
+            : "",
         actions: category
           ? actions.map((a) => button("action", a, a)).join("")
           : "",
@@ -305,6 +312,7 @@ export function appearanceEditor({
         ),
       };
       category = "Background";
+      textOpen = false;
       action = "";
       busy = false;
       chrome();
@@ -330,13 +338,19 @@ export function appearanceEditor({
       if (!editing || busy) return true;
       const kind = name.slice(11);
       if (kind === "category") {
+        textOpen = target.dataset.id === "Text";
+        category = textOpen ? "" : target.dataset.id;
+        action = "";
+        chrome();
+      } else if (kind === "text-category") {
         category = target.dataset.id;
         action = "";
         chrome();
       } else if (kind === "action") {
         action = target.dataset.id;
         chrome();
-      } else if (kind === "cancel") cancel();
+      } else if (kind === "back") await this.leave();
+      else if (kind === "cancel") cancel();
       else if (kind === "save") {
         busy = true;
         chrome();

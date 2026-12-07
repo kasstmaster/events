@@ -289,10 +289,8 @@ async function footer(p, names) {
   );
 }
 async function editValue(p, category, action, label, value) {
-  await p
-    .getByLabel("Appearance categories", { exact: true })
-    .getByRole("button", { name: category, exact: true })
-    .click();
+  const { selectAppearanceCategory } = await import("./helpers/navigation.js");
+  await selectAppearanceCategory(p, category);
   await p
     .getByLabel("Appearance actions", { exact: true })
     .getByRole("button", { name: action, exact: true })
@@ -402,15 +400,7 @@ try {
   assert.equal(await p.locator("#editor[open]").count(), 0);
   assert.deepEqual(
     await p.locator(".appearance-categories button").allTextContents(),
-    [
-      "Background",
-      "Containers",
-      "Titles",
-      "Description",
-      "Text",
-      "Toolbars",
-      "Buttons",
-    ],
+    ["Background", "Containers", "Text", "Toolbars", "Buttons"],
   );
   await editValue(p, "Background", "Color", "Background color", "#ddeeff");
   assert.equal(

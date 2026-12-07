@@ -4012,6 +4012,13 @@ async function runAction(target) {
         "event-action-dashboard",
         "event-extra-page",
         "event-role-preview-open",
+        "page-design-options",
+        "page-design-back",
+        "page-custom-mode",
+        "page-default-mode",
+        "page-light-mode",
+        "page-dark-mode",
+        "page-copy-mode",
         "share-details",
         "reload",
       ].includes(action) &&
@@ -4023,12 +4030,26 @@ async function runAction(target) {
       if (!(await ensureWorkspace()) || navigation !== loadGeneration) return;
     }
     if (await appearance.action(action, target)) return;
+
     if (
       appearance.active() &&
       !["print", "visual-up", "visual-down"].includes(action) &&
       !(await appearance.leave())
     )
       return;
+
+    if (action === "page-design-options") {
+      openDesignOptions(target);
+      return;
+    }
+    if (action === "page-design-back") {
+      closeDesignOptions(true);
+      return;
+    }
+    if (document.querySelector(".design-options-active")) {
+      closeDesignOptions(action === "page-back");
+      if (action === "page-back") return;
+    }
 
     const detailsForm = document.querySelector(
       ":is(.inline-household-details,.inline-event-details)[data-dirty=true]",
@@ -5793,7 +5814,23 @@ function settingsAppearanceEvent() {
     : null;
 }
 function appearanceSettingsMarkup() {
-  if (state.session.role !== "host") return "";
+  return state.session.role === "host"
+    ? row({
+        title: C("Design"),
+        symbol: "palette",
+        action: "page-design-options",
+        attributes: "data-design-settings",
+      })
+    : "";
+}
+function openDesignOptions(target) {
+  const header = document.querySelector(".top-shell");
+  const mount = header?.querySelector("#appearance-toolbar");
+  if (!mount) return;
+  if (mount.querySelector(".design-options")) {
+    closeDesignOptions();
+    return;
+  }
   const event = settingsAppearanceEvent();
   const unavailable =
     !hasEmbeddedHostSettings() &&
@@ -5813,20 +5850,42 @@ function appearanceSettingsMarkup() {
       ];
   const sources = appearanceCopySources(event);
   modes.push(["page-copy-mode", "Copy Formatting"]);
-  return ui`${row({
-    title: C("Design"),
-    symbol: "palette",
-    popup: {
-      id: "settings-design",
-      items: modes.map(([action, label]) => ({
+  header.classList.add("design-options-active");
+  target.setAttribute("aria-expanded", "true");
+  mount.innerHTML = ui`${tool("page-design-back", "Back", "", "back", "", " appearance-back")}<div class="design-options" role="group" aria-label="${H("Design options")}">${modes
+    .map(([action, label]) =>
+      button(
         action,
-        label,
-        disabled:
-          unavailable || (action === "page-copy-mode" && !sources.length),
-      })),
-    },
-    attributes: "data-design-settings",
-  })}`;
+        H(label),
+        unavailable || (action === "page-copy-mode" && !sources.length)
+          ? "disabled"
+          : "",
+      ),
+    )
+    .join("")}</div>`;
+  measureChrome();
+  mount
+    .querySelector(".design-options button:not(:disabled)")
+    ?.focus({ preventScroll: true });
+}
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    event.target.closest(".design-options-active")
+  ) {
+    event.preventDefault();
+    closeDesignOptions(true);
+  }
+});
+function closeDesignOptions(restoreFocus = false) {
+  const header = document.querySelector(".top-shell.design-options-active");
+  if (!header) return;
+  header.querySelector("#appearance-toolbar").replaceChildren();
+  header.classList.remove("design-options-active");
+  const control = document.querySelector('[data-action="page-design-options"]');
+  control?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) control?.focus({ preventScroll: true });
+  measureChrome();
 }
 function settingsAppearanceContent() {
   if (state.session.role !== "host") return "";

@@ -23,7 +23,10 @@ export async function clickNavigation(page, label) {
       ? label
       : "Custom Mode";
     await settings.getByRole("button", { name: "Design", exact: true }).click();
-    await settings.getByRole("menuitem", { name, exact: true }).click();
+    await page
+      .getByRole("group", { name: "Design options" })
+      .getByRole("button", { name, exact: true })
+      .click();
     if (["Light Mode", "Dark Mode", "Default Mode"].includes(label))
       await settings.waitFor({ state: "hidden" });
     else if (label !== "Copy Formatting")
@@ -383,4 +386,22 @@ export async function selectEventGuest(page, name) {
   await page
     .getByRole("button", { name: "Use selected guests", exact: true })
     .click();
+}
+
+export async function selectAppearanceCategory(page, category) {
+  const categories = page.getByLabel("Appearance categories", { exact: true });
+  if (["Text", "Titles", "Description", "Page"].includes(category)) {
+    await categories.getByRole("button", { name: "Text", exact: true }).click();
+    await page
+      .getByLabel("Text sections", { exact: true })
+      .getByRole("button", {
+        name: category === "Text" ? "Page" : category,
+        exact: true,
+      })
+      .click();
+  } else {
+    await categories
+      .getByRole("button", { name: category, exact: true })
+      .click();
+  }
 }

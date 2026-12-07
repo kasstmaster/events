@@ -2091,32 +2091,65 @@ body #app .brand {
     100dvh - var(--top-height, 100px) - var(--bottom-height, 0px)
   );
 }
-/* The logo and category selector share level one; actions and controls span below. */
-.top-shell.appearance-active {
+/* Design options and the appearance editor share the Back row. */
+.top-shell:is(.appearance-active, .design-options-active) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 12px;
+  column-gap: 6px;
 }
-.appearance-active .top-primary,
-.appearance-active #appearance-toolbar {
+.top-shell:is(.appearance-active, .design-options-active)
+  :is(.top-primary, #appearance-toolbar) {
   display: contents;
 }
-.appearance-active .brand {
-  grid-column: 1;
-  grid-row: 1;
+.top-shell:is(.appearance-active, .design-options-active)
+  :is(#top-navigation, .event-summary) {
+  display: none;
 }
-.appearance-active.event-toolbar .appearance-categories {
+.top-shell:has(.appearance-back) .brand {
+  display: none;
+}
+.top-shell.appearance-active:not(:has(.appearance-back)) {
+  column-gap: 12px;
+}
+.top-shell.appearance-active:not(:has(.appearance-back))
+  .appearance-categories {
+  min-height: 64px;
+}
+.appearance-active:not(:has(.appearance-back)) .brand {
+  grid-area: 1 / 1;
+}
+.appearance-active.event-toolbar:not(:has(.appearance-back))
+  .appearance-categories {
   grid-column: 1 / -1;
 }
-.appearance-active .appearance-categories {
-  grid-column: 2;
-  grid-row: 1;
-  min-height: 64px;
+.top-shell .appearance-back {
+  grid-area: 1 / 1;
+}
+.top-shell :is(.appearance-categories, .design-options) {
+  grid-area: 1 / 2;
+  min-height: 44px;
 }
 .appearance-active
   :is(.appearance-actions, .appearance-controls, .appearance-error) {
   grid-column: 1 / -1;
+}
+.design-options {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.7vw, 8px);
+}
+body #app #appearance-toolbar .design-options > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 3px 2px;
+  font-size: clamp(9px, 2.4vw, 15px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.appearance-subcategories [aria-pressed="true"] {
+  text-decoration: underline;
 }
 .appearance-categories {
   max-height: 26dvh;

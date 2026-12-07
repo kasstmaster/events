@@ -1,5 +1,6 @@
 // Synthetic isolated data only; network denied outside loopback.
 import assert from "node:assert/strict";
+import { selectAppearanceCategory } from "./helpers/navigation.js";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -20,7 +21,7 @@ import {
 async function assertSettingsButtonStyle(section, popupID, action) {
   const styles = await section
     .locator(
-      `button[popovertarget="${popupID}"], button[data-action="${action}"]`,
+      `button[popovertarget="${popupID}"], button[data-action="${popupID}"], button[data-action="${action}"]`,
     )
     .evaluateAll((buttons) =>
       buttons.map((button) => {
@@ -467,17 +468,19 @@ try {
       );
       await assertSettingsButtonStyle(
         settings,
-        "settings-design",
+        "page-design-options",
         "host-account",
       );
       await settings
         .getByRole("button", { name: "Design", exact: true })
         .click();
-      const homeDesign = settings.getByRole("menu", { name: "Design menu" });
-      assert.deepEqual(
-        await homeDesign.getByRole("menuitem").allTextContents(),
-        ["Light Mode", "Dark Mode", "Custom Mode", "Copy Formatting"],
-      );
+      const homeDesign = page.getByRole("group", { name: "Design options" });
+      assert.deepEqual(await homeDesign.getByRole("button").allTextContents(), [
+        "Light Mode",
+        "Dark Mode",
+        "Custom Mode",
+        "Copy Formatting",
+      ]);
       await settings
         .getByRole("button", { name: "Design", exact: true })
         .click();
@@ -1038,7 +1041,7 @@ try {
     );
     await assertSettingsButtonStyle(
       eventSettings,
-      "settings-design",
+      "page-design-options",
       "delete-event",
     );
     await assertSettingsButtonStyle(
@@ -1065,22 +1068,39 @@ try {
         .getByRole("button", { name: "Delete", exact: true })
         .waitFor();
       await eventSettings
-        .locator('button[popovertarget="settings-design"]')
+        .locator('button[data-action="page-design-options"]')
         .click();
-      const design = eventSettings.getByRole("menu", { name: "Design menu" });
-      assert.deepEqual(await design.getByRole("menuitem").allTextContents(), [
+      const design = page.getByRole("group", { name: "Design options" });
+      const designBack = page
+        .locator("#appearance-toolbar")
+        .getByRole("button", { name: "Back", exact: true });
+      const designBounds = await design.boundingBox();
+      const backBounds = await designBack.boundingBox();
+      assert.ok(
+        Math.abs(
+          designBounds.y +
+            designBounds.height / 2 -
+            backBounds.y -
+            backBounds.height / 2,
+        ) < 3,
+      );
+
+      assert.deepEqual(await design.getByRole("button").allTextContents(), [
         "Default Mode",
         "Custom Mode",
         "Layout",
         "Copy Formatting",
       ]);
       await design
-        .getByRole("menuitem", { name: "Custom Mode", exact: true })
+        .getByRole("button", { name: "Custom Mode", exact: true })
         .click();
       const categories = page.getByLabel("Appearance categories", {
         exact: true,
       });
       const actions = page.getByLabel("Appearance actions", { exact: true });
+      assert.equal(await design.count(), 0);
+      await designBack.waitFor();
+
       await categories
         .getByRole("button", { name: "Background", exact: true })
         .waitFor();
@@ -1133,9 +1153,7 @@ try {
       const sectionFont = await informationTitle.evaluate(
         (heading) => getComputedStyle(heading).fontFamily,
       );
-      await categories
-        .getByRole("button", { name: "Titles", exact: true })
-        .click();
+      await selectAppearanceCategory(page, "Titles");
       await actions.getByRole("button", { name: "Font", exact: true }).click();
       await page
         .getByLabel("Titles font", { exact: true })
@@ -1176,9 +1194,7 @@ try {
       await page
         .getByRole("button", { name: "Remove container image", exact: true })
         .waitFor();
-      await categories
-        .getByRole("button", { name: "Text", exact: true })
-        .click();
+      await selectAppearanceCategory(page, "Text");
       await actions
         .getByRole("button", { name: "Shadow", exact: true })
         .click();
@@ -1196,9 +1212,7 @@ try {
         .fill("110");
       const image = page.locator(".event-hero .event-icon");
       assert.equal((await image.boundingBox()).width, 110);
-      await categories
-        .getByRole("button", { name: "Titles", exact: true })
-        .click();
+      await selectAppearanceCategory(page, "Titles");
       await actions
         .getByRole("button", { name: "Visibility", exact: true })
         .click();

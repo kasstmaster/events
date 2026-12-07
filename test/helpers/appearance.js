@@ -1,8 +1,7 @@
+import { selectAppearanceCategory } from "./navigation.js";
+
 export async function setAppearance(page, category, action, label, value) {
-  await page
-    .getByLabel("Appearance categories", { exact: true })
-    .getByRole("button", { name: category, exact: true })
-    .click();
+  await selectAppearanceCategory(page, category);
   await page
     .getByLabel("Appearance actions", { exact: true })
     .getByRole("button", { name: action, exact: true })
