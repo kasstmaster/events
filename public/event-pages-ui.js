@@ -1,6 +1,12 @@
 import { eventContainerTitle } from "./first-paint.js";
-import { ui, C, H, formError } from "./ui-runtime.js";
-import { topbar, tool, row, editorActions } from "./browse-ui.js";
+import { ui, C, H, formError, checkbox } from "./ui-runtime.js";
+import {
+  bindListReorder,
+  topbar,
+  tool,
+  row,
+  editorActions,
+} from "./browse-ui.js";
 import { renderInformation, readInformation } from "./event-information.js";
 import { takeInvitationFragment } from "./auth-bootstrap.js";
 export function eventPagesUI({
@@ -145,34 +151,24 @@ export function eventPagesUI({
       ordering = false;
     }
   }
-  document.addEventListener("dragstart", (e) => {
-    const page = e.target.closest("[data-page-sort]");
-    if (!page || ordering) return;
-    if (pageDragPointer !== null) {
-      e.preventDefault();
-      return;
-    }
-    draggedPage = page.dataset.pageSort;
-    e.dataTransfer.setData("text/plain", draggedPage);
-    e.dataTransfer.effectAllowed = "move";
-  });
-  document.addEventListener("dragover", (e) => {
-    if (draggedPage && e.target.closest("[data-page-sort]")) e.preventDefault();
-  });
-  document.addEventListener("drop", (e) => {
-    const target = e.target.closest("[data-page-sort]");
-    if (!draggedPage || !target) return;
-    e.preventDefault();
-    const id = draggedPage;
-    draggedPage = null;
-    movePage(id, target.dataset.pageSort).catch((error) =>
-      notify(error.message),
-    );
-  });
-  document.addEventListener("dragend", () => {
-    draggedPage = null;
-  });
   let pageDragPointer = null;
+  const pageDragID = (node) =>
+    node.closest("[data-page-sort]")?.dataset.pageSort;
+  bindListReorder({
+    start(event) {
+      const id = pageDragID(event.target);
+      if (!id || ordering) return;
+      if (pageDragPointer !== null) {
+        event.preventDefault();
+        return;
+      }
+      return id;
+    },
+    target: pageDragID,
+    move: (id, destination) => movePage(id, destination),
+    onError: notify,
+    effect: "move",
+  });
   let pageDropTarget = null;
   const setPageDropTarget = (row) => {
     pageDropTarget?.removeAttribute("data-page-drop-target");
@@ -506,7 +502,7 @@ export function eventPagesUI({
                       ["members", C("Selected individual members")],
                     ],
                     editing.audience || "public",
-                  )}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`<label class="check"><input type="checkbox" name="removeImage">Remove page image</label>` : ""}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
+                  )}${field(H("Page image"), "pageImage", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${editing.image ? ui`${checkbox(C("Remove page image"), "removeImage")}` : ""}<fieldset data-page-audience="roles" ${editing.audience === "roles" ? "" : "hidden"}><legend>Allowed roles</legend>${roleCatalog.roles.map((role) => ui`<label class="check"><input type="checkbox" name="roles" value="${escape(role.id)}" ${(editing.roles || []).includes(role.id) ? "checked" : ""}>${escape(role.name)}</label>`).join("")}</fieldset><fieldset data-page-audience="members" ${editing.audience === "members" ? "" : "hidden"}><legend>Individual members</legend>${invited()
                     .map(
                       (p) =>
                         ui`<label class="check"><input type="checkbox" name="members" value="${escape(p.id)}" ${(editing.members || []).includes(p.id) ? "checked" : ""}>${escape(names(p))}</label>`,

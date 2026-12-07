@@ -1,4 +1,11 @@
-import { ui, C, H, formError } from "./ui-runtime.js";
+import {
+  ui,
+  C,
+  H,
+  formError,
+  checkbox,
+  administratorPassword,
+} from "./ui-runtime.js";
 import { topbar } from "./browse-ui.js";
 export function weddingImportUI({
   state,
@@ -16,14 +23,6 @@ export function weddingImportUI({
     people = [],
     mapping = {},
     review = null;
-  const password = () =>
-    field(
-      H("Current system administrator password"),
-      "password",
-      "",
-      "password",
-      'required autocomplete="current-password"',
-    );
   return {
     page() {
       const hosts = directory();
@@ -41,10 +40,10 @@ export function weddingImportUI({
                 (h.events || []).map((e) => [e.id, h.name + " · " + e.title]),
               ),
               hosts[0]?.events?.[0]?.id || "",
-            )}${field(H("Authoritative wedding content JSON"), "sourceFile", "", "file", 'required accept="application/json,.json"')}${password()}${formError}<button>Load source and destination people</button></form>`
+            )}${field(H("Authoritative wedding content JSON"), "sourceFile", "", "file", 'required accept="application/json,.json"')}${administratorPassword("Current system administrator password")}${formError}<button>Load source and destination people</button></form>`
           : !review
-            ? ui`<form data-form="wedding-import-review"><p>Map each source wedding-party member to one existing invited person or host-family member. Names never create or merge accounts.</p>${source.members?.map((person) => ui`<label data-wedding-source-member="${escape(person.sourceID)}">${escape(person.name || person.sourceID)}<select>${people.map((p) => ui`<option value="${escape(p.id)}" ${mapping[person.sourceID] === p.id ? "selected" : ""}>${escape([p.first, p.last, p.suffix].filter(Boolean).join(" "))}</option>`).join("")}</select></label>`).join("") || ""}${password()}${formError}<button>Review exact content import</button></form>`
-            : ui`<h2>${escape(review.existingEvent.title)}</h2><p>${review.pages.length} pages · ${review.members} mapped members</p><ul>${review.pages.map((p) => ui`<li>${escape(p.title)} · ${escape(p.audience)}</li>`).join("")}</ul><form data-form="wedding-import-apply"><label class="check"><input type="checkbox" name="confirmAuthoritativeSource" required>I verified this is the complete current wedding content and reviewed the member mappings.</label>${field(H("Type IMPORT REVIEWED WEDDING CONTENT"), "confirm", "", "text", "required")}${password()}${formError}<button>Import reviewed content</button>${button("wedding-import-revise", H("Revise mapping"))}</form>`
+            ? ui`<form data-form="wedding-import-review"><p>Map each source wedding-party member to one existing invited person or host-family member. Names never create or merge accounts.</p>${source.members?.map((person) => ui`<label data-wedding-source-member="${escape(person.sourceID)}">${escape(person.name || person.sourceID)}<select>${people.map((p) => ui`<option value="${escape(p.id)}" ${mapping[person.sourceID] === p.id ? "selected" : ""}>${escape([p.first, p.last, p.suffix].filter(Boolean).join(" "))}</option>`).join("")}</select></label>`).join("") || ""}${administratorPassword("Current system administrator password")}${formError}<button>Review exact content import</button></form>`
+            : ui`<h2>${escape(review.existingEvent.title)}</h2><p>${review.pages.length} pages · ${review.members} mapped members</p><ul>${review.pages.map((p) => ui`<li>${escape(p.title)} · ${escape(p.audience)}</li>`).join("")}</ul><form data-form="wedding-import-apply">${checkbox(C("I verified this is the complete current wedding content and reviewed the member mappings."), "confirmAuthoritativeSource", { extra: "required" })}${field(H("Type IMPORT REVIEWED WEDDING CONTENT"), "confirm", "", "text", "required")}${administratorPassword("Current system administrator password")}${formError}<button>Import reviewed content</button>${button("wedding-import-revise", H("Revise mapping"))}</form>`
       }</section>`;
     },
     async action(action) {

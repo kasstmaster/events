@@ -10,6 +10,10 @@ import { design } from "../server/model.js";
 import { escapeCard } from "../public/card-system.js";
 import {
   C,
+  checkbox,
+  dialogBody,
+  dialogHeading,
+  field,
   configureCopy,
   escapeMarkup,
   formError,
@@ -34,6 +38,33 @@ test("shared markup escapes dynamic copy and card values and preserves the form 
   } finally {
     configureCopy();
   }
+});
+
+test("shared form and dialog markup preserves escaped values and control attributes", () => {
+  assert.match(
+    field("Name", "name", '<"Guest">'),
+    /value="&lt;&quot;Guest&quot;&gt;"/,
+  );
+  assert.equal(
+    checkbox("Include guest", "guest", {
+      checked: true,
+      value: "A&B",
+      extra: "required",
+    }),
+    '<label class="check"><input type="checkbox" name="guest" value="A&amp;B" checked required>Include guest</label>',
+  );
+  assert.equal(
+    checkbox("Include guests", "guests"),
+    '<label class="check"><input type="checkbox" name="guests">Include guests</label>',
+  );
+  assert.match(
+    dialogHeading(escapeMarkup("<Information>"), "Close"),
+    /id="dialog-title">&lt;Information&gt;<\/h2>.*aria-label="Close"/,
+  );
+  assert.equal(
+    dialogBody("<p>Information</p>"),
+    '<div class="dialog-body"><p>Information</p></div>',
+  );
 });
 
 test("legacy appearance maps deterministically before inheritance and category keys cover every legacy role", () => {

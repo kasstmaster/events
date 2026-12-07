@@ -524,7 +524,9 @@ dialog::backdrop {
 .invitation .qr {
   width: 140px;
 }
-.guest-list {
+.guest-list,
+.browse-rows,
+.browse-rows.family-items {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -636,9 +638,6 @@ dialog::backdrop {
   }
   .event-meta {
     gap: 16px;
-  }
-  .toolbar .host-label {
-    display: none;
   }
 }
 @media print {
@@ -793,35 +792,6 @@ h3 {
 .private-notes {
   margin-top: 24px;
 }
-.copy-editor {
-  max-height: 50vh;
-  overflow: auto;
-}
-.copy-editor label[hidden] {
-  display: none;
-}
-.layout-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.layout-list li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 8px;
-}
-.layout-list li span {
-  flex: 1;
-  min-width: 110px;
-}
-.layout-list li[draggable="true"] {
-  cursor: grab;
-}
 .card-workspace {
   display: grid;
   gap: 20px;
@@ -884,9 +854,6 @@ dialog:has(.card-workspace) {
   }
   .toolbar .totals strong {
     font-size: 17px;
-  }
-  .layout-list button {
-    font-size: 13px;
   }
   .event-deadline {
     margin-top: 16px;
@@ -1031,10 +998,6 @@ textarea[name="eventNotes"] {
   color: var(--notes-color);
   font-family: var(--notes-font);
 }
-.layout-list .layout-selected {
-  outline: 3px solid var(--accent-color);
-  cursor: grab;
-}
 
 .page-example {
   position: relative;
@@ -1102,7 +1065,6 @@ dialog:has(form[data-form="ui-settings"]) {
   height: 100px;
   object-fit: contain;
 }
-.preserve-lines,
 .information-popup-content {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1138,10 +1100,6 @@ dialog:has(form[data-form="ui-settings"]) {
 .family-items button {
   min-width: 44px;
 }
-.task-row {
-  border-bottom: 1px solid var(--border-color);
-  padding: 14px 0;
-}
 #guest-matches {
   padding: 12px 0;
 }
@@ -1156,9 +1114,6 @@ code {
   }
   .family-items li > .row button {
     flex: 1;
-  }
-  .task-row h3 {
-    font-size: var(--text-size);
   }
 }
 .card .family-logo {
@@ -1207,18 +1162,6 @@ body.card-editor-active {
   display: flex;
   flex-direction: column;
 }
-.card-editor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px 20px 12px;
-  border-bottom: 1px solid var(--border-color);
-}
-.card-editor-header h1 {
-  font-size: 24px;
-  margin: 0;
-}
 .card-editor-page > p {
   margin: 8px 20px;
 }
@@ -1255,7 +1198,8 @@ body.card-editor-active {
   gap: 4px;
   margin-block-end: 8px;
 }
-.card-option-actions [aria-pressed="true"] {
+.card-option-actions [aria-pressed="true"],
+body .browse-menu [aria-checked="true"] {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
@@ -1277,15 +1221,6 @@ body.card-editor-active {
 @media (max-width: 849px) {
   .card-tools-toggle {
     display: inline-block;
-  }
-  .card-editor-header {
-    padding: 10px;
-  }
-  .card-editor-header h1 {
-    font-size: 19px;
-  }
-  .card-editor-header button {
-    padding: 8px;
   }
   .card-editor-page .card-workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -1328,7 +1263,8 @@ body.card-editor-active {
   flex: 1;
   min-width: 0;
 }
-.browse-heading h1 {
+.browse-heading h1,
+.top-shell .browse-heading h1 {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -1350,7 +1286,10 @@ body.card-editor-active {
   padding: 8px;
 }
 .app-topbar .nav-control span,
-.browse-row-actions .nav-control span {
+.browse-row-actions .nav-control span,
+.address-title-row
+  :is([data-action="address-notes"], .address-book-family-edit)
+  span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1369,12 +1308,6 @@ body.card-editor-active {
 .browse-content {
   background: var(--panel);
   padding-bottom: calc(100px + env(safe-area-inset-bottom));
-}
-.browse-rows,
-.browse-rows.family-items {
-  list-style: none;
-  padding: 0;
-  margin: 0;
 }
 .browse-row,
 .browse-rows.family-items > li {
@@ -1421,7 +1354,8 @@ body.card-editor-active {
   cursor: grab;
   touch-action: none;
 }
-[data-page-drop-target] {
+[data-page-drop-target],
+.information-top-toolbar [aria-expanded="true"] {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
@@ -1636,7 +1570,8 @@ body.card-editor-active {
 .guest-event-bottom-toolbar > * {
   grid-row: 1;
 }
-.guest-event-bottom-toolbar .event-summary {
+.guest-event-bottom-toolbar .event-summary,
+.event-choice-heading {
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -1932,8 +1867,7 @@ body
     .family-item,
     .address-options,
     .preview,
-    .status,
-    .layout-list
+    .status
   ) {
   background-color: var(--panel);
   border-color: var(--border-color);
@@ -1995,10 +1929,6 @@ body .address-options {
   background: var(--panel);
   color: var(--ink);
   border-color: var(--border-color);
-}
-body .browse-menu [aria-checked="true"] {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
 }
 /* Category sizes override historical element-specific fixed sizes. */
 body
@@ -2179,10 +2109,6 @@ html {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
-}
-.event-choice-heading {
-  grid-column: 1 / -1;
-  min-width: 0;
 }
 .event-choice-heading .family-logo {
   display: block;
@@ -2405,8 +2331,7 @@ body.editing-active
   .family-item,
   .address-options,
   .preview,
-  .status,
-  .layout-list
+  .status
 ) {
   position: relative;
   isolation: isolate;
@@ -2430,8 +2355,7 @@ body.editing-active
   .family-item,
   .address-options,
   .preview,
-  .status,
-  .layout-list
+  .status
 )::before {
   content: "";
   position: absolute;
@@ -2605,9 +2529,6 @@ body #app .home-workspace-cards > [data-home-card] :is(button, h2) {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.card-editor-header {
-  padding-top: 14px;
-}
 .address-title-row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -2618,15 +2539,6 @@ body #app .home-workspace-cards > [data-home-card] :is(button, h2) {
   :is([data-action="address-notes"], .address-book-family-edit) {
   grid-column: 3;
   justify-self: end;
-}
-.address-title-row
-  :is([data-action="address-notes"], .address-book-family-edit)
-  span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 .contact-mailing-address {
   display: block;
@@ -2804,10 +2716,6 @@ body.card-editor-active #app > header.appearance-active {
   transform: translateY(-50%);
   pointer-events: none;
 }
-.top-shell .browse-heading h1 {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
 
 .top-shell .browse-top-actions {
   margin-left: auto;
@@ -2966,7 +2874,6 @@ body #app .event-information-invitation .invitation-rsvp {
   --invitation-tracking-default: 0.06em;
 }
 .event-settings-panels:not([hidden]),
-.personal-member-row,
 .guest-account-actions,
 #page-settings .browse-rows,
 .inline-household-details {
@@ -4096,10 +4003,6 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   font-size: clamp(10px, 2.7vw, 14px);
   line-height: 1.15;
   overflow-wrap: anywhere;
-}
-.information-top-toolbar [aria-expanded="true"] {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
 }
 .rsvp-household-heading h3 {
   margin: 0;

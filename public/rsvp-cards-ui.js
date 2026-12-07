@@ -1,5 +1,9 @@
 import { ui, C, H, formError } from "./ui-runtime.js";
-import { downloadCardFile, drawCardPNG } from "./card-system.js";
+import {
+  downloadCardFile,
+  drawCardPNG,
+  printCardDocument,
+} from "./card-system.js";
 import { topbar } from "./browse-ui.js";
 export function rsvpCardsUI({
   state,
@@ -131,11 +135,7 @@ export function rsvpCardsUI({
             ) || 1,
           ),
         );
-        const frame = document.createElement("iframe");
-        frame.className = "print-frame";
-        document.body.append(frame);
-        frame.contentDocument.open();
-        frame.contentDocument.write(
+        printCardDocument(
           "<!doctype html><title>Gather RSVP cards</title><style>@page{margin:10mm}.pair{break-after:page;display:grid;justify-items:center;gap:8mm}.enclosure svg{width:100mm;max-width:100%;height:auto}.invitation svg{max-width:126mm;max-height:180mm}.pair:last-child{break-after:auto}</style>" +
             Array.from({ length: copies }, () => items)
               .flat()
@@ -157,10 +157,7 @@ export function rsvpCardsUI({
               )
               .join(""),
         );
-        frame.contentDocument.close();
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-        setTimeout(() => frame.remove(), 60000);
+
         return true;
       }
       return false;

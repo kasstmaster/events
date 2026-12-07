@@ -8,6 +8,7 @@ import {
   renderCard,
   cardPNG,
   downloadCardFile,
+  printCardDocument,
   cardTextLines,
   populateField,
   cardFieldLabels,
@@ -983,11 +984,7 @@ export function featureTools(ctx) {
           Number(document.querySelector("[name=printQuantity]")?.value || 1),
         ),
       );
-    const frame = document.createElement("iframe");
-    frame.className = "print-frame";
-    document.body.append(frame);
-    frame.contentDocument.open();
-    frame.contentDocument.write(
+    printCardDocument(
       M(
         "<!doctype html><title>Print cards</title><style>@page{margin:10mm}.copy{break-after:page;display:grid;place-items:center;height:90vh}.copy:last-child{break-after:auto}svg{max-width:100%;max-height:100%}</style>",
       ) +
@@ -996,10 +993,6 @@ export function featureTools(ctx) {
           () => ui`<div class="copy">${svg}</div>`,
         ).join(""),
     );
-    frame.contentDocument.close();
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
-    setTimeout(() => frame.remove(), 60000);
   }
   async function deletion(key) {
     const summary = await api(`/api/admin/hosts/${key}/deletion`);

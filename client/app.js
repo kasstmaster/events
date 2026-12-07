@@ -54,6 +54,7 @@ import {
 } from "/event-information.js";
 import {
   bindBrowseMenus,
+  bindListReorder,
   addressBookDescription,
   tool,
   toolContents,
@@ -86,6 +87,7 @@ import {
   select,
   dialogHeading,
   dialogBody,
+  checkbox,
 } from "/ui-runtime.js";
 import {
   resolveUI,
@@ -1895,7 +1897,7 @@ function householdDetailsFields(inline = false, iconOnly = false) {
         "householdTimezone",
         household.timezone || "UTC",
       );
-  const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
+  const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo">${checkbox(C("Remove family logo"), "removeLogo")}</div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
   return iconOnly
     ? icon
     : inline
@@ -2199,12 +2201,12 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
+  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`${checkbox(C("+1 guest"), "plusOne", { checked: guest.plusOne })}` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2896,9 +2898,9 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const dateAndLocation = ui`<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${grouped ? "" : deadline}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}`;
   const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div><label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
   const photos = ui`${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}`;
-  const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
+  const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${checkbox(C("Remove current image"), "removeIcon")}${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
-  const menuOptions = ui`<label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="requireMenuSelectionForCustomItems" ${e.requireMenuSelectionForCustomItems ? "checked" : ""}>Require a menu item before guests can add custom items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
+  const menuOptions = ui`${checkbox(C("Allow guests to enter custom menu items"), "customItemsEnabled", { checked: e.customItemsEnabled })}${checkbox(C("Require a menu item before guests can add custom items"), "requireMenuSelectionForCustomItems", { checked: e.requireMenuSelectionForCustomItems })}${checkbox(C("Save custom items to future menus"), "saveCustomItems", { checked: e.saveCustomItems })}<div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
   const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Review Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
   const pastDishes = dishesFromMenus();
   const addPastDish = pastDishes.length
@@ -5583,27 +5585,13 @@ document.addEventListener("change", (event) => {
       event.target.checked,
     );
 });
-let draggedContact = null;
-document.addEventListener("dragstart", (event) => {
-  const row = event.target.closest("[data-contact-row]");
-  if (row) {
-    draggedContact = row.dataset.contactRow;
-    event.dataTransfer.setData("text/plain", draggedContact);
-  }
-});
-document.addEventListener("dragover", (event) => {
-  if (draggedContact && event.target.closest("[data-contact-row]"))
-    event.preventDefault();
-});
-document.addEventListener("drop", (event) => {
-  const row = event.target.closest("[data-contact-row]");
-  if (!row || !draggedContact) return;
-  event.preventDefault();
-  const key = draggedContact;
-  draggedContact = null;
-  moveContact(key, 0, row.dataset.contactRow).catch((error) =>
-    notify(error.message),
-  );
+const contactDragID = (node) =>
+  node.closest("[data-contact-row]")?.dataset.contactRow;
+bindListReorder({
+  start: (event) => contactDragID(event.target),
+  target: contactDragID,
+  move: (id, destination) => moveContact(id, 0, destination),
+  onError: notify,
 });
 const guestAddresses = addressPicker({
   state,

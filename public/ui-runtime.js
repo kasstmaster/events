@@ -81,3 +81,21 @@ export const dialogHeading = (title = "", closeLabel = "Close editor") =>
 
 export const dialogBody = (content) =>
   `<div class="dialog-body">${content}</div>`;
+
+export const checkbox = (
+  label,
+  name,
+  { checked = false, value, extra = "" } = {},
+) =>
+  ui`<label class="check"><input type="checkbox" name="${name}"${value === undefined ? "" : ` value="${escapeMarkup(value)}"`}${checked ? " checked" : ""}${extra ? " " + extra : ""}>${label}</label>`;
+
+export const administratorPassword = (
+  label = "Current administrator password",
+) =>
+  field(
+    H(label),
+    "password",
+    "",
+    "password",
+    'required autocomplete="current-password"',
+  );

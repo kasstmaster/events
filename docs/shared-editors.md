@@ -22,6 +22,15 @@ The rich-text editor restores the saved selection the same way for formatting
 menus and buttons. The family profile uses one address and member renderer
 with the existing role-dependent controls.
 
+Form fields, checkboxes, and dialog markup live in `public/ui-runtime.js`.
+The browser build uses that dialog markup for Information pop-ups before the
+application loads. Native confirmation dialogs keep their existing paired
+actions, and all dialogs share the open, close, and scroll handling.
+Address Book, Family Workspace, and Event Pages use the same native list
+reorder binding; Event Pages also supports touch and keyboard ordering.
+Card templates and RSVP cards share rasterization, print frame lifecycle, and
+file downloads while retaining their respective print layouts.
+
 Layout is validated structured ordering, not arbitrary HTML/CSS: host home, guest home, event sections, login form, administration sections, navigation, home actions and event actions. Drag lists also have Move up/down buttons for keyboard and touch. RSVP and registries move together; registries stay directly below RSVP. Unsupported or duplicate keys are rejected server-side.
 
 **Preview guest experience** selects a household and event or its login page. It uses an in-memory preview person, never creates a guest or RSVP, and disables mutation actions. The preview API returns safe public branding/event data, without private notes, contacts or reminders. Actual guests still see only their own invitations and party.

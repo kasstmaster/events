@@ -11,6 +11,7 @@ import {
   searchBox,
   ordered,
   folderInSection,
+  bindListReorder,
 } from "./browse-ui.js";
 import {
   ui,
@@ -19,6 +20,7 @@ import {
   escapeMarkup,
   formError,
   readDataURL,
+  checkbox,
 } from "./ui-runtime.js";
 export function familyHomeTopbar(member, preferences, showCreate = true) {
   return topbar({
@@ -93,8 +95,7 @@ export function familyTools(ctx) {
   let current = null,
     selected = "",
     search = "",
-    memberEditing = null,
-    dragItem = null;
+    memberEditing = null;
   let section = "",
     showSearch = false,
     addItemOpen = false;
@@ -600,7 +601,7 @@ export function familyTools(ctx) {
             .map((r) => [r.id, r.title]),
         ],
         r.linkedRecord || "",
-      )}<label class="check"><input type="checkbox" name="cancelled" ${r.cancelled ? "checked" : ""}>Cancel future reminders and occurrences</label><p>Assigned children can access this chore independently of the child-access checkboxes. Remove their assignment to revoke that access. Linked home records keep their own permissions.</p><p>Reminders are in-app only. Repeating chores keep separate occurrence history. DST times that do not exist or occur twice are skipped.</p>`;
+      )}${checkbox(C("Cancel future reminders and occurrences"), "cancelled", { checked: r.cancelled })}<p>Assigned children can access this chore independently of the child-access checkboxes. Remove their assignment to revoke that access. Linked home records keep their own permissions.</p><p>Reminders are in-app only. Repeating chores keep separate occurrence history. DST times that do not exist or occur twice are skipped.</p>`;
     modal(
       r.id ? C("Edit household record") : C("Create household record"),
       (r.id || (state.hostOnly && section)
@@ -628,7 +629,7 @@ export function familyTools(ctx) {
     memberEditing = member;
     modal(
       member.id ? C("Manage family member") : C("Create family member"),
-      ui`${member.profileMember && !member.id ? ui`<input type="hidden" name="profileMember" value="${escape(member.profileMember)}"><input type="hidden" name="profileVersion" value="${state.data.personal.profile.version}">` : ""}${field(H("Name"), "name", member.name || "", "text", member.profileMember ? "readonly required" : "required")}${member.id ? "" : field(H("Username · no email required"), "login", "", "text", "required")}<p>Share the username and password privately. No account email is sent. The system administrator handles registered-account password recovery.</p>${select(H("Household role"), "role", [...(data().member.role === "owner" ? [["administrator", C("Household administrator")]] : []), ["member", C("Regular member")], ["kid", C("Kid account")]], member.role || "member")}${member.id ? "" : field(H("Password · at least 12 characters"), "password", "", "password", 'required minlength="12"')}<label class="check"><input type="checkbox" name="disabled" ${member.disabled ? "checked" : ""}>Disable sign-in and revoke sessions</label>${member.id ? action("family-member-remove", "Remove member", member.id, "danger") : ""}`,
+      ui`${member.profileMember && !member.id ? ui`<input type="hidden" name="profileMember" value="${escape(member.profileMember)}"><input type="hidden" name="profileVersion" value="${state.data.personal.profile.version}">` : ""}${field(H("Name"), "name", member.name || "", "text", member.profileMember ? "readonly required" : "required")}${member.id ? "" : field(H("Username · no email required"), "login", "", "text", "required")}<p>Share the username and password privately. No account email is sent. The system administrator handles registered-account password recovery.</p>${select(H("Household role"), "role", [...(data().member.role === "owner" ? [["administrator", C("Household administrator")]] : []), ["member", C("Regular member")], ["kid", C("Kid account")]], member.role || "member")}${member.id ? "" : field(H("Password · at least 12 characters"), "password", "", "password", 'required minlength="12"')}${checkbox(C("Disable sign-in and revoke sessions"), "disabled", { checked: member.disabled })}${member.id ? action("family-member-remove", "Remove member", member.id, "danger") : ""}`,
       "family-member",
     );
   }
@@ -1327,55 +1328,25 @@ export function familyTools(ctx) {
           notify(error.message);
         }
       });
-      let dragRecord = null;
-      document.addEventListener("dragstart", (event) => {
-        const el = event.target.closest("[data-family-record]");
-        if (el) {
-          dragRecord = el.dataset.familyRecord;
-          event.dataTransfer.setData("text/plain", dragRecord);
-        }
+      const recordID = (node) =>
+        node.closest("[data-family-record]")?.dataset.familyRecord;
+      bindListReorder({
+        start: (event) => recordID(event.target),
+        target: recordID,
+        move: (id, destination) => moveRecord(id, 0, destination),
+        onError: notify,
       });
-      document.addEventListener("dragover", (event) => {
-        if (dragRecord && event.target.closest("[data-family-record]"))
-          event.preventDefault();
-      });
-      document.addEventListener("drop", async (event) => {
-        const el = event.target.closest("[data-family-record]");
-        if (!el || !dragRecord) return;
-        event.preventDefault();
-        const key = dragRecord;
-        dragRecord = null;
-        try {
-          await moveRecord(key, 0, el.dataset.familyRecord);
-        } catch (error) {
-          notify(error.message);
-        }
-      });
-      document.addEventListener("dragstart", (event) => {
-        if (event.target.dataset.familyDrag) {
-          dragItem = event.target.dataset.familyDrag;
-          event.dataTransfer.setData("text/plain", dragItem);
-        }
-      });
-      document.addEventListener("dragover", (event) => {
-        if (dragItem && event.target.closest("[data-family-item]"))
-          event.preventDefault();
-      });
-      document.addEventListener("drop", async (event) => {
-        const row = event.target.closest("[data-family-item]");
-        if (!row || !dragItem) return;
-        event.preventDefault();
-        const item = data().items.find((i) => i.id === dragItem);
-        dragItem = null;
-        const target = data().items.find(
-          (i) => i.id === row.dataset.familyItem,
-        );
-        if (item?.category !== target?.category) return;
-        try {
-          await moveItem(item, 0, target.id);
-        } catch (error) {
-          notify(error.message);
-        }
+      bindListReorder({
+        start: (event) => event.target.dataset.familyDrag,
+        target: (node) =>
+          node.closest("[data-family-item]")?.dataset.familyItem,
+        move(id, destination) {
+          const item = data().items.find((i) => i.id === id);
+          const target = data().items.find((i) => i.id === destination);
+          if (item?.category === target?.category)
+            return moveItem(item, 0, target.id);
+        },
+        onError: notify,
       });
     },
   };

@@ -243,3 +243,15 @@ export function snapCardElement(element, canvas, tolerance = 12) {
 }
 
 export { escapeCard };
+
+export function printCardDocument(markup) {
+  const frame = document.createElement("iframe");
+  frame.className = "print-frame";
+  document.body.append(frame);
+  frame.contentDocument.open();
+  frame.contentDocument.write(markup);
+  frame.contentDocument.close();
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 60000);
+}
