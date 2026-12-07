@@ -79,6 +79,7 @@ export function designProperties(design = {}, defaults = {}) {
   set("--title-font", fontStack(d.titleFont));
   set("--body-font", fontStack(d.textFont));
   set("--title-size", d.titleSize + "px");
+  set("--event-image-size", d.eventImageSize + "px");
   set("--text-size", d.textSize + "px");
   for (const role of [
     "description",

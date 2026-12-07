@@ -36,6 +36,14 @@ export function appearanceEditor({
         Toolbars: "toolbarLabel",
         Buttons: "buttonLabel",
       }[category];
+    if (category === "Event image")
+      return field(
+        H("Event image size (px)"),
+        "eventImageSize",
+        d.eventImageSize,
+        "number",
+        'min="40" max="740"',
+      );
     if (prefix) {
       if (action === "Shadow" || action === "Outline") {
         const key = prefix + action;
@@ -214,20 +222,25 @@ export function appearanceEditor({
   function chrome() {
     if (!editing) return;
     const actions =
-      category === "Background"
-        ? ["Color", "Image"]
-        : category === "Containers"
-          ? ["Inner containers", "Outer container"]
-          : ["Toolbars", "Buttons"].includes(category)
-            ? ["Background", "Border", "Font", "Color", "Style", "Size"]
-            : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
+      category === "Event image"
+        ? ["Size"]
+        : category === "Background"
+          ? ["Color", "Image"]
+          : category === "Containers"
+            ? ["Inner containers", "Outer container"]
+            : ["Toolbars", "Buttons"].includes(category)
+              ? ["Background", "Border", "Font", "Color", "Style", "Size"]
+              : ["Font", "Color", "Style", "Size", "Shadow", "Outline"];
     const container = mount();
     container.innerHTML =
       editorToolbar({
         categoryLabel: "Appearance categories",
         actionLabel: "Appearance actions",
         controlLabel: "Appearance controls",
-        categories: appearanceCategories
+        categories: [
+          ...appearanceCategories,
+          ...(editing.eventImage ? ["Event image"] : []),
+        ]
           .map(
             (c) =>
               ui`<button type="button" data-action="appearance-category" data-id="${c}" aria-pressed="${category === c}">${C(c)}</button>`,

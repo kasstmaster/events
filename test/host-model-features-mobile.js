@@ -88,6 +88,7 @@ const guest = store.put("guest", "test-recipient", host.household, {
 });
 const event = store.put("event", "test-event", host.household, {
   title: "Synthetic event",
+  icon: store.household(host.household).logo,
   description: "Unchanged shared renderer",
   date: "2027-02-01",
   time: "Two o'clock",
@@ -1186,9 +1187,21 @@ try {
         .getByRole("button", { name: "Outline", exact: true })
         .click();
       await page.getByLabel("Outline size (px)", { exact: true }).fill("1");
+      await categories
+        .getByRole("button", { name: "Event image", exact: true })
+        .click();
+      await actions.getByRole("button", { name: "Size", exact: true }).click();
+      await page
+        .getByLabel("Event image size (px)", { exact: true })
+        .fill("110");
+      const image = page.locator(".event-hero .event-icon");
+      assert.equal((await image.boundingBox()).width, 110);
+
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await page.getByText("Appearance saved.", { exact: true }).waitFor();
       const saved = store.get("event", event.id, host.household).design;
+      assert.equal(saved.eventImageSize, 110);
+      assert.equal((await image.boundingBox()).width, 110);
       assert.equal(saved.outerContainerColor, "#b1c2d3");
       assert.equal(saved.outerContainerOpacity, 100);
       assert.equal(saved.outerContainerBorderWidth, 2);

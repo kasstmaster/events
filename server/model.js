@@ -156,7 +156,9 @@ export function design(value = {}) {
               ? [0, 100]
               : key === "titleSize"
                 ? [22, 64]
-                : [14, 28];
+                : key === "eventImageSize"
+                  ? [40, 740]
+                  : [14, 28];
       if (!Number.isInteger(val) || val < min || val > max)
         fail(400, "Appearance value is out of range.");
       result[key] = val;
