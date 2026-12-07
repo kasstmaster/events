@@ -3336,12 +3336,12 @@ async function submit(form) {
   if (state.hostOnly && (await weddingImport.submit(form))) return;
   if (await extraPages.submit(form)) return;
   if (state.hostOnly && (await recipients.submit(form))) return;
+  if (state.hostOnly && (await hostAuth.submit(form))) return;
   if (
     (state.hostOnly || kind === "host-admin-transition") &&
     (await hostAdmin.submit(form))
   )
     return;
-  if (state.hostOnly && (await hostAuth.submit(form))) return;
   if (kind === "saved-dish") {
     const dish = await api("/api/host/saved-menu", {
       method: "POST",

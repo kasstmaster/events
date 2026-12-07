@@ -11,6 +11,7 @@ import {
   isolateAddressBook,
   addressBookCheckpoint,
 } from "../server/recipient-isolation.js";
+import { persistentHostSession } from "../server/host-signup.js";
 import { ensureHostRoster } from "../server/host-roster.js";
 import {
   publicEventReference,
@@ -1374,6 +1375,21 @@ try {
     await textToolbar
       .getByRole("button", { name: "Style", exact: true })
       .click();
+    const backBounds = await page
+      .locator(".top-shell")
+      .getByRole("button", { name: "Back", exact: true })
+      .boundingBox();
+    const styleBounds = await textToolbar
+      .getByRole("button", { name: "Style", exact: true })
+      .boundingBox();
+    assert.ok(
+      Math.abs(
+        backBounds.y +
+          backBounds.height / 2 -
+          styleBounds.y -
+          styleBounds.height / 2,
+      ) < 3,
+    );
     await textToolbar
       .getByRole("button", { name: "Bold", exact: true })
       .click();
@@ -1916,10 +1932,13 @@ try {
       ? route.continue()
       : route.abort(),
   );
+  const restricted = persistentHostSession(store, host, origin);
+  await promoted
+    .context()
+    .addCookies([
+      { name: "events_session", value: restricted.token, url: origin },
+    ]);
   await promoted.goto(origin);
-  await promoted.locator('[name="email"]').fill("host@example.test");
-  await promoted.locator('[name="password"]').fill(password);
-  await promoted.getByRole("button", { name: "Sign in", exact: true }).click();
   await promoted.locator('.toolbar [data-action="settings"]').click();
   await promoted
     .locator("[data-settings-buttons]")
@@ -1930,6 +1949,18 @@ try {
     exact: true,
   });
   await adminTools.click();
+  const verifyAdmin = promoted.locator('form[data-form="host-admin-stepup"]');
+  const adminPassword = verifyAdmin.getByLabel(
+    "Current system administrator password",
+  );
+  await adminPassword.fill("incorrect-password");
+  await adminPassword.press("Enter");
+  await verifyAdmin
+    .getByRole("alert")
+    .filter({ hasText: "Confirm your current system administrator password." })
+    .waitFor();
+  await adminPassword.fill(password);
+  await adminPassword.press("Enter");
   await promoted
     .locator(".settings-details")
     .getByRole("button", { name: "Hosts", exact: true })
