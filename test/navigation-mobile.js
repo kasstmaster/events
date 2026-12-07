@@ -1,6 +1,7 @@
 import { enrollGuest } from "./helpers/guest-account.js";
 // Synthetic loopback data only. Native sharing/clipboard are mocked at the browser boundary.
 import assert from "node:assert/strict";
+import { selectAppearanceCategory } from "./helpers/navigation.js";
 import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -1359,7 +1360,7 @@ try {
   );
   await click(p, "Cancel");
   await click(p, "Edit Event");
-  assert.equal(await p.locator(".appearance-categories button").count(), 8);
+  assert.equal(await p.locator(".appearance-categories button").count(), 6);
   await click(p, "Cancel");
   await click(p, "Settings");
   await p.getByText("Table templates", { exact: true }).waitFor();
@@ -1584,13 +1585,13 @@ try {
     .click();
   await click(p, "Settings");
   const designMenu = p.locator(
-    '[data-design-settings] button[popovertarget="settings-design"]',
+    '[data-design-settings] button[data-action="page-design-options"]',
   );
   await designMenu.click();
   assert.deepEqual(
     await p
-      .getByRole("menu", { name: "Design menu" })
-      .getByRole("menuitem")
+      .getByRole("group", { name: "Design options" })
+      .getByRole("button")
       .allTextContents(),
     ["Default Mode", "Custom Mode", "Layout", "Copy Formatting"],
   );
@@ -1620,9 +1621,12 @@ try {
   await click(p, "Settings");
   const layoutBefore = store.get("event", e1.id, host.household);
   await p
-    .locator('[data-design-settings] button[popovertarget="settings-design"]')
+    .locator('[data-design-settings] button[data-action="page-design-options"]')
     .click();
-  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
+  await p
+    .getByRole("group", { name: "Design options" })
+    .getByRole("button", { name: "Layout", exact: true })
+    .click();
   const layoutEditor = p.locator(".event-layout-editor");
   await layoutEditor.waitFor();
   const informationOptions = layoutEditor.getByRole("radiogroup", {
@@ -1639,9 +1643,12 @@ try {
     .click();
   assert.deepEqual(store.get("event", e1.id, host.household), layoutBefore);
   await p
-    .locator('[data-design-settings] button[popovertarget="settings-design"]')
+    .locator('[data-design-settings] button[data-action="page-design-options"]')
     .click();
-  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
+  await p
+    .getByRole("group", { name: "Design options" })
+    .getByRole("button", { name: "Layout", exact: true })
+    .click();
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
     .click();
@@ -1679,8 +1686,30 @@ try {
     await p.locator(".invitation-rsvp").innerText(),
     /Kindly RSVP by Jun\. 1/,
   );
+  assert.deepEqual(
+    await p
+      .locator(".event-information-invitation")
+      .evaluate((el) => [
+        getComputedStyle(el).marginTop,
+        getComputedStyle(el.querySelector(".invitation-rsvp")).marginTop,
+      ]),
+    ["12px", "12px"],
+  );
   for (const width of [390, 1440]) {
     await p.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await p.locator(".event-hero").evaluate((el) => {
+        el.style.setProperty("--description-size", "28px");
+        const description = el.querySelector("p.event-details");
+        const date = el.querySelector(".invitation-date");
+        const smaller =
+          parseFloat(getComputedStyle(description).fontSize) <
+          parseFloat(getComputedStyle(date).fontSize);
+        el.style.removeProperty("--description-size");
+        return smaller;
+      }),
+    );
+
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -1727,10 +1756,7 @@ try {
   );
   await click(p, "Settings");
   await option(p, "Custom Mode");
-  await p
-    .getByLabel("Appearance categories", { exact: true })
-    .getByRole("button", { name: "Description", exact: true })
-    .click();
+  await selectAppearanceCategory(p, "Description");
   await p
     .getByLabel("Appearance actions", { exact: true })
     .getByRole("button", { name: "Font", exact: true })
@@ -1747,9 +1773,12 @@ try {
   await click(p, "Cancel");
   await click(p, "Settings");
   await p
-    .locator('[data-design-settings] button[popovertarget="settings-design"]')
+    .locator('[data-design-settings] button[data-action="page-design-options"]')
     .click();
-  await p.getByRole("menuitem", { name: "Layout", exact: true }).click();
+  await p
+    .getByRole("group", { name: "Design options" })
+    .getByRole("button", { name: "Layout", exact: true })
+    .click();
   await informationOptions.getByRole("radio", { name: /^Default/ }).click();
   await layoutEditor
     .getByRole("button", { name: "Save Layout", exact: true })
@@ -1767,10 +1796,7 @@ try {
   );
   await option(p, "Custom Mode");
   await p.getByLabel("Appearance categories", { exact: true }).waitFor();
-  await p
-    .getByLabel("Appearance categories", { exact: true })
-    .getByRole("button", { name: "Text", exact: true })
-    .click();
+  await selectAppearanceCategory(p, "Text");
   await p
     .getByLabel("Appearance actions", { exact: true })
     .getByRole("button", { name: "Font", exact: true })
@@ -1980,14 +2006,14 @@ try {
     await p.locator('.toolbar [data-action="settings"]').waitFor();
     await click(p, "Settings");
     const design = p.locator(
-      '[data-design-settings] button[popovertarget="settings-design"]',
+      '[data-design-settings] button[data-action="page-design-options"]',
     );
-    const menu = p.getByRole("menu", { name: "Design menu" });
+    const menu = p.getByRole("group", { name: "Design options" });
     const originalWidth = p.viewportSize().width;
     for (const width of [390, 1440]) {
       await p.setViewportSize({ width, height: 900 });
       await design.click();
-      assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
+      assert.deepEqual(await menu.getByRole("button").allTextContents(), [
         "Light Mode",
         "Dark Mode",
         "Custom Mode",
