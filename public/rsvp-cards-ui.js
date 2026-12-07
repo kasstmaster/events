@@ -1,4 +1,5 @@
 import { ui, C, H, formError } from "./ui-runtime.js";
+import { downloadCardFile } from "./card-system.js";
 import { topbar } from "./browse-ui.js";
 export function rsvpCardsUI({
   state,
@@ -19,14 +20,11 @@ export function rsvpCardsUI({
     returnView = "home";
   const event = () => state.data.events?.find((e) => e.id === eventId);
   function download({ svg, width, height }, index, extension, label) {
-    const save = (blob) => {
-      const url = URL.createObjectURL(blob),
-        a = document.createElement("a");
-      a.href = url;
-      a.download = "Gather-" + label + "-" + (index + 1) + "." + extension;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
+    const save = (blob) =>
+      downloadCardFile(
+        blob,
+        "Gather-" + label + "-" + (index + 1) + "." + extension,
+      );
     if (extension === "svg")
       return save(new Blob([svg], { type: "image/svg+xml" }));
     const image = new Image();

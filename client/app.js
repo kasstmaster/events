@@ -80,6 +80,7 @@ import {
   configureCopy,
   escapeMarkup as escape,
   formError,
+  readDataURL,
 } from "/ui-runtime.js";
 import {
   resolveUI,
@@ -178,13 +179,7 @@ async function originalImages(data) {
             const response = await fetch(value, { credentials: "same-origin" });
             if (!response.ok)
               throw new Error("The original image is unavailable.");
-            const blob = await response.blob();
-            return new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = () => reject(reader.error);
-              reader.readAsDataURL(blob);
-            });
+            return readDataURL(await response.blob());
           })(),
         );
       return reads.get(value);
@@ -3301,12 +3296,7 @@ async function fileData(input) {
   return readImageData(file);
 }
 function readImageData(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read that image."));
-    reader.readAsDataURL(file);
-  });
+  return readDataURL(file, () => new Error("Could not read that image."));
 }
 async function saved(message) {
   const editor = $("#editor"),

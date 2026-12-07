@@ -12,7 +12,14 @@ import {
   ordered,
   folderInSection,
 } from "./browse-ui.js";
-import { ui, C, H, escapeMarkup, formError } from "./ui-runtime.js";
+import {
+  ui,
+  C,
+  H,
+  escapeMarkup,
+  formError,
+  readDataURL,
+} from "./ui-runtime.js";
 export function familyHomeTopbar(member, preferences, showCreate = true) {
   return topbar({
     title: C("Family Workspace"),
@@ -933,12 +940,8 @@ export function familyTools(ctx) {
           file = input.files[0];
         if (!file) throw Error("Choose a document.");
         if (file.size > 2000000) throw Error("Each file may be up to 2 MB.");
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
+        const source = await readDataURL(file, (_reader, event) => event);
+        const base64 = source.split(",")[1];
         await api("/api/family/files", {
           method: "POST",
           data: {

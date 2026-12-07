@@ -59,3 +59,12 @@ export function ui(strings, ...values) {
 }
 
 export const formError = '<p class="form-error" role="alert"></p>';
+
+export function readDataURL(file, readError = (reader) => reader.error) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = (event) => reject(readError(reader, event));
+    reader.readAsDataURL(file);
+  });
+}

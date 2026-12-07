@@ -7,6 +7,7 @@ import {
   cardFonts,
   renderCard,
   cardPNG,
+  downloadCardFile,
   cardTextLines,
   populateField,
   cardFieldLabels,
@@ -960,13 +961,10 @@ export function featureTools(ctx) {
     return renderCard(card, context, qr);
   }
   function downloadBlob(blob, extension) {
-    const url = URL.createObjectURL(blob),
-      a = document.createElement("a");
-    a.href = url;
-    a.download =
-      editingCard.name.replace(/[^a-z0-9-]/gi, "-") + "." + extension;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCardFile(
+      blob,
+      editingCard.name.replace(/[^a-z0-9-]/gi, "-") + "." + extension,
+    );
   }
   async function download() {
     downloadBlob(new Blob([await cardSVG()], { type: "image/svg+xml" }), "svg");
