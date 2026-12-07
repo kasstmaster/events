@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { deletionSummary, requestDeletion } from "./account-deletion.js";
 import { familyHistoryArchive } from "./family-history.js";
 import {
@@ -22,10 +23,7 @@ export function platformAdministrator(store, session) {
     permission &&
     permission.email === user.email &&
     user.household === session.household &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    )
+    !householdDeletionStarted(store, user.household)
   );
 }
 export function verifyPlatformLogin(store, user) {
@@ -62,10 +60,7 @@ export async function grantPlatformAccess(store, session, target, input) {
       !host ||
       input.confirmEmail !== host.email ||
       store.get(inheritanceKind, host.id, platform)?.expired ||
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        host.household,
-      )
+      householdDeletionStarted(store, host.household)
     )
       fail(400, "Confirm the registered host email.");
     const current = store.get("platform-access", host.id, "platform");
@@ -132,10 +127,7 @@ function activeHost(store, user) {
     store.get("host-membership", user.id, user.household)?.enabled !== false &&
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    )
+    !householdDeletionStarted(store, user.household)
   );
 }
 function authority(store, user) {

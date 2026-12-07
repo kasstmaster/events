@@ -1,3 +1,5 @@
+import { randomToken } from "./tokens.js";
+import { deleteSessionLinks } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { Buffer } from "node:buffer";
 import {
@@ -13,7 +15,7 @@ export const DEVICE_ROTATION_MS = 86400000;
 export const DEVICE_ROTATION_GRACE_MS = 60000;
 const token = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-const fresh = () => randomBytes(32).toString("base64url");
+const fresh = randomToken;
 function rotation(store, raw, origin, now = Date.now()) {
   if (!token(raw)) return null;
   const row = store.get("session-rotation", sha256Hex(raw), P);
@@ -84,9 +86,7 @@ export function adminSessionRestricted(store, session, now = Date.now()) {
 }
 export function deleteDeviceSessions(store, tokens) {
   for (const value of tokens) {
-    store.run("DELETE FROM sessions WHERE token=?", value);
-    store.run("DELETE FROM session_origins WHERE token=?", value);
-    store.run("DELETE FROM guest_identity_sessions WHERE token=?", value);
+    deleteSessionLinks(store, value);
     const proof = store.get("passwordless-session", value, P);
     if (proof) store.remove("passwordless-session", proof.id, P, proof.version);
   }

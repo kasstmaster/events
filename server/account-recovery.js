@@ -1,6 +1,6 @@
+import { randomToken } from "./tokens.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { verifiedGuestContact } from "./guest-auth.js";
-import { randomBytes } from "node:crypto";
 import { id, text, fail } from "./model.js";
 import { subjects, subjectByKey, authHash } from "./passwordless.js";
 import { compareName, guestRelations } from "./guest-identities.js";
@@ -263,7 +263,7 @@ export async function accountRecoveryAPI(ctx) {
         )
       )
         fail(409, "That phone cannot be associated with this account.");
-      const secret = randomBytes(32).toString("base64url");
+      const secret = randomToken();
       grant = record.id + "." + secret;
       // Issuance itself revokes access; new authority is granted only after fresh Firebase proof.
       const subject = reviewedPerson;

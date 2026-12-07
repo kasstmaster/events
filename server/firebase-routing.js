@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomToken } from "./tokens.js";
 import { fail } from "./model.js";
 import { firebaseEnabled } from "./firebase-auth.js";
 import { GATHER_ORIGIN } from "./gather-flags.js";
@@ -16,7 +16,7 @@ const P = "platform",
   COOKIE = "__Host-gather_central";
 const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-const nonce = () => randomBytes(32).toString("base64url");
+const nonce = randomToken;
 const binding = (req) =>
   (req.headers.cookie || "")
     .split(";")

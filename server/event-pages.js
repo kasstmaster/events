@@ -1,7 +1,7 @@
+import { randomToken } from "./tokens.js";
 import { sha256Hex } from "./digests.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
-import { randomBytes } from "node:crypto";
 import { fail, id, text, image } from "./model.js";
 import { webURL } from "./features.js";
 import { addressEvent } from "./address-rsvp.js";
@@ -455,7 +455,7 @@ export async function eventPagesAPI(ctx) {
     return true;
   }
   if (!eventPerson(store, event, household, input.guest)) unavailable();
-  const raw = randomBytes(32).toString("base64url");
+  const raw = randomToken();
   store.put("private-page-grant", hash(raw), household, {
     event: event.id,
     guest: input.guest,

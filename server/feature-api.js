@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { hostFamilyMembers } from "./host-family.js";
 import { hostOnlyMode } from "./host-model.js";
@@ -477,13 +478,7 @@ export async function featureAPI({
       res,
       store
         .all("SELECT household FROM users WHERE role='host'")
-        .filter(
-          (h) =>
-            !store.one(
-              "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-              h.household,
-            ),
-        )
+        .filter((h) => !householdDeletionStarted(store, h.household))
         .map((h) => {
           const record = store.household(h.household);
           return {

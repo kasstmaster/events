@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { randomInt } from "node:crypto";
 import { fail, id } from "./model.js";
@@ -117,13 +118,7 @@ export function accessCandidates(store, code) {
       credential?.id || "",
       sha256Hex(code),
     )
-    .filter(
-      (link) =>
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          link.household,
-        ),
-    )
+    .filter((link) => !householdDeletionStarted(store, link.household))
     .map((link) => ({
       ...link,
       record: store.get("guest", link.guest, link.household),

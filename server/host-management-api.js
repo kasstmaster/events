@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import {
   platformAdministrator,
   assertInheritanceTarget,
@@ -77,10 +78,7 @@ export async function hostManagementAPI(ctx) {
       fail(409, "Host membership changed. Review it again.");
     if (
       input.enabled &&
-      (store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        user.household,
-      ) ||
+      (householdDeletionStarted(store, user.household) ||
         store.one("SELECT role FROM family_members WHERE id=?", user.id)
           ?.role === "kid")
     )

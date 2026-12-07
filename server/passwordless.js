@@ -1,3 +1,5 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { validHostSession } from "./host-signup.js";
 import {
@@ -12,7 +14,6 @@ import {
 } from "./device-sessions.js";
 import { membership, workspaceId } from "./central-membership.js";
 import { platformAdministrator } from "./platform-access.js";
-import { randomBytes } from "node:crypto";
 import { fail, checkPassword } from "./model.js";
 import { contactPhone } from "./features.js";
 import { compareName, guestRelations } from "./guest-identities.js";
@@ -33,7 +34,7 @@ import {
 export { GATHER_ORIGIN, passwordlessEnabled, universalEnabled };
 const P = "platform",
   TTL = 600000;
-const nonce = () => randomBytes(32).toString("base64url");
+const nonce = randomToken;
 export const authHash = (value) => sha256Hex(String(value));
 const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
@@ -111,13 +112,7 @@ export function subjects(store) {
       const household =
         host?.household ||
         (centralApproved ? profile.sourceHousehold : relation?.household);
-      if (
-        store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          household || "",
-        )
-      )
-        continue;
+      if (householdDeletionStarted(store, household || "")) continue;
       const verified = verifiedGuestContact(store, person.identity);
       const centralUser =
         (host?.id || family?.id) &&

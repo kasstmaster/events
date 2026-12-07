@@ -1,3 +1,4 @@
+import { randomToken } from "./tokens.js";
 import { sha256Hex } from "./digests.js";
 import {
   recipientFamilyView,
@@ -18,7 +19,7 @@ import { fail } from "./model.js";
 import { allocateFourDigitHouseholdID } from "./guest-access.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import { effectiveUI } from "./features.js";
-const token = () => randomBytes(32).toString("base64url");
+const token = randomToken;
 const unavailable = () => fail(404, "Invitation unavailable.");
 export const publicInvitationsEnabled = (env) =>
   hostOnlyMode(env) || env.PUBLIC_INVITATIONS_ENABLED === "true";

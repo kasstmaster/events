@@ -1,3 +1,5 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { eventFoodAllergies } from "./food-preferences.js";
 import {
@@ -513,12 +515,7 @@ export class Store {
     return this.transaction(() => {
       const existing = this.household(household);
       if (!existing) fail(404, "Household not found.");
-      if (
-        this.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          household,
-        )
-      )
+      if (householdDeletionStarted(this, household))
         fail(409, "This household is disabled and cannot be renamed.");
       if (existing.version !== version)
         fail(409, "Household changed. Refresh first.");
@@ -683,12 +680,7 @@ export class Store {
     );
     if (!row) fail(404, "Household not found.");
     const record = this.unpack(row);
-    if (
-      this.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        record.id,
-      )
-    )
+    if (householdDeletionStarted(this, record.id))
       fail(404, "Household not found.");
     return {
       id: record.id,
@@ -714,13 +706,7 @@ export class Store {
       Date.now(),
     );
     if (!session) return null;
-    if (
-      session.household &&
-      this.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        session.household,
-      )
-    )
+    if (session.household && householdDeletionStarted(this, session.household))
       return null;
     if (origin) {
       const scope = this.one(
@@ -772,7 +758,7 @@ export class Store {
     },
     origin,
   ) {
-    const token = randomBytes(32).toString("base64url");
+    const token = randomToken();
     const seconds = passwordless
       ? DEVICE_COOKIE_SECONDS
       : role === "guest"

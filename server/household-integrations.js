@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { accessFor } from "./guest-access.js";
 import { autoAssociateContact } from "./personal-accounts.js";
 import {
@@ -21,14 +22,7 @@ export function integrationHousehold(store, env) {
   );
   if (env.MEYER_HOUSEHOLD_ID && host?.household !== env.MEYER_HOUSEHOLD_ID)
     return null;
-  if (
-    !host ||
-    store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      host.household,
-    )
-  )
-    return null;
+  if (!host || householdDeletionStarted(store, host.household)) return null;
   return host.household;
 }
 export function integrationCapabilities(store, env, household) {

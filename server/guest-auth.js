@@ -1,3 +1,5 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import {
   randomBytes,
@@ -21,7 +23,7 @@ const PLATFORM = "platform",
   TTL = 10 * 60000,
   COOLDOWN = 60000;
 const digest = (value) => sha256Hex(String(value));
-const nonce = () => randomBytes(32).toString("base64url");
+const nonce = randomToken;
 const validToken = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 function key(env) {
@@ -368,10 +370,7 @@ export function completeGuestVerification(
       guest.deceased ||
       guest.parent ||
       identity !== current.identity ||
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        current.household,
-      ) ||
+      householdDeletionStarted(store, current.household) ||
       link?.version !== current.linkVersion ||
       contact?.stamp !== current.contactStamp ||
       digest(accessFor(store, guest, current.household).code) !==

@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { recipientHouseholdID } from "./public-invitations.js";
 import { registeredMethod, recipientBlocked } from "./personal-accounts.js";
@@ -111,10 +112,7 @@ export function guestRelations(store, identity) {
     .filter(
       (link) =>
         !isolatedAddressBook(store, link.household) &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          link.household,
-        ),
+        !householdDeletionStarted(store, link.household),
     )
     .map((link) => ({
       ...link,
@@ -305,10 +303,7 @@ export function matchingGuests(store, household, input) {
     "SELECT id,household FROM records WHERE kind='guest'",
   )) {
     if (
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        row.household,
-      ) ||
+      householdDeletionStarted(store, row.household) ||
       (row.household === household && row.id === input.existingId)
     )
       continue;
@@ -513,10 +508,7 @@ export async function identityAPI(ctx) {
           permitted.has(r.identity) &&
           !store.get("guest", r.guest, r.household)?.deceased &&
           r.expires > Date.now() &&
-          !store.one(
-            "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-            r.household,
-          ),
+          !householdDeletionStarted(store, r.household),
       );
     if (method === "GET") {
       json(
@@ -621,10 +613,7 @@ export function guestBrandHousehold(store, session) {
   if (
     entry &&
     store.household(entry) &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      entry,
-    )
+    !householdDeletionStarted(store, entry)
   )
     return store.household(entry);
   const household = store.household(session.household);

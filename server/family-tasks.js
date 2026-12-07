@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { centralWorkspaceMembers } from "./central-membership.js";
 import { createHash } from "node:crypto";
 import { id, fail, text } from "./model.js";
@@ -213,13 +214,7 @@ export function runFamilyReminders(store, now = Date.now(), onlyHousehold) {
       )
     : store.all("SELECT id FROM records WHERE kind='household'")) {
     const household = row.id;
-    if (
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        household,
-      )
-    )
-      continue;
+    if (householdDeletionStarted(store, household)) continue;
     store.transaction(() => {
       materializeTasks(store, household, now);
       for (const occurrence of store.list("family-occurrence", household)) {

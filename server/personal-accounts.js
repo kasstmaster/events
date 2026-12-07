@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { trackFamilyAddress } from "./family-history.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
@@ -248,23 +249,10 @@ export function accountProjection(store, session) {
 function hostedHouseholds(store, profile) {
   return profile.members
     .map((p) => personalAccount(store, p.identity)?.hostHousehold)
-    .filter(
-      (h) =>
-        h &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          h,
-        ),
-    );
+    .filter((h) => h && !householdDeletionStarted(store, h));
 }
 function hostProfile(store, household) {
-  if (
-    store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      household,
-    )
-  )
-    return null;
+  if (householdDeletionStarted(store, household)) return null;
   const owner = store.one(
     "SELECT id FROM users WHERE household=? AND role='host'",
     household,
@@ -527,20 +515,14 @@ function guestRelationsIncludingChildren(store, identity) {
     .filter(
       (r) =>
         !isolatedAddressBook(store, r.household) &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          r.household,
-        ),
+        !householdDeletionStarted(store, r.household),
     )
     .map((r) => ({ ...r, record: store.get("guest", r.guest, r.household) }))
     .filter(
       (r) =>
         r.record &&
         !r.record.deceased &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          r.household,
-        ),
+        !householdDeletionStarted(store, r.household),
     );
 }
 export function autoAssociateContact(store, guest, household) {

@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { foodPreferences, foodTerms } from "./food-preferences.js";
 import {
@@ -1960,11 +1961,7 @@ export function createHandler({
               user?.id || "",
             )?.disabled ||
             (selected && user.role !== "host") ||
-            (user.household &&
-              store.one(
-                "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-                user.household,
-              ))
+            (user.household && householdDeletionStarted(store, user.household))
           )
             fail(401, "Unable to sign in with these details.");
           if (selected && user.household !== selected.id) {
@@ -2218,11 +2215,7 @@ export function createHandler({
             "SELECT disabled FROM family_members WHERE id=?",
             user?.id || "",
           )?.disabled ||
-          (user.household &&
-            store.one(
-              "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-              user.household,
-            ))
+          (user.household && householdDeletionStarted(store, user.household))
         )
           fail(401, "Unable to sign in with these details.");
         if (

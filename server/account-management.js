@@ -1,3 +1,4 @@
+import { deleteSessionLinks } from "./store-access.js";
 import { revokeFirebaseMappings } from "./firebase-auth.js";
 import { id, text, fail, checkPassword, hashPassword } from "./model.js";
 import { contactPhone } from "./features.js";
@@ -53,9 +54,7 @@ export function revokeAccount(store, identity, user) {
   ].filter(Boolean)) {
     for (const row of store.list("passwordless-session", PLATFORM))
       if (row.subject === key) {
-        store.run("DELETE FROM sessions WHERE token=?", row.id);
-        store.run("DELETE FROM session_origins WHERE token=?", row.id);
-        store.run("DELETE FROM guest_identity_sessions WHERE token=?", row.id);
+        deleteSessionLinks(store, row.id);
       }
   }
 

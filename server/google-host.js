@@ -1,8 +1,9 @@
+import { randomToken } from "./tokens.js";
 import { sha256Hex } from "./digests.js";
 import { Buffer } from "node:buffer";
-import { createHash, randomBytes, webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { fail, email } from "./model.js";
-const fresh = () => randomBytes(32).toString("base64url");
+const fresh = randomToken;
 export const hostTokenHash = (value) => sha256Hex(String(value));
 export function googleHostConfigured(env) {
   return (

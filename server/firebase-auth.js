@@ -1,3 +1,4 @@
+import { randomToken } from "./tokens.js";
 import {
   decodeFirebaseToken,
   firebaseSignatureVerifier,
@@ -8,7 +9,6 @@ import { boundLoginContext, enrollmentSession } from "./firebase-routing.js";
 import { GATHER_ORIGIN } from "./gather-flags.js";
 import { auditAccount } from "./account-management.js";
 import { firebaseEnroll } from "./firebase-enrollment.js";
-import { randomBytes } from "node:crypto";
 import { fail, text, checkPassword } from "./model.js";
 import { compareName } from "./guest-identities.js";
 import { contactPhone } from "./features.js";
@@ -26,7 +26,7 @@ export const firebaseEnabled = (env) =>
 const P = "platform";
 const neutral =
   "If this request can be completed, continue with verification or use Recover Account.";
-const nonce = () => randomBytes(32).toString("base64url");
+const nonce = randomToken;
 const valid = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 const project = (env) =>
   /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(env.FIREBASE_PROJECT_ID || "")

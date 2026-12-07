@@ -1,10 +1,11 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
 import {
   hostFirebaseEnabled,
   hostFirebaseConfig,
   hostFirebaseKey,
   verifyHostFirebaseToken,
 } from "./firebase-host.js";
-import { randomBytes } from "node:crypto";
 import { fail, email, checkPassword, hashPassword } from "./model.js";
 import { hostOnlyMode, hostAuthOrigin } from "./host-model.js";
 import {
@@ -30,7 +31,7 @@ import {
 } from "./platform-access.js";
 import { auditAccount } from "./account-management.js";
 const P = "platform",
-  fresh = () => randomBytes(32).toString("base64url");
+  fresh = randomToken;
 const generic = {
   ok: true,
   message:
@@ -41,10 +42,7 @@ function availableHost(store, user) {
     user?.role === "host" &&
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    ) &&
+    !householdDeletionStarted(store, user.household) &&
     store.get("host-membership", user.id, user.household)?.enabled !== false
   );
 }
