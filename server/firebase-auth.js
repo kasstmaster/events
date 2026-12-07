@@ -1,3 +1,4 @@
+import { passwordRecord } from "./store-access.js";
 import { randomToken } from "./tokens.js";
 import {
   decodeFirebaseToken,
@@ -246,9 +247,7 @@ export async function firebaseAPI(ctx) {
       : null;
     const ownerBefore = enrollmentSession(store, loginBefore);
     const ownerPasswordHash =
-      ownerBefore &&
-      store.one("SELECT password FROM users WHERE id=?", ownerBefore.user)
-        ?.password;
+      ownerBefore && passwordRecord(store, ownerBefore.user)?.password;
     if (ownerBefore) {
       store.limit("firebase-owner-confirm:" + ownerBefore.user, 5, 900000);
       if (!(await checkPassword(input.ownerPassword, ownerPasswordHash)))
@@ -286,8 +285,7 @@ export async function firebaseAPI(ctx) {
       const enrollment = enrollmentSession(store, login);
       if (
         enrollment &&
-        store.one("SELECT password FROM users WHERE id=?", enrollment.user)
-          ?.password !== ownerPasswordHash
+        passwordRecord(store, enrollment.user)?.password !== ownerPasswordHash
       )
         fail(401, "Owner authorization changed. Return to Settings.");
       if (enrollment && subject && subject.key !== "user:" + enrollment.user)

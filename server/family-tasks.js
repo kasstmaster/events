@@ -1,4 +1,4 @@
-import { householdDeletionStarted } from "./store-access.js";
+import { householdDeletionStarted, familyOwner } from "./store-access.js";
 import { centralWorkspaceMembers } from "./central-membership.js";
 import { createHash } from "node:crypto";
 import { id, fail, text } from "./model.js";
@@ -7,10 +7,7 @@ import { canRead } from "./family-permissions.js";
 export function choreInput(store, member, input, current = {}) {
   const assignees = input.assignees || [];
   const owner =
-    store.one(
-      "SELECT owner FROM family_owners WHERE household=?",
-      member.household,
-    )?.owner ||
+    familyOwner(store, member.household) ||
     store.one(
       "SELECT id FROM users WHERE household=? AND role='host'",
       member.household,

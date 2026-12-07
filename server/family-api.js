@@ -1,3 +1,4 @@
+import { familyOwner, passwordRecord } from "./store-access.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { ensureHostRoster } from "./host-roster.js";
 import {
@@ -46,9 +47,7 @@ export function membersView(store, household) {
       "SELECT id,email FROM users WHERE household=? AND role='host'",
       household,
     ),
-    owner =
-      store.one("SELECT owner FROM family_owners WHERE household=?", household)
-        ?.owner || primary?.id;
+    owner = familyOwner(store, household) || primary?.id;
   if (
     primary &&
     !store.one("SELECT id FROM family_members WHERE id=?", primary.id)
@@ -513,7 +512,7 @@ export async function familyAPI(ctx) {
   if (path === "/api/family/password" && method === "PUT") {
     const input = await body(req),
       user =
-        store.one("SELECT password FROM users WHERE id=?", member.id) ||
+        passwordRecord(store, member.id) ||
         store.one(
           "SELECT password FROM family_members WHERE id=? AND household=?",
           member.id,
@@ -540,7 +539,7 @@ export async function familyAPI(ctx) {
       fail(403, "Only the household owner can transfer ownership.");
     const input = await body(req),
       user =
-        store.one("SELECT password FROM users WHERE id=?", member.id) ||
+        passwordRecord(store, member.id) ||
         store.one(
           "SELECT password FROM family_members WHERE id=? AND household=?",
           member.id,

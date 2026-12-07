@@ -1,4 +1,4 @@
-import { householdDeletionStarted } from "./store-access.js";
+import { householdDeletionStarted, passwordRecord } from "./store-access.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { hostFamilyMembers } from "./host-family.js";
 import { hostOnlyMode } from "./host-model.js";
@@ -495,7 +495,7 @@ export async function featureAPI({
   if (path === "/api/admin/password" && method === "PUT") {
     requireRole("admin");
     const input = await body(req),
-      user = store.one("SELECT password FROM users WHERE id=?", session.user);
+      user = passwordRecord(store, session.user);
     if (!(await checkPassword(input.currentPassword, user?.password)))
       fail(403, "Current password is incorrect.");
     const password = await hashPassword(input.password);

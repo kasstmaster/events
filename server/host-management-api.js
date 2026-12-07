@@ -1,4 +1,4 @@
-import { householdDeletionStarted } from "./store-access.js";
+import { householdDeletionStarted, userRecord } from "./store-access.js";
 import {
   platformAdministrator,
   assertInheritanceTarget,
@@ -19,7 +19,7 @@ export async function hostManagementAPI(ctx) {
     const hosts = store
       .all("SELECT id,email,household FROM users WHERE role='host'")
       .map((user) => {
-        const row = store.one("SELECT * FROM users WHERE id=?", user.id),
+        const row = userRecord(store, user.id),
           house = store.household(user.household),
           membership = store.get("host-membership", user.id, user.household),
           roster = house
@@ -131,11 +131,7 @@ export async function hostManagementAPI(ctx) {
         )
       )
         fail(403, "Administrator authorization changed. Sign in again.");
-      if (
-        hostAccountStamp(
-          store.one("SELECT * FROM users WHERE id=?", user.id),
-        ) !== input.accountVersion
-      )
+      if (hostAccountStamp(userRecord(store, user.id)) !== input.accountVersion)
         fail(409, "Host account changed. Review it again.");
       store.run("UPDATE users SET password=? WHERE id=?", password, user.id);
       store.run(

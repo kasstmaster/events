@@ -1,4 +1,9 @@
-import { householdDeletionStarted } from "./store-access.js";
+import {
+  householdDeletionStarted,
+  familyOwner,
+  passwordRecord,
+  userByEmail,
+} from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { foodPreferences, foodTerms } from "./food-preferences.js";
 import {
@@ -1651,9 +1656,7 @@ export function createHandler({
           household.id,
           login,
         );
-        const primary =
-          member &&
-          store.one("SELECT password FROM users WHERE id=?", member.id);
+        const primary = member && passwordRecord(store, member.id);
         const valid = await checkPassword(
           input.password,
           primary?.password || member?.password,
@@ -2000,9 +2003,7 @@ export function createHandler({
               selected.id,
               account.toLowerCase(),
             );
-            const primary =
-              member &&
-              store.one("SELECT password FROM users WHERE id=?", member.id);
+            const primary = member && passwordRecord(store, member.id);
             if (
               !member ||
               member.disabled ||
@@ -2126,10 +2127,7 @@ export function createHandler({
       if (recover && method === "POST") {
         requireRole("admin");
         const input = await body(req),
-          admin = store.one(
-            "SELECT password FROM users WHERE id=?",
-            session.user,
-          ),
+          admin = passwordRecord(store, session.user),
           host = store.one(
             "SELECT id,email,household FROM users WHERE id=? AND role='host'",
             recover[1],
@@ -2143,11 +2141,7 @@ export function createHandler({
         if (input.password !== input.confirmPassword)
           fail(400, "The passwords must match.");
         const password = await hashPassword(input.password),
-          owner =
-            store.one(
-              "SELECT owner FROM family_owners WHERE household=?",
-              host.household,
-            )?.owner || host.id;
+          owner = familyOwner(store, host.household) || host.id;
         store.transaction(() => {
           assertInheritanceTarget(store, session, owner, host.household);
           if (!platformAdministrator(store, session))
@@ -2206,7 +2200,7 @@ export function createHandler({
         const input = await body(req),
           address = email(input.email);
         authLimit("login", address);
-        const user = store.one("SELECT * FROM users WHERE email=?", address);
+        const user = userByEmail(store, address);
         const valid = await checkPassword(input.password, user?.password);
         if (
           !valid ||
@@ -2382,10 +2376,7 @@ export function createHandler({
         if (rename && method === "PUT") {
           const input = await body(req);
           store.limit("household-rename:" + session.user, 10);
-          const actor = store.one(
-            "SELECT password FROM users WHERE id=?",
-            session.user,
-          );
+          const actor = passwordRecord(store, session.user);
           if (!(await checkPassword(input.password, actor?.password)))
             fail(403, "Confirm your current password.");
           json(
