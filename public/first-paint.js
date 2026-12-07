@@ -323,6 +323,10 @@ export function eventHasPassed(event) {
   return event.date < today;
 }
 
+export function hostHomeWorkspaceCards(hostOnly) {
+  return ui`<div class="home-workspace-cards">${addressBookHome(button, "addresses", true, hostOnly)}<section class="panel" data-home-card="cards" aria-label="${H("Cards & Invites")}"><p>Create invitations, cards and reusable templates.</p>${button("cards", H(hostOnly ? "Cards & Invites" : "Open Cards & Invites"))}</section><section class="panel" data-home-card="family" aria-label="${H("Family Workspace")}"><p>Share lists, tasks, records and chores with your household.</p>${button("family-workspace", H(hostOnly ? "Family Workspace" : "Open Family Workspace"))}</section><section class="panel" data-home-card="history" aria-label="${H("Family History")}"><p>Browse family biographies, addresses and past gatherings.</p>${button("family-biography-archive", H("Family History"))}</section></div>`;
+}
+
 export function hostHomeContent(
   { household, events = [], receivedEvents = [], ui: config },
   hostOnly,
@@ -344,7 +348,7 @@ export function hostHomeContent(
     ],
     layouts.introText,
   );
-  const workspace = ui`<div class="home-workspace-cards">${addressBookHome(button, "addresses", true, hostOnly)}<section class="panel" data-home-card="cards" aria-label="${H("Cards & Invites")}"><p>Create invitations, cards and reusable templates.</p>${button("cards", H(hostOnly ? "Cards & Invites" : "Open Cards & Invites"))}</section><section class="panel" data-home-card="family" aria-label="${H("Family Workspace")}"><p>Share lists, tasks, records and chores with your household.</p>${button("family-workspace", H(hostOnly ? "Family Workspace" : "Open Family Workspace"))}</section></div>`;
+
   return (
     orderedMarkup(
       [
@@ -354,7 +358,7 @@ export function hostHomeContent(
         ],
         [
           "events",
-          workspace +
+          hostHomeWorkspaceCards(hostOnly) +
             home.replace(
               /^<section/,
               "<section" + layoutItem("events", layouts.hostHome),
