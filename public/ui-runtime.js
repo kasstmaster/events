@@ -68,3 +68,16 @@ export function readDataURL(file, readError = (reader) => reader.error) {
     reader.readAsDataURL(file);
   });
 }
+
+export const field = (label, name, value = "", type = "text", extra = "") =>
+  ui`<label>${label}<input name="${name}" type="${type}" value="${escapeMarkup(value)}" ${M(extra)}></label>`;
+export const area = (label, name, value = "", extra = "") =>
+  ui`<label>${label}<textarea aria-label="${label}" name="${name}" ${M(extra)}>${escapeMarkup(value)}</textarea></label>`;
+export const select = (label, name, options, value, extra = "") =>
+  ui`<label>${label}<select aria-label="${label}" name="${name}" ${extra}>${options.map(([key, label]) => ui`<option value="${escapeMarkup(key)}" ${key === value ? "selected" : ""}>${escapeMarkup(label)}</option>`).join("")}</select></label>`;
+
+export const dialogHeading = (title = "", closeLabel = "Close editor") =>
+  `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button type="button" class="quiet" data-action="close" aria-label="${closeLabel}">✕</button></div>`;
+
+export const dialogBody = (content) =>
+  `<div class="dialog-body">${content}</div>`;

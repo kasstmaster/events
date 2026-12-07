@@ -81,6 +81,11 @@ import {
   escapeMarkup as escape,
   formError,
   readDataURL,
+  field,
+  area,
+  select,
+  dialogHeading,
+  dialogBody,
 } from "/ui-runtime.js";
 import {
   resolveUI,
@@ -225,12 +230,6 @@ async function api(path, { method = "GET", data, version } = {}) {
   }
   return result;
 }
-const field = (label, name, value = "", type = "text", extra = "") =>
-  ui`<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${M(extra)}></label>`;
-const area = (label, name, value = "", extra = "") =>
-  ui`<label>${label}<textarea aria-label="${label}" name="${name}" ${M(extra)}>${escape(value)}</textarea></label>`;
-const select = (label, name, options, value, extra = "") =>
-  ui`<label>${label}<select aria-label="${label}" name="${name}" ${extra}>${options.map(([key, label]) => ui`<option value="${escape(key)}" ${key === value ? "selected" : ""}>${escape(label)}</option>`).join("")}</select></label>`;
 function applyDesign(settings = {}, target = document.documentElement) {
   const defaults = {
     ...state.data?.defaults,
@@ -1852,7 +1851,7 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
-  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}${formError}</div>${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
+  dialog.innerHTML = ui`${dialogHeading(escape(title), H("Close editor"))}${form ? ui`<form data-form="${form}">` : ""}${dialogBody(content + formError)}${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
   if (inline) {
     $("#main").append(dialog);
     if (!dialog.open) dialog.show();

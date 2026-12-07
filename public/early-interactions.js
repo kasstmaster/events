@@ -173,6 +173,7 @@ export function startEarlyInteractions(
   bindMenus,
   requestAccess,
   bindConfirmations,
+  informationDialogMarkup,
 ) {
   bindMenus();
   bindConfirmations();
@@ -221,8 +222,7 @@ export function startEarlyInteractions(
     const dialog = document.querySelector("#editor");
     if (!dialog || dialog.open) return;
     dialog.classList.add("centered-popup");
-    dialog.innerHTML =
-      '<div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" class="quiet" data-action="close" aria-label="Close editor">✕</button></div><div class="dialog-body"><div class="information-popup-content"></div></div>';
+    dialog.innerHTML = informationDialogMarkup;
     dialog.querySelector("h2").textContent = trigger.textContent;
     const content = dialog.querySelector(".information-popup-content");
     const rich = trigger.querySelector("template");

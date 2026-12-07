@@ -14,6 +14,8 @@ import {
   ui,
   escapeMarkup as escape,
   formError,
+  dialogBody,
+  field,
 } from "./ui-runtime.js";
 import { order } from "./ui-system.js";
 
@@ -420,7 +422,7 @@ export const eventHouseholdID = (code) =>
     : "";
 
 function confirmEventAction(label, message, action, triggerClass = "") {
-  return ui`<button type="button" class="${triggerClass}" aria-haspopup="dialog" data-open-event-confirmation>${label}</button><dialog class="centered-popup" aria-label="${label}" data-event-confirmation><div class="dialog-body"><div class="information-popup-content">${renderInformation(popupRuns(message))}</div></div><div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
+  return ui`<button type="button" class="${triggerClass}" aria-haspopup="dialog" data-open-event-confirmation>${label}</button><dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
 }
 
 function registryAction(registry) {
@@ -627,5 +629,5 @@ export function eventPage(
 export const recipientAccessTopbar = () =>
   topbar({ title: C("RSVP"), back: "rsvp-cancel" });
 export function recipientAccessContent(short = false) {
-  return ui`<section class="panel"><h1>Household ID</h1><p>${short ? "Enter the four-digit Household ID from your RSVP card." : "You can find your Household ID on your RSVP card."}</p><form data-form="recipient-access"><label>Household ID<input name="householdID" type="text" value="" required maxlength="64" autocomplete="off" ${short ? 'inputmode="numeric"' : ""}></label>${formError}<div class="row"><button>Continue</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
+  return ui`<section class="panel"><h1>Household ID</h1><p>${short ? "Enter the four-digit Household ID from your RSVP card." : "You can find your Household ID on your RSVP card."}</p><form data-form="recipient-access">${field(C("Household ID"), "householdID", "", "text", `required maxlength="64" autocomplete="off" ${short ? 'inputmode="numeric"' : ""}`)}${formError}<div class="row"><button>Continue</button>${button("rsvp-cancel", H("Cancel"))}</div></form></section>`;
 }

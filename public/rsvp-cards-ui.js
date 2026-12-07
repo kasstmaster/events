@@ -1,5 +1,5 @@
 import { ui, C, H, formError } from "./ui-runtime.js";
-import { downloadCardFile } from "./card-system.js";
+import { downloadCardFile, drawCardPNG } from "./card-system.js";
 import { topbar } from "./browse-ui.js";
 export function rsvpCardsUI({
   state,
@@ -27,19 +27,14 @@ export function rsvpCardsUI({
       );
     if (extension === "svg")
       return save(new Blob([svg], { type: "image/svg+xml" }));
-    const image = new Image();
-    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    return image.decode().then(() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      canvas
-        .getContext("2d")
-        .drawImage(image, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => {
+    return drawCardPNG(
+      svg,
+      { width, height },
+      (blob) => {
         if (blob) save(blob);
-      }, "image/png");
-    });
+      },
+      { fit: true },
+    );
   }
   return {
     open(event, card) {

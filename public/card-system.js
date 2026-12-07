@@ -82,21 +82,30 @@ export function downloadCardFile(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function cardPNG(svg, { width, height }) {
+export async function drawCardPNG(
+  svg,
+  { width, height },
+  onBlob,
+  { fit = false } = {},
+) {
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext("2d").drawImage(image, 0, 0);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob ? resolve(blob) : reject(new Error("Unable to export this card.")),
-      "image/png",
-    ),
-  );
+  const context = canvas.getContext("2d");
+  if (fit) context.drawImage(image, 0, 0, width, height);
+  else context.drawImage(image, 0, 0);
+  canvas.toBlob(onBlob, "image/png");
+}
+
+export function cardPNG(svg, size) {
+  return new Promise((resolve, reject) => {
+    drawCardPNG(svg, size, (blob) =>
+      blob ? resolve(blob) : reject(new Error("Unable to export this card.")),
+    ).catch(reject);
+  });
 }
 export function newCard(name = "Untitled card") {
   return {
