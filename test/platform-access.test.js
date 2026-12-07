@@ -439,8 +439,10 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
     (await f.request(archive, { cookie: beta.cookie })).body,
     archived.body,
   );
-  assert.equal(
-    (await f.request(archive, { cookie: stranger.cookie })).status,
-    403,
+  const sharedArchive = "/api/host/family-biography-archive";
+  assert.deepEqual(
+    (await f.request(sharedArchive, { cookie: stranger.cookie })).body,
+    archived.body,
   );
+  assert.equal((await f.request(sharedArchive)).status, 401);
 });

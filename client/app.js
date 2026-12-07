@@ -4215,7 +4215,9 @@ async function runAction(target) {
       return;
     }
     if (action === "family-biography-archive") {
-      const biographies = await api("/api/admin/family-biography-archive");
+      const biographies = await api(
+        `/api/${state.session.role === "admin" ? "admin" : "host"}/family-biography-archive`,
+      );
       if (!target.isConnected) return;
       modal(
         C("Family History"),

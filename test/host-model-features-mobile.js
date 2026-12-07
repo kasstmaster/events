@@ -1921,6 +1921,10 @@ try {
   await promoted.locator('[name="password"]').fill(password);
   await promoted.getByRole("button", { name: "Sign in", exact: true }).click();
   await promoted.locator('.toolbar [data-action="settings"]').click();
+  await promoted
+    .locator("[data-settings-buttons]")
+    .getByRole("button", { name: "Family History", exact: true })
+    .waitFor();
   const adminTools = promoted.getByRole("button", {
     name: "Administrator Tools",
     exact: true,
