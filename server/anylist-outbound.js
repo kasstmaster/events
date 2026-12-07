@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
+import { sha256JSON } from "./digests.js";
 import { id, fail } from "./model.js";
-const digest = (value) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
 export const contactRevision = (store, household) =>
-  digest(
+  sha256JSON(
     ["address", "guest"].map((kind) =>
       store
         .list(kind, household)
@@ -11,7 +10,7 @@ export const contactRevision = (store, household) =>
         .sort((a, b) => a[0].localeCompare(b[0])),
     ),
   );
-export const sourceLinkId = (kind, source) => digest([kind, source]);
+export const sourceLinkId = (kind, source) => sha256JSON([kind, source]);
 const fullName = (p) =>
   [p.first, ...(p.parent ? [] : [p.last, p.suffix])].filter(Boolean).join(" ");
 // The plan contains contact fields only: never notes, codes, identities or invitation data.

@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import { eventFoodAllergies } from "./food-preferences.js";
 import {
   DEVICE_COOKIE_SECONDS,
@@ -19,7 +20,6 @@ import {
   randomUUID,
   scrypt as scryptCallback,
   timingSafeEqual,
-  createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
 import { normalizeLabel, suggestLabel } from "./household-domains.js";
@@ -702,7 +702,7 @@ export class Store {
   }
   session(raw, origin, allowLegacy = true) {
     if (!raw) return null;
-    const tokenHash = createHash("sha256").update(raw).digest("hex");
+    const tokenHash = sha256Hex(raw);
     const direct = this.one(
       "SELECT token FROM sessions WHERE token=? AND expires>?",
       tokenHash,
@@ -787,7 +787,7 @@ export class Store {
     );
     this.run(
       "INSERT INTO sessions VALUES(?,?,?,?,?,?)",
-      createHash("sha256").update(token).digest("hex"),
+      sha256Hex(token),
       user,
       household,
       guest,
@@ -797,13 +797,13 @@ export class Store {
     if (origin)
       this.run(
         "INSERT INTO session_origins VALUES(?,?)",
-        createHash("sha256").update(token).digest("hex"),
+        sha256Hex(token),
         origin,
       );
     if (identity)
       this.run(
         "INSERT INTO guest_identity_sessions VALUES(?,?,?)",
-        createHash("sha256").update(token).digest("hex"),
+        sha256Hex(token),
         identity,
         entryHousehold,
       );

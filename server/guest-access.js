@@ -1,6 +1,6 @@
-import { randomInt, createHash } from "node:crypto";
+import { sha256Hex } from "./digests.js";
+import { randomInt } from "node:crypto";
 import { fail, id } from "./model.js";
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 export function allocateFourDigitHouseholdID(store) {
   const used = new Set(
     store
@@ -97,7 +97,7 @@ export function accessCandidates(store, code) {
   // An untouched legacy identity can be migrated without depending on a host opening Address book.
   const legacy = store.one(
     "SELECT id FROM records WHERE kind='guest-identity' AND json_extract(body,'$.codeHash')=?",
-    hash(code),
+    sha256Hex(code),
   );
   if (legacy)
     for (const link of store.all(
@@ -115,7 +115,7 @@ export function accessCandidates(store, code) {
     .all(
       "SELECT household,guest,address FROM guest_access_links WHERE credential=? OR legacy_hash=?",
       credential?.id || "",
-      hash(code),
+      sha256Hex(code),
     )
     .filter(
       (link) =>

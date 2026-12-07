@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import {
   recipientFamilyView,
   saveRecipientFamily,
@@ -12,12 +13,11 @@ import { publicEventPages, householdPageMembers } from "./event-pages.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 // Additive, opt-in invitation capabilities. These are not user accounts or sessions.
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail } from "./model.js";
 import { allocateFourDigitHouseholdID } from "./guest-access.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import { effectiveUI } from "./features.js";
-const digest = (value) => createHash("sha256").update(value).digest("hex");
 const token = () => randomBytes(32).toString("base64url");
 const unavailable = () => fail(404, "Invitation unavailable.");
 export const publicInvitationsEnabled = (env) =>
@@ -79,7 +79,7 @@ export function recipientHouseholdID(store, household, guest, short = false) {
     });
     store.put(
       "invitation-household-index",
-      digest(code.replaceAll("-", "")),
+      sha256Hex(code.replaceAll("-", "")),
       household,
       { group: key },
     );
@@ -96,7 +96,7 @@ function moveRecipientAddress(store, subject, address) {
   );
   const group = "address:" + address;
   store.put("invitation-household", group, household, previous);
-  const indexKey = digest(previous.code.replaceAll("-", ""));
+  const indexKey = sha256Hex(previous.code.replaceAll("-", ""));
   const index = store.get("invitation-household-index", indexKey, household);
   store.put(
     "invitation-household-index",
@@ -240,7 +240,11 @@ function recipient(store, link, event, record) {
 export function authorizedRecipient(store, link, event, raw) {
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
     unavailable();
-  const grant = store.get("invitation-rsvp-grant", digest(raw), link.household);
+  const grant = store.get(
+    "invitation-rsvp-grant",
+    sha256Hex(raw),
+    link.household,
+  );
   if (!grant || grant.event !== event.id || grant.expires <= Date.now())
     unavailable();
   const record = store.get("invitation-household", grant.group, link.household);
@@ -510,7 +514,11 @@ export async function publicInvitationsAPI(ctx) {
           shortCodeKey(link.household, code),
           link.household,
         )
-      : store.get("invitation-household-index", digest(code), link.household);
+      : store.get(
+          "invitation-household-index",
+          sha256Hex(code),
+          link.household,
+        );
     const record =
       index && store.get("invitation-household", index.group, link.household);
     if (!record || record.revoked || (short && record.shortCode !== code))
@@ -526,7 +534,7 @@ export async function publicInvitationsAPI(ctx) {
         link.household,
         expired.version,
       );
-    store.put("invitation-rsvp-grant", digest(grant), link.household, {
+    store.put("invitation-rsvp-grant", sha256Hex(grant), link.household, {
       event: event.id,
       group: record.id,
       generation: record.generation,
@@ -554,7 +562,7 @@ export async function publicInvitationsAPI(ctx) {
     if (typeof grant === "string" && /^[A-Za-z0-9_-]{43}$/.test(grant)) {
       const record = store.get(
         "invitation-rsvp-grant",
-        digest(grant),
+        sha256Hex(grant),
         link.household,
       );
       if (record?.event === event.id)

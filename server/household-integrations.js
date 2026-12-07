@@ -4,6 +4,7 @@ import {
   outboundPlan,
   outboundPhase,
   contactRevision,
+  sourceLinkId,
 } from "./anylist-outbound.js";
 import { mergeAnyListFields } from "./anylist-merge.js";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -12,8 +13,6 @@ import { foodTerms } from "./food-preferences.js";
 import { addressInput } from "./addresses.js";
 import { identityFor, guestContact } from "./guest-identities.js";
 
-const digest = (value) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function integrationHousehold(store, env) {
   if (!env.MEYER_HOST_EMAIL) return null;
   const host = store.one(
@@ -53,16 +52,6 @@ export function sameSecret(value, expected) {
   const a = createHash("sha256").update(value).digest(),
     b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
-}
-function revision(store, household) {
-  return digest(
-    ["address", "guest"].map((kind) =>
-      store
-        .list(kind, household)
-        .map((r) => [r.id, r.version])
-        .sort((a, b) => a[0].localeCompare(b[0])),
-    ),
-  );
 }
 export function syncStatus(store, household) {
   const job = store
@@ -129,7 +118,7 @@ export async function startAnyListSync(
         ...store.list("anylist-job", household).map((job) => job.started + 1),
       ),
       expires: Date.now() + 15 * 60 * 1000,
-      revision: revision(store, household),
+      revision: contactRevision(store, household),
     });
   });
   let dispatchStatus = 0;
@@ -193,7 +182,7 @@ function importMenuRecipes(store, household, job, input) {
     if (sourceIds.has(source) || !Array.isArray(recipe.ingredients))
       fail(400, "Invalid AnyList menu import.");
     sourceIds.add(source);
-    const key = digest(["menu-recipe", source]);
+    const key = sourceLinkId("menu-recipe", source);
     const previous = store.get("menu-saved", key, household);
     const dish = {
       name: text(recipe.name, 160, true),
@@ -242,7 +231,7 @@ export function importAnyList(store, env, input, validateGuest) {
     if (
       input.failed === true ||
       (job.direction !== "recipes" &&
-        job.revision !== revision(store, household))
+        job.revision !== contactRevision(store, household))
     ) {
       store.put(
         "anylist-job",
@@ -277,7 +266,7 @@ export function importAnyList(store, env, input, validateGuest) {
       )
         fail(400, "Invalid contact import.");
       sourceIds.add(sourceId);
-      const mapId = digest(["address", sourceId]),
+      const mapId = sourceLinkId("address", sourceId),
         mapping = store.get("anylist-link", mapId, household);
       let address = mapping && store.get("address", mapping.target, household);
       const incoming = addressInput({
@@ -371,7 +360,7 @@ export function importAnyList(store, env, input, validateGuest) {
           skipped++;
           continue;
         }
-        const linkId = digest(["person", external]),
+        const linkId = sourceLinkId("person", external),
           link = store.get("anylist-link", linkId, household);
         let guest = link && store.get("guest", link.target, household);
         const fields = {

@@ -1,6 +1,7 @@
+import { sha256Hex } from "./digests.js";
 import { hostOnlyMode } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, id, text, image } from "./model.js";
 import { webURL } from "./features.js";
 import { addressEvent } from "./address-rsvp.js";
@@ -11,7 +12,7 @@ import {
   publicEventReference,
   authorizedRecipient,
 } from "./public-invitations.js";
-const hash = (value) => createHash("sha256").update(value).digest("hex"),
+const hash = sha256Hex,
   unavailable = () => fail(404, "Page unavailable.");
 export function eventPages(store, event, household) {
   return store

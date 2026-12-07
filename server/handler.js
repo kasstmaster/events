@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import { foodPreferences, foodTerms } from "./food-preferences.js";
 import {
   displayMedia,
@@ -870,7 +871,7 @@ export function createHandler({
         // a brief browser cache avoids re-downloading the entire application on
         // every refresh. Revalidation after expiry keeps deployments observable.
         if (entry[0] !== "index.html") {
-          const etag = `"${createHash("sha256").update(content).digest("hex")}"`;
+          const etag = `"${sha256Hex(content)}"`;
           res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
           res.setHeader("ETag", etag);
           if (
@@ -1218,10 +1219,7 @@ export function createHandler({
       const authLimit = (scope, input) => {
         // Trust the TCP peer, not attacker-controlled forwarding headers. Configure a trusted edge before Internet use.
         store.limit(`ip:${scope}:${req.socket.remoteAddress}`, 30);
-        store.limit(
-          `account:${scope}:${createHash("sha256").update(input).digest("hex")}`,
-          10,
-        );
+        store.limit(`account:${scope}:${sha256Hex(input)}`, 10);
       };
       const templates = (compact, household) => {
         const owned = household

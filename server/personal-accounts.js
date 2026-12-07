@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import { trackFamilyAddress } from "./family-history.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { revokeFirebaseMappings } from "./firebase-auth.js";
@@ -7,7 +8,6 @@ import {
   permanentProfileCode,
 } from "./central-membership.js";
 import { revokeGuestDevices } from "./guest-auth.js";
-import { createHash } from "node:crypto";
 import { id, text, fail } from "./model.js";
 import {
   identityFor,
@@ -20,7 +20,6 @@ import { saveAddressResponse } from "./address-rsvp.js";
 import { addressInput } from "./addresses.js";
 import { contactPhone } from "./features.js";
 const PLATFORM = "platform";
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 const normalizedAddress = (value) =>
   String(value || "")
     .normalize("NFKC")
@@ -655,7 +654,7 @@ export function authenticateUsername(store, username, code) {
     .toLowerCase();
   const row = store.one(
     "SELECT id FROM records WHERE kind='person-account' AND household='platform' AND json_extract(body,'$.usernameHash')=?",
-    hash(value),
+    sha256Hex(value),
   );
   if (!row) return null;
   const account = personalAccount(store, row.id);
@@ -698,7 +697,7 @@ function savePrivateAccount(store, session, input, expected) {
   const username = text(input.username, 80, true).toLowerCase();
   if (!/^[a-z0-9_.-]{3,80}$/.test(username))
     fail(400, "Use a unique username with at least three characters.");
-  const usernameHash = hash(username),
+  const usernameHash = sha256Hex(username),
     existing = store.one(
       "SELECT id FROM records WHERE kind='person-account' AND household='platform' AND json_extract(body,'$.usernameHash')=?",
       usernameHash,

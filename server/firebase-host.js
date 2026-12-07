@@ -1,9 +1,9 @@
+import { sha256Hex } from "./digests.js";
 import {
   decodeFirebaseToken,
   firebaseSignatureVerifier,
   firebaseTokenAccounts,
 } from "./firebase-token.js";
-import { createHash } from "node:crypto";
 import { fail } from "./model.js";
 import { hostOnlyMode } from "./host-model.js";
 
@@ -28,9 +28,8 @@ export function hostFirebaseConfig(env = {}) {
 }
 
 const verifySignature = firebaseSignatureVerifier();
-const digest = (value) => createHash("sha256").update(value).digest("hex");
 export function hostFirebaseKey(project, uid) {
-  return digest(project + ":" + uid);
+  return sha256Hex(project + ":" + uid);
 }
 
 // Verifies a signed Firebase ID token, then checks current account state against
@@ -84,7 +83,7 @@ export async function verifyHostFirebaseToken(
       email: claim.email.toLowerCase(),
       provider: claim.firebase.sign_in_provider,
       authTime: claim.auth_time,
-      tokenHash: digest(raw),
+      tokenHash: sha256Hex(raw),
     };
   } catch {
     fail(401, message);

@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import { hostFirebaseEnabled } from "./firebase-host.js";
 import { ensureHostRoster } from "./host-roster.js";
 import { revokeUserSessions } from "./device-sessions.js";
@@ -5,12 +6,12 @@ import { hostOnlyMode, hostAuthOrigin } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { readBinding, setBinding } from "./google-host.js";
 // Staged email-ownership onboarding. No event notifications or SMS transports.
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, email, hashPassword, text, image, id } from "./model.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
 import { persistentProof } from "./device-sessions.js";
 const P = "platform",
-  hash = (v) => createHash("sha256").update(v).digest("hex"),
+  hash = sha256Hex,
   fresh = () => randomBytes(32).toString("base64url");
 export const hostSignupEnabled = (env) =>
   hostOnlyMode(env) || env.HOST_SIGNUP_INVITATIONS_ENABLED === "true";

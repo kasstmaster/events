@@ -1,7 +1,7 @@
+import { sha256Hex } from "./digests.js";
 import {
   randomBytes,
   randomInt,
-  createHash,
   createHmac,
   createCipheriv,
   createDecipheriv,
@@ -20,8 +20,7 @@ import { smsEnabled, sendText } from "./sms-provider.js";
 const PLATFORM = "platform",
   TTL = 10 * 60000,
   COOLDOWN = 60000;
-const digest = (value) =>
-  createHash("sha256").update(String(value)).digest("hex");
+const digest = (value) => sha256Hex(String(value));
 const nonce = () => randomBytes(32).toString("base64url");
 const validToken = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);

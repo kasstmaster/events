@@ -1,3 +1,4 @@
+import { sha256Hex } from "./digests.js";
 import { validHostSession } from "./host-signup.js";
 import {
   firebaseEnabled,
@@ -11,7 +12,7 @@ import {
 } from "./device-sessions.js";
 import { membership, workspaceId } from "./central-membership.js";
 import { platformAdministrator } from "./platform-access.js";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, checkPassword } from "./model.js";
 import { contactPhone } from "./features.js";
 import { compareName, guestRelations } from "./guest-identities.js";
@@ -33,8 +34,7 @@ export { GATHER_ORIGIN, passwordlessEnabled, universalEnabled };
 const P = "platform",
   TTL = 600000;
 const nonce = () => randomBytes(32).toString("base64url");
-export const authHash = (value) =>
-  createHash("sha256").update(String(value)).digest("hex");
+export const authHash = (value) => sha256Hex(String(value));
 const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 export function activeEntry(store, label, hosts) {
