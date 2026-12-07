@@ -1114,7 +1114,7 @@ try {
       .frameLocator("#page-example-frame")
       .locator("[data-home-card]")
       .count(),
-    3,
+    4,
   );
   await click(promoted, "Cancel");
   await promoted.getByLabel("Sorting and options", { exact: true }).waitFor();

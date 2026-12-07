@@ -335,6 +335,7 @@ try {
     "Address Book",
     "Open Cards & Invites",
     "Open Family Workspace",
+    "Family History",
   ])
     assert.equal(await p.getByRole("button", { name, exact: true }).count(), 1);
   assert.equal(await p.locator("[data-action=preview-guest]").count(), 0);
@@ -342,7 +343,7 @@ try {
     await p
       .locator("[data-home-card]")
       .evaluateAll((els) => els.map((el) => el.dataset.homeCard)),
-    ["contacts", "cards", "family"],
+    ["contacts", "cards", "family", "history"],
   );
   assert.ok(
     await p.locator(".home-workspace-cards").evaluate((el) => {
@@ -352,7 +353,14 @@ try {
         b = el
           .querySelector('[data-home-card="cards"]')
           .getBoundingClientRect();
-      return Math.abs(a.top - b.top) < 2 && b.left > a.left;
+      const family = el.children[2].getBoundingClientRect();
+      const history = el.children[3].getBoundingClientRect();
+      return (
+        Math.abs(a.top - b.top) < 2 &&
+        b.left > a.left &&
+        Math.abs(family.top - history.top) < 2 &&
+        history.left > family.left
+      );
     }),
   );
   assert.equal(
@@ -365,16 +373,14 @@ try {
   );
   await p.setViewportSize({ width: 390, height: 900 });
   assert.ok(
-    await p
-      .locator(".home-workspace-cards")
-      .evaluate(
-        (el) =>
-          Math.abs(
-            el.children[0].getBoundingClientRect().top -
-              el.children[1].getBoundingClientRect().top,
-          ) < 2,
-      ),
-    "Contacts and Cards stay paired on phones",
+    await p.locator(".home-workspace-cards").evaluate((el) =>
+      [0, 2].every((index) => {
+        const left = el.children[index].getBoundingClientRect();
+        const right = el.children[index + 1].getBoundingClientRect();
+        return Math.abs(left.top - right.top) < 2 && right.left > left.left;
+      }),
+    ),
+    "Both pairs of Home sections stay side by side on phones",
   );
   assert.equal(
     await p
@@ -384,6 +390,17 @@ try {
       ),
     1,
   );
+  await p
+    .locator('[data-home-card="history"]')
+    .getByRole("button", { name: "Family History", exact: true })
+    .click();
+  const familyHistory = p.getByRole("dialog", { name: "Family History" });
+  await familyHistory
+    .getByText("No family biographies have been archived yet.", { exact: true })
+    .waitFor();
+  await familyHistory
+    .getByRole("button", { name: "Close editor", exact: true })
+    .click();
   await p.setViewportSize({ width: 1440, height: 900 });
 
   assert.equal(

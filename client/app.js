@@ -17,6 +17,7 @@ import {
   homeSectionTitle,
   homeTopbar,
   hostHomeContent,
+  hostHomeWorkspaceCards,
   mainContent,
   memberName,
   pageHeader,
@@ -54,7 +55,6 @@ import {
 import {
   bindBrowseMenus,
   addressBookDescription,
-  addressBookHome,
   tool,
   toolContents,
   menu,
@@ -6354,11 +6354,9 @@ function applyLayoutDOM(event, role, target = $("#app")) {
       role === "host" ? "hostHome" : "guestHome",
     );
     if (role === "host" && hero && !state.adminMode) {
-      const cards = document.createElement("div");
-      cards.className = "home-workspace-cards";
-      cards.innerHTML = ui`${addressBookHome(button, "addresses", true, state.hostOnly)}<section class="panel" data-home-card="cards" aria-label="${H("Cards & Invites")}"><p>Create invitations, cards and reusable templates.</p>${button("cards", H(state.hostOnly ? "Cards & Invites" : "Open Cards & Invites"))}</section><section class="panel" data-home-card="family" aria-label="${H("Family Workspace")}"><p>Share lists, tasks, records and chores with your household.</p>${button("family-workspace", H(state.hostOnly ? "Family Workspace" : "Open Family Workspace"))}</section>`;
-      if (events) events.before(cards);
-      else hero.after(cards);
+      const workspace = hostHomeWorkspaceCards(state.hostOnly);
+      if (events) events.insertAdjacentHTML("beforebegin", workspace);
+      else hero.insertAdjacentHTML("afterend", workspace);
     }
   } else if (!role) {
     const panel = main.querySelector(".auth .panel"),
