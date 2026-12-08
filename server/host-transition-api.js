@@ -1,3 +1,4 @@
+import { familyOwner } from "./store-access.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { ensureHostRoster } from "./host-roster.js";
 import { createHash } from "node:crypto";
@@ -24,8 +25,7 @@ export function hostTransitionPlan(store) {
         house.id,
       );
       const owner =
-        store.one("SELECT owner FROM family_owners WHERE household=?", house.id)
-          ?.owner ||
+        familyOwner(store, house.id) ||
         store.one(
           "SELECT id FROM users WHERE household=? AND role='host'",
           house.id,

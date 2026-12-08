@@ -1,7 +1,9 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import {
   randomBytes,
   randomInt,
-  createHash,
   createHmac,
   createCipheriv,
   createDecipheriv,
@@ -9,15 +11,10 @@ import {
 } from "node:crypto";
 import { fail, text } from "./model.js";
 import { accessCandidates, accessFor } from "./guest-access.js";
-import {
-  guestRelations,
-  compareName,
-  identityFor,
-} from "./guest-identities.js";
+import { guestRelations, compareName } from "./guest-identities.js";
 import {
   privateIdentity,
   personalAccount,
-  recipientBlocked,
   profileForIdentity,
 } from "./personal-accounts.js";
 import { contactPhone } from "./features.js";
@@ -25,9 +22,7 @@ import { smsEnabled, sendText } from "./sms-provider.js";
 const PLATFORM = "platform",
   TTL = 10 * 60000,
   COOLDOWN = 60000;
-const digest = (value) =>
-  createHash("sha256").update(String(value)).digest("hex");
-const nonce = () => randomBytes(32).toString("base64url");
+const digest = (value) => sha256Hex(String(value));
 const validToken = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 function key(env) {
@@ -87,7 +82,7 @@ export function guestPrivateLink(
   return store.transaction(() => {
     let record = store.get("guest-private-link", identity, PLATFORM);
     if (!record || reset) {
-      const token = nonce();
+      const token = randomToken();
       record = store.put(
         "guest-private-link",
         identity,
@@ -250,7 +245,7 @@ export async function startGuestVerification(
   const p = proof(store, input),
     contact = verifiedGuestContact(store, p.identity);
   ready(store, env, contact);
-  const challenge = nonce(),
+  const challenge = randomToken(),
     code = String(randomInt(100000, 1000000)),
     at = now();
   store.transaction(() => {
@@ -374,10 +369,7 @@ export function completeGuestVerification(
       guest.deceased ||
       guest.parent ||
       identity !== current.identity ||
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        current.household,
-      ) ||
+      householdDeletionStarted(store, current.household) ||
       link?.version !== current.linkVersion ||
       contact?.stamp !== current.contactStamp ||
       digest(accessFor(store, guest, current.household).code) !==

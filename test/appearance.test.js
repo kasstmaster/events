@@ -7,6 +7,127 @@ import {
   resolveUI,
 } from "../public/ui-system.js";
 import { design } from "../server/model.js";
+import {
+  cardFields,
+  cardFieldLabels,
+  escapeCard,
+  newCard,
+  populateField,
+  renderCard,
+} from "../public/card-system.js";
+import { cardInput } from "../server/features.js";
+import {
+  C,
+  checkbox,
+  dialogBody,
+  dialogHeading,
+  field,
+  configureCopy,
+  escapeMarkup,
+  formError,
+  H,
+  ui,
+} from "../public/ui-runtime.js";
+
+test("every documented card field validates and resolves using saved field IDs", () => {
+  const context = {
+    household: { name: "Taylor Family" },
+    event: {
+      title: "Dinner",
+      description: "Bring a dish",
+      date: "2028-06-12",
+      time: "6:00 PM",
+      address: "12 Park St",
+      deadline: "2028-06-10",
+    },
+    recipient: {
+      name: "Jamie Lee",
+      householdName: "Lee Family",
+      first: "Jamie",
+      last: "Lee",
+      address: "24 Park St",
+      inviteCode: "0123",
+    },
+  };
+  const saved = cardInput({
+    ...newCard("All fields"),
+    elements: cardFields.map((field, index) => ({
+      ...newCard().elements[0],
+      id: String(index),
+      field,
+      ...(field === "qr" ? { width: 150, height: 150 } : {}),
+      text: "Custom content",
+      fallback: "Missing",
+    })),
+  });
+  assert.deepEqual(
+    saved.elements.map(({ field }) => field),
+    Object.keys(cardFieldLabels),
+  );
+  for (const element of saved.elements) {
+    const { field } = element;
+    if (!field.includes(".")) continue;
+    const [source, property] = field.split(".");
+    assert.equal(
+      populateField(element, context),
+      context[source][property],
+      field,
+    );
+    assert.equal(populateField(element, {}), "Missing", field);
+  }
+  assert.equal(populateField(saved.elements[0], context), "Custom content");
+  assert.match(
+    renderCard(saved, context, "/card-qr-example.svg"),
+    /data-qr-modules/,
+  );
+});
+
+test("shared markup escapes dynamic copy and card values and preserves the form alert", () => {
+  const input = `<"A&B's">`;
+  const escaped = "&lt;&quot;A&amp;B&#39;s&quot;&gt;";
+  assert.equal(escapeCard, escapeMarkup);
+  assert.equal(escapeMarkup(input), escaped);
+  assert.equal(escapeMarkup(null), "");
+  assert.equal(escapeMarkup(0), "0");
+  configureCopy({ copy: { Save: input } });
+  try {
+    assert.equal(H("Save"), escaped);
+    assert.equal(
+      ui`<button>${C("Save")}</button>${formError}`,
+      `<button>${escaped}</button><p class="form-error" role="alert"></p>`,
+    );
+  } finally {
+    configureCopy();
+  }
+});
+
+test("shared form and dialog markup preserves escaped values and control attributes", () => {
+  assert.match(
+    field("Name", "name", '<"Guest">'),
+    /value="&lt;&quot;Guest&quot;&gt;"/,
+  );
+  assert.equal(
+    checkbox("Include guest", "guest", {
+      checked: true,
+      value: "A&B",
+      extra: "required",
+    }),
+    '<label class="check"><input type="checkbox" name="guest" value="A&amp;B" checked required>Include guest</label>',
+  );
+  assert.equal(
+    checkbox("Include guests", "guests"),
+    '<label class="check"><input type="checkbox" name="guests">Include guests</label>',
+  );
+  assert.match(
+    dialogHeading(escapeMarkup("<Information>"), "Close"),
+    /id="dialog-title">&lt;Information&gt;<\/h2>.*aria-label="Close"/,
+  );
+  assert.equal(
+    dialogBody("<p>Information</p>"),
+    '<div class="dialog-body"><p>Information</p></div>',
+  );
+});
+
 test("legacy appearance maps deterministically before inheritance and category keys cover every legacy role", () => {
   const migrated = categoryDesign({
     textColor: "#112233",

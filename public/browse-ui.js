@@ -207,3 +207,32 @@ export function addressBookHome(
 ) {
   return ui`<section class="panel" data-home-card="contacts" aria-label="${H("Address Book")}">${addressBookDescription(canInvite, independent)}${button(action, H("Address Book"))}</section>`;
 }
+
+export function bindListReorder({ start, target, move, onError, effect }) {
+  let dragged = null;
+  document.addEventListener("dragstart", (event) => {
+    const id = start(event);
+    if (!id) return;
+    dragged = id;
+    event.dataTransfer.setData("text/plain", id);
+    if (effect) event.dataTransfer.effectAllowed = effect;
+  });
+  document.addEventListener("dragover", (event) => {
+    if (dragged && target(event.target)) event.preventDefault();
+  });
+  document.addEventListener("drop", async (event) => {
+    const destination = target(event.target);
+    if (!destination || !dragged) return;
+    event.preventDefault();
+    const id = dragged;
+    dragged = null;
+    try {
+      await move(id, destination);
+    } catch (error) {
+      onError(error.message);
+    }
+  });
+  document.addEventListener("dragend", () => {
+    dragged = null;
+  });
+}

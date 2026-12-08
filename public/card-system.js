@@ -1,22 +1,24 @@
+import { escapeMarkup as escapeCard } from "./ui-runtime.js";
 export const cardKinds = ["invitation", "thank-you", "holiday"];
-export const cardFields = [
-  "text",
-  "image",
-  "household.name",
-  "event.title",
-  "event.description",
-  "event.date",
-  "event.time",
-  "event.address",
-  "event.deadline",
-  "recipient.name",
-  "recipient.householdName",
-  "recipient.first",
-  "recipient.last",
-  "recipient.address",
-  "recipient.inviteCode",
-  "qr",
-];
+export const cardFieldLabels = {
+  text: "Custom text",
+  image: "Image",
+  "household.name": "Household name",
+  "event.title": "Event title",
+  "event.description": "Event description",
+  "event.date": "Event date",
+  "event.time": "Event time",
+  "event.address": "Event address",
+  "event.deadline": "RSVP deadline",
+  "recipient.name": "Recipient name",
+  "recipient.householdName": "Invitee household name",
+  "recipient.first": "Recipient first name",
+  "recipient.last": "Recipient last name",
+  "recipient.address": "Recipient address",
+  "recipient.inviteCode": "Invitee Household ID",
+  qr: "QR code",
+};
+export const cardFields = Object.keys(cardFieldLabels);
 export const cardFonts = [
   "Georgia",
   "system-ui",
@@ -24,14 +26,6 @@ export const cardFonts = [
   "Verdana",
   "Times New Roman",
 ];
-export const escapeCard = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 export function populateField(field, context) {
   if (field.field === "text") return field.text || "";
   const value = field.field
@@ -80,21 +74,39 @@ export function renderCard(card, context = {}, qr = "", idPrefix = "") {
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${card.width}" height="${card.height}" viewBox="0 0 ${card.width} ${card.height}" role="img" aria-label="${escapeCard(card.name)}"><rect width="100%" height="100%" fill="${card.color}"/>${background}${fields}</svg>`;
 }
-export async function cardPNG(svg, { width, height }) {
+export function downloadCardFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function drawCardPNG(
+  svg,
+  { width, height },
+  onBlob,
+  { fit = false } = {},
+) {
   const image = new Image();
   image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext("2d").drawImage(image, 0, 0);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob ? resolve(blob) : reject(new Error("Unable to export this card.")),
-      "image/png",
-    ),
-  );
+  const context = canvas.getContext("2d");
+  if (fit) context.drawImage(image, 0, 0, width, height);
+  else context.drawImage(image, 0, 0);
+  canvas.toBlob(onBlob, "image/png");
+}
+
+export function cardPNG(svg, size) {
+  return new Promise((resolve, reject) => {
+    drawCardPNG(svg, size, (blob) =>
+      blob ? resolve(blob) : reject(new Error("Unable to export this card.")),
+    ).catch(reject);
+  });
 }
 export function newCard(name = "Untitled card") {
   return {
@@ -175,25 +187,6 @@ export function cardTextLines(text, width, fontSize) {
   return lines;
 }
 
-export const cardFieldLabels = {
-  text: "Custom text",
-  image: "Image",
-  "household.name": "Household name",
-  "event.title": "Event title",
-  "event.description": "Event description",
-  "event.date": "Event date",
-  "event.time": "Event time",
-  "event.address": "Event address",
-  "event.deadline": "RSVP deadline",
-  "recipient.name": "Recipient name",
-  "recipient.householdName": "Invitee household name",
-  "recipient.first": "Recipient first name",
-  "recipient.last": "Recipient last name",
-  "recipient.address": "Recipient address",
-  "recipient.inviteCode": "Invitee Household ID",
-  qr: "QR code",
-};
-
 export function cardBounds(element) {
   const offset = ["qr", "image"].includes(element.field)
     ? 0
@@ -229,4 +222,18 @@ export function snapCardElement(element, canvas, tolerance = 12) {
     snap(bounds.left, bounds.width, canvas.width, "x") + bounds.offset;
   element.y = snap(bounds.top, bounds.height, canvas.height, "y");
   return guides;
+}
+
+export { escapeCard };
+
+export function printCardDocument(markup) {
+  const frame = document.createElement("iframe");
+  frame.className = "print-frame";
+  document.body.append(frame);
+  frame.contentDocument.open();
+  frame.contentDocument.write(markup);
+  frame.contentDocument.close();
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 60000);
 }

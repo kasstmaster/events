@@ -1,3 +1,4 @@
+import { cardFields, cardFieldLabels } from "/card-system.js";
 import { ingredientAllergens } from "./allergen-matching.js";
 import {
   bindEventConfirmations,
@@ -54,11 +55,11 @@ import {
 } from "/event-information.js";
 import {
   bindBrowseMenus,
+  bindListReorder,
   addressBookDescription,
   tool,
   toolContents,
   menu,
-  sorting,
   topbar,
   editorActions,
   contactIdentityFields,
@@ -73,7 +74,24 @@ import {
   familyHomeTopbar,
   familyTools,
 } from "/family-ui.js";
-import { ui, M, C, H, configureCopy } from "/ui-runtime.js";
+import {
+  ui,
+  M,
+  C,
+  H,
+  configureCopy,
+  escapeMarkup as escape,
+  formError,
+  readDataURL,
+  field,
+  area,
+  select,
+  dialogHeading,
+  dialogBody,
+  checkbox,
+  choiceInput,
+  radio,
+} from "/ui-runtime.js";
 import {
   resolveUI,
   order,
@@ -97,14 +115,6 @@ bindInformationEditor(document, {
     ),
 });
 const $ = (selector) => document.querySelector(selector);
-const escape = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 const contactByID = (id) =>
   state.data?.guests?.find((guest) => guest.id === id) ||
   state.data?.deceasedContacts?.find((guest) => guest.id === id);
@@ -179,13 +189,7 @@ async function originalImages(data) {
             const response = await fetch(value, { credentials: "same-origin" });
             if (!response.ok)
               throw new Error("The original image is unavailable.");
-            const blob = await response.blob();
-            return new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = () => reject(reader.error);
-              reader.readAsDataURL(blob);
-            });
+            return readDataURL(await response.blob());
           })(),
         );
       return reads.get(value);
@@ -231,12 +235,6 @@ async function api(path, { method = "GET", data, version } = {}) {
   }
   return result;
 }
-const field = (label, name, value = "", type = "text", extra = "") =>
-  ui`<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${M(extra)}></label>`;
-const area = (label, name, value = "", extra = "") =>
-  ui`<label>${label}<textarea aria-label="${label}" name="${name}" ${M(extra)}>${escape(value)}</textarea></label>`;
-const select = (label, name, options, value, extra = "") =>
-  ui`<label>${label}<select aria-label="${label}" name="${name}" ${extra}>${options.map(([key, label]) => ui`<option value="${escape(key)}" ${key === value ? "selected" : ""}>${escape(label)}</option>`).join("")}</select></label>`;
 function applyDesign(settings = {}, target = document.documentElement) {
   const defaults = {
     ...state.data?.defaults,
@@ -846,7 +844,7 @@ function setupPage() {
     return ui`<section class="auth panel"><h1>Setup is complete</h1><p>This site already has an administrator. Setup cannot replace the account.</p>${button("host-login", H("Host Login"), "", "")}</section>`;
   if (!setup.enabled)
     return ui`<section class="auth panel"><h1>Administrator setup</h1><p>The site owner must first add an encrypted <strong>ADMIN_SETUP_TOKEN</strong> secret to the <strong>events</strong> Worker in Cloudflare, then refresh this page.</p><p>Use a unique random token of 32–256 characters from a password manager. No installation or local server is needed.</p>${button("reload", H("Check again"), "", "")}</section>`;
-  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}<p class="form-error" role="alert"></p><button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
+  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
 }
 function subdomainField() {
   return (
@@ -906,11 +904,11 @@ function authPage(designTarget) {
   )
     return passwordless.page();
   if (state.view === "family-login" && household)
-    return ui`<section class="auth"><div class="panel"><h1>${escape(household.name)}</h1><h2>Family member sign-in</h2><form data-form="family-login">${field(H("Username"), "login", "", "text", 'required autocomplete="username"')}${field(H("Password"), "password", "", "password", 'required autocomplete="current-password"')}<p class="form-error" role="alert"></p><button>Sign in</button></form></div></section>`;
+    return ui`<section class="auth"><div class="panel"><h1>${escape(household.name)}</h1><h2>Family member sign-in</h2><form data-form="family-login">${field(H("Username"), "login", "", "text", 'required autocomplete="username"')}${field(H("Password"), "password", "", "password", 'required autocomplete="current-password"')}${formError}<button>Sign in</button></form></div></section>`;
   if (state.view !== "register" && state.view !== "family-login")
-    return ui`<section class="auth"><p class="eyebrow">${household ? escape(household.name) : C("Welcome to Gather")}</p>${household ? ui`<h1>INVITED YOU TO A NEW EVENT</h1>` : ui`<h1>Sign in</h1>`}<form data-form="unified-login">${field(H("Name, email or username"), "account", "", "text", 'required autocomplete="username" maxlength="200"')}${field(H("Password or Household ID"), "secret", "", "password", 'required autocomplete="current-password" maxlength="200"')}<div id="unified-suffix" hidden>${field(H("Suffix"), "suffix", "", "text", 'maxlength="30"')}</div><p class="form-error" role="alert"></p><button>${C("Sign in")}</button></form><div class="row">${button("username-recovery", H("Forgot username?"))}${button("register", H("Create your account"))}${household ? button("family-login", H("Family member sign-in")) : ""}</div></section>`;
+    return ui`<section class="auth"><p class="eyebrow">${household ? escape(household.name) : C("Welcome to Gather")}</p>${household ? ui`<h1>INVITED YOU TO A NEW EVENT</h1>` : ui`<h1>Sign in</h1>`}<form data-form="unified-login">${field(H("Name, email or username"), "account", "", "text", 'required autocomplete="username" maxlength="200"')}${field(H("Password or Household ID"), "secret", "", "password", 'required autocomplete="current-password" maxlength="200"')}<div id="unified-suffix" hidden>${field(H("Suffix"), "suffix", "", "text", 'maxlength="30"')}</div>${formError}<button>${C("Sign in")}</button></form><div class="row">${button("username-recovery", H("Forgot username?"))}${button("register", H("Create your account"))}${household ? button("family-login", H("Family member sign-in")) : ""}</div></section>`;
   const register = state.view === "register";
-  return ui`${household ? topbar({ back: "page-back" }) : ""}<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}<p class="form-error" role="alert"></p><button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p></section>`;
+  return ui`${household ? topbar({ back: "page-back" }) : ""}<section class="auth"><p class="eyebrow">A place for your people</p><h1>${register ? C("Make yourself at home.") : C("Good things begin together.")}</h1><div class="panel"><h2>${register ? C("Create your host account") : C("Host Login")}</h2><p class="muted">${register ? C("Registration is available only for administrator-approved email addresses. No emails will be sent.") : C("Plan a little. Gather a lot.")}</p><form data-form="${register ? "register" : "login"}">${field(H("Email address"), "email", "", "email", 'required autocomplete="username" maxlength="254"')}${field(H("Password"), "password", "", "password", `required minlength="12" maxlength="256" autocomplete="${register ? "new-password" : "current-password"}"`)}${register ? field(H("Family household name"), "name", "", "text", 'required maxlength="100" placeholder="Household name"') + subdomainField() + ui`<fieldset><legend>Already have a guest account? · optional</legend>${field(H("Existing private username"), "existingUsername", "", "text", 'autocomplete="off"')}${field(H("Existing Household ID"), "existingHouseholdId", "", "password", 'inputmode="numeric" maxlength="4" autocomplete="off"')}</fieldset>` + familyLogoChoice() : ""}${formError}<button>${register ? C("Create account") : C("Sign in")}</button></form></div><p class="small">${register ? C("Already registered?") : C("Approved to host?")} ${button(register ? "host-login" : "register", register ? C("Sign in") : C("Create your account"), "", "quiet")}</p></section>`;
 }
 function topActions(event) {
   if (state.settingsOpen && state.session?.role === "host")
@@ -933,7 +931,7 @@ function topActions(event) {
   return "";
 }
 function settingsPage() {
-  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}<p class="form-error" role="alert"></p>${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
+  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}${formError}${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
 }
 function patchHomeCollections() {
   const main = $("#main");
@@ -1387,7 +1385,7 @@ function render(target = $("#app"), example = false) {
   else if (role === "visitor" && recipientRSVPSteps.includes(state.view))
     content = recipientRSVPPage();
   else if (role && state.view === "rsvp-page")
-    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}<p class="form-error" role="alert"></p>${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
+    content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}${formError}${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -1417,7 +1415,7 @@ function render(target = $("#app"), example = false) {
   } else if (role === "admin" || (role === "host" && state.adminMode)) {
     content =
       state.view === "admin-approvals"
-        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}<p class="form-error" role="alert"></p><button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
+        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
         : state.view === "admin-hosts"
           ? ui`<section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
             hostAdmin.transitionPage() +
@@ -1475,7 +1473,7 @@ function render(target = $("#app"), example = false) {
     }
   }
   if (role === "admin" && state.session.platformAdmin && state.view === "home")
-    content += credentialInventory();
+    content += variableReferences();
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
@@ -1858,7 +1856,7 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
-  dialog.innerHTML = ui`<div class="dialog-head"><h2 id="dialog-title">${escape(title)}</h2>${button("close", "✕", 'aria-label="Close editor"', "quiet")}</div>${form ? ui`<form data-form="${form}">` : ""}<div class="dialog-body">${content}<p class="form-error" role="alert"></p></div>${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
+  dialog.innerHTML = ui`${dialogHeading(escape(title), H("Close editor"))}${form ? ui`<form data-form="${form}">` : ""}${dialogBody(content + formError)}${form && form !== "ui-settings" ? ui`${editorActions(save)}` : ""}${form ? "</form>" : ""}`;
   if (inline) {
     $("#main").append(dialog);
     if (!dialog.open) dialog.show();
@@ -1889,7 +1887,7 @@ const selectedEvent = () =>
     (e) => (e.invitationKey || e.id) === state.event,
   );
 function familyLogoChoice() {
-  return ui`<fieldset><legend>Family logo / icon</legend><label class="check"><input type="radio" name="logoChoice" value="request" checked>Ask Kassandra to create an icon for me</label><label class="check"><input type="radio" name="logoChoice" value="upload">Upload my own icon</label><div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
+  return ui`<fieldset><legend>Family logo / icon</legend>${radio(C("Ask Kassandra to create an icon for me"), "logoChoice", { value: "request", checked: true })}${radio(C("Upload my own icon"), "logoChoice", { value: "upload" })}<div data-logo-upload hidden>${field(H("Upload family logo / icon"), "registrationLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}</div></fieldset>`;
 }
 function householdDetailsFields(inline = false, iconOnly = false) {
   const household = state.data.household;
@@ -1902,11 +1900,11 @@ function householdDetailsFields(inline = false, iconOnly = false) {
         "householdTimezone",
         household.timezone || "UTC",
       );
-  const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo"><label class="check"><input type="checkbox" name="removeLogo">Remove family logo</label></div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
+  const icon = ui`${field(label("Family logo / icon"), "familyLogo", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<p>You can ask Kassandra to create a family logo for you. This appears when guests choose an event; event artwork is separate.</p>${household.logo ? ui`<div class="family-logo-options"><img class="family-logo-preview" src="${escape(household.logo)}" width="100" height="100" alt="Current family logo">${checkbox(C("Remove family logo"), "removeLogo")}</div>` : ui`<p class="small muted">No family logo has been saved.</p>`}`;
   return iconOnly
     ? icon
     : inline
-      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}<p class="form-error" role="alert"></p></div></section>`
+      ? ui`<section>${homeSectionTitle("Family household name", "settings-household-name-title", 3)}<div class="panel" data-household-name>${escape(household.name)}</div></section>${timezone ? ui`<div class="panel">${timezone}</div>` : ""}<section>${homeSectionTitle("Family logo / icon", "settings-household-icon-title", 3)}<div class="panel" data-household-icon>${icon}${formError}</div></section>`
       : ui`${icon}${timezone}`;
 }
 function householdDetails() {
@@ -2047,7 +2045,7 @@ function hostSettingsContent() {
           ["drink", C("Drinks")],
         ],
         "potluck",
-      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="form-error" role="alert"></p>${editorActions("Save dish", "settings-editor-cancel")}</form></div>`,
+      )}${field(H("Ingredients and allergens"), "ingredients", "", "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}${formError}${editorActions("Save dish", "settings-editor-cancel")}</form></div>`,
     };
   if (section === "password")
     return { title: "Change Password", content: hostAuth.accountPage(true) };
@@ -2055,7 +2053,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -2065,7 +2063,13 @@ function hostSettingsContent() {
   }
   return null;
 }
-function credentialInventory() {
+function variableReferences() {
+  const groups = [
+    ["Card elements", (field) => !field.includes(".")],
+    ["Host household", (field) => field.startsWith("household.")],
+    ["Event", (field) => field.startsWith("event.")],
+    ["Recipient", (field) => field.startsWith("recipient.")],
+  ];
   const locations = [
     [
       "GitHub token for AnyList sync",
@@ -2104,8 +2108,16 @@ function credentialInventory() {
       "The email provider’s API key settings and the events Worker’s Variables and Secrets, when configured.",
     ],
     [
-      "Twilio authentication token",
-      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured.",
+      "Firebase Admin signing key",
+      "The Firebase service account and the events Worker’s Variables and Secrets, when configured for host account administration.",
+    ],
+    [
+      "Legacy private guest link encryption key",
+      "The events Worker’s Variables and Secrets, when the legacy private guest link flow is configured.",
+    ],
+    [
+      "Legacy Twilio authentication token",
+      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured for legacy authentication.",
     ],
     [
       "Temporary administrator setup token",
@@ -2116,7 +2128,19 @@ function credentialInventory() {
       "GitHub creates this for each workflow run. Review its permissions in the workflow configuration.",
     ],
   ];
-  return ui`<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
+  const fields = ui`<details class="panel"><summary>${C("Variable References")}</summary><p>${C("Add fields from the card editor palette. Event and recipient fields use the selected event and recipient, with the field’s fallback when that information is unavailable.")}</p><p>${C("The Invitee Household ID uses the recipient’s invitation code when available. A QR code uses the link for the card’s context. Custom text and images are supplied in the editor.")}</p>${groups
+    .map(
+      ([title, includes]) =>
+        ui`<h3>${C(title)}</h3><dl>${cardFields
+          .filter(includes)
+          .map(
+            (field) =>
+              ui`<dt>${C(cardFieldLabels[field])}</dt><dd><code>${escape(field)}</code></dd>`,
+          )
+          .join("")}</dl>`,
+    )
+    .join("")}</details>`;
+  return ui`${fields}<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
 }
 function inlineHouseholdDetails() {
   if (
@@ -2131,7 +2155,7 @@ function inlineHouseholdDetails() {
   if (!hasEmbeddedHostSettings() && state.settingsEvent && !event) return "";
   if (event) {
     state.editingEvent = event;
-    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}<p class="form-error" role="alert"></p>${state.settingsOpen ? "" : editorActions("Save event", "settings-editor-cancel")}</form></section>`;
+    return ui`<section class="settings-details" aria-labelledby="settings-section-title" tabindex="-1">${eventContainerTitle(eventSettingsSections.find(([id]) => id === state.settingsSection)?.[1] || "Event Details", 'id="settings-section-title"')}<form class="inline-event-details" data-form="event" data-version="${event.version}" data-event="${event.id}">${eventDetailsFields(event, true, state.settingsSection, true)}${formError}${state.settingsOpen ? "" : editorActions("Save event", "settings-editor-cancel")}</form></section>`;
   }
   if (state.hostOnly) return "";
   const members =
@@ -2206,12 +2230,12 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`<label class="check"><input type="checkbox" name="plusOne" ${guest.plusOne ? "checked" : ""}>+1 guest</label>` : ""}`;
+  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`${checkbox(C("+1 guest"), "plusOne", { checked: guest.plusOne })}` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="deceased" ${guest.deceased ? "checked" : ""}>Deceased</label>` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div><p class="form-error" role="alert"></p>${editorActions("Save", "guest-cancel")}</form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -2367,7 +2391,7 @@ function openContactEventPicker() {
   );
   modal(
     C("Select an Event"),
-    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`<label class="check"><input type="checkbox" data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}" ${contactEventSelection.has(event.id) ? "checked" : ""}>${escape(event.title)}</label>`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div>${!contactUninvite && adults.length ? ui`<fieldset><legend>${C("Allow a plus one")}</legend>${adults.map((guest) => ui`<label class="check"><input type="checkbox" data-invite-plus-one value="${escape(guest.id)}">${escape(fullName(guest))}</label>`).join("")}</fieldset>` : ""}<p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
+    ui`<div class="contact-event-options">${state.data.events.map((event) => ui`${checkbox(escape(event.title), null, { checked: contactEventSelection.has(event.id), extra: `data-contact-event="${escape(event.id)}" aria-label="${H("Event")} ${escape(event.title)}"` })}`).join("") || ui`<p>${C("Create an event from Home first.")}</p>`}</div>${!contactUninvite && adults.length ? ui`<fieldset><legend>${C("Allow a plus one")}</legend>${adults.map((guest) => ui`${checkbox(escape(fullName(guest)), null, { value: guest.id, extra: "data-invite-plus-one" })}`).join("")}</fieldset>` : ""}<p role="alert">${escape(contactInviteError)}</p><div class="row">${button("contacts-invite-apply", H("Confirm"), !contactEventSelection.size ? "disabled" : "")}${button("contacts-invite-cancel", H("Cancel"))}</div>`,
     "",
     C("Save"),
     true,
@@ -2398,7 +2422,24 @@ function addressBookHouseholdHeader({
   const selected = targets
     ? members.filter(({ id }) => targets.has(id)).length
     : 0;
-  return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${selection && members.length ? ui`<label class="check contact-household-select">${C("Select all in household")}<input type="checkbox" ${selection} ${selected === members.length ? "checked" : ""} ${selected && selected < members.length ? "data-partial" : ""} ${contactInviteSaving ? "disabled" : ""}></label>` : ""}</li>`;
+  return ui`<li class="browse-category" ${attributes}><div class="address-title-row"><div class="address-title-content">${title}${code ? ui`<span class="address-guest-id">${C("Household ID")} · <code>${escape(code)}</code></span>` : ""}</div>${controls}</div>${lines ? ui`<small class="contact-mailing-address">${escape(lines)}</small>` : ""}${extra}${
+    selection && members.length
+      ? ui`<label class="check contact-household-select">${C("Select all in household")}${choiceInput(
+          "checkbox",
+          null,
+          {
+            checked: selected === members.length,
+            extra: [
+              selection,
+              selected && selected < members.length ? "data-partial" : "",
+              contactInviteSaving ? "disabled" : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          },
+        )}</label>`
+      : ""
+  }</li>`;
 }
 function addressBookPerson(
   person,
@@ -2428,7 +2469,7 @@ function addressBookFamilyMembers() {
   );
 }
 function contactSelectionCheckbox(person, selected) {
-  return ui`<label class="check"><input type="checkbox" data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}" ${selected ? "checked" : ""} ${contactInviteSaving ? "disabled" : ""}></label>`;
+  return ui`${checkbox("", null, { checked: selected, extra: `data-contact-invite="${person.id}" aria-label="${H("Select")} ${escape(fullName(person))}"  ${contactInviteSaving ? "disabled" : ""}` })}`;
 }
 function addressBookFamily(invitationEvent) {
   if (!state.hostOnly || !canManageHouseholdMembers() || state.eventInviteDraft)
@@ -2901,11 +2942,11 @@ function eventDetailsFields(e, existing = true, section = "", grouped = false) {
   const secondaryInformation = ui`<details><summary>Edit second information container</summary>${field(H("Second information title (optional)"), "secondaryInformationTitle", e.secondaryInformationTitle || "", "text", 'maxlength="160"')}${informationEditor(e.secondaryInformation, "Second information text (optional)", false, true)}</details>`;
   const deadline = field(H("RSVP deadline"), "deadline", e.deadline, "date");
   const dateAndLocation = ui`<div class="form-grid">${field(H("Date"), "date", e.date, "date")}${field(H("Time · numbers or words"), "time", e.time, "text", 'maxlength="100" placeholder="Two O’Clock in the Afternoon"')}${grouped ? "" : deadline}</div>${area(H("Event address"), "eventAddress", e.address, 'maxlength="500"')}`;
-  const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div><label class="check"><input type="checkbox" name="hideGuestTotals" ${e.hideGuestTotals ? "checked" : ""}>${C("Hide invited and attending totals from guests")}</label>`;
+  const rsvp = ui`<div data-rsvp-confirmation>${informationEditor(popupRuns(e.rsvpConfirmation), "RSVP confirmation message (optional)", true)}</div>${checkbox(C("Hide invited and attending totals from guests"), "hideGuestTotals", { checked: e.hideGuestTotals })}`;
   const photos = ui`${field(H("Photo / video upload link (optional)"), "uploadURL", e.uploadURL || "", "url", 'maxlength="2048" placeholder="https://…"')}<p class="small muted">Use Dropbox File Requests, Google Drive, OneDrive, or another sharing service. Configure upload permissions at that destination. Clear the link to remove the guest upload button.</p>${field(H("Photo / video viewing link (optional)"), "viewURL", e.viewURL || "", "url", 'maxlength="2048" placeholder="https://…"')}`;
-  const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input type="checkbox" name="removeIcon">Remove current image</label>${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
+  const artwork = ui`${field(H("Event artwork / image"), "iconUpload", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${checkbox(C("Remove current image"), "removeIcon")}${select(H("Invitation template"), "template", [["", C("Simple invitation")], ...state.templates.map((t) => [t.id, t.name])], e.template || "")}`;
   const registries = ui`<p class="small muted">Guest buttons appear directly below RSVP, in this order.</p><div id="registry-rows">${(e.registries || []).map(registryRow).join("")}</div>${button("add-registry", H("＋ Add registry"))}`;
-  const menuOptions = ui`<label class="check"><input type="checkbox" name="customItemsEnabled" ${e.customItemsEnabled ? "checked" : ""}>Allow guests to enter custom menu items</label><label class="check"><input type="checkbox" name="requireMenuSelectionForCustomItems" ${e.requireMenuSelectionForCustomItems ? "checked" : ""}>Require a menu item before guests can add custom items</label><label class="check"><input type="checkbox" name="saveCustomItems" ${e.saveCustomItems ? "checked" : ""}>Save custom items to future menus</label><div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
+  const menuOptions = ui`${checkbox(C("Allow guests to enter custom menu items"), "customItemsEnabled", { checked: e.customItemsEnabled })}${checkbox(C("Require a menu item before guests can add custom items"), "requireMenuSelectionForCustomItems", { checked: e.requireMenuSelectionForCustomItems })}${checkbox(C("Save custom items to future menus"), "saveCustomItems", { checked: e.saveCustomItems })}<div class="row">${select(H("Copy menu from"), "copyMenu", [["", C("Choose a past event")], ...state.data.events.filter((p) => p.id !== e.id).map((p) => [p.id, p.title])], "")}${button("copy-menu", H("Copy items"))}</div>`;
   const templates = ui`${select(H("Table template"), "tableTemplate", [["", C("New table template")], ...(state.data.tableTemplates || []).map((t) => [t.id, t.name])], "")}${field(H("Table template name"), "tableTemplateName", "", "text", 'maxlength="160"')}<div class="row">${button("table-template-apply", H("Apply Table Template"))}${button("table-template-save", H("Review Table Template"))}${button("table-template-delete", H("Delete Table Template"))}</div><p class="small">Applying a template adds items to this draft. Save the event to keep them. Existing menu items and guest claims stay unchanged.</p>`;
   const pastDishes = dishesFromMenus();
   const addPastDish = pastDishes.length
@@ -2968,7 +3009,7 @@ function recipientFamilyMember(person = {}) {
 }
 function recipientFamilyPage() {
   const family = state.visitor.family;
-  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}<p class="form-error" role="alert"></p>${editorActions("Save family information", "recipient-family-cancel")}</form></section>`;
+  return ui`${topbar({ title: C("Update family information"), back: "recipient-family-cancel" })}<section class="panel"><h1>${C("Update family information")}</h1><p>${C("Changes go to the host’s Address Book. Enter one allergen or dish per line.")}</p><form data-form="recipient-family"><div data-recipient-family-members>${family.members.map(recipientFamilyMember).join("")}</div>${button("recipient-family-add", H("Add family member"))}${area(H("Household address"), "familyAddress", family.address || "", 'maxlength="500" autocomplete="street-address"')}${formError}${editorActions("Save family information", "recipient-family-cancel")}</form></section>`;
 }
 function rsvpAllergyNotice(event) {
   const allergies = event.foodAllergies || { ingredients: [], dishes: [] };
@@ -3067,16 +3108,16 @@ function recipientRSVPPage() {
             ]
               .map(
                 ([choice, label]) =>
-                  ui`<label class="check"><input type="checkbox" data-rsvp-choice="${escape(member.id)}" value="${choice}" ${response === choice ? "checked" : ""}>${C(label)}</label>`,
+                  ui`${checkbox(C(label), null, { value: choice, checked: response === choice, extra: `data-rsvp-choice="${escape(member.id)}"` })}`,
               )
               .join("")}</div></div>`;
           })
           .join("")}</fieldset>`
       : step === 1
         ? finalStep === 1
-          ? ui`<form data-form="rsvp">${allergyNotice}<input type="hidden" name="customItems" value="${escape(draft.customItems)}"><p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`
+          ? ui`<form data-form="rsvp">${allergyNotice}<input type="hidden" name="customItems" value="${escape(draft.customItems)}">${formError}${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`
           : allergyNotice
-        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}<p class="form-error" role="alert"></p>${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`;
+        : ui`<form data-form="rsvp">${rsvpMenuFields(event, false, draft)}${formError}${editorActions("Save RSVP", "recipient-rsvp-cancel")}</form>`;
   return ui`${topbar({ title: C(title), back: "recipient-rsvp-back" })}<section class="panel" id="recipient-rsvp"><h1 id="recipient-rsvp-title" tabindex="-1">${C(title)}</h1>${eventHouseholdID(event.householdID)}${content}${step < finalStep ? ui`<div class="row">${button("recipient-rsvp-next", H("Continue"))}${button("recipient-rsvp-cancel", H("Cancel"))}</div>` : ""}</section>`;
 }
 function rsvp(event = selectedEvent(), manual = false) {
@@ -3302,12 +3343,7 @@ async function fileData(input) {
   return readImageData(file);
 }
 function readImageData(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read that image."));
-    reader.readAsDataURL(file);
-  });
+  return readDataURL(file, () => new Error("Could not read that image."));
 }
 async function saved(message) {
   const editor = $("#editor"),
@@ -4209,9 +4245,9 @@ async function runAction(target) {
         )
           await ensureWorkspace();
         if (state.view !== "admin-hosts") return;
-        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`<label class="check"><input type="checkbox" name="confirmRetirement" required>${C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor.")}</label>` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
+        fields = ui`<p>${C("Your successor can accept immediately. As predecessor, you keep administrator access and can revoke their privileges through your expiration date.")}</p>${select(H("Contact household"), "contact", [["", C("Choose a registered host directly")], ...(state.data.addresses || []).map((address) => [address.id, address.label])], handoff?.contact || "")}${select(H("Registered successor"), "successor", [["", C("Choose a registered host")], ...hosts.map((host) => [host.id, [host.householdName, host.email].filter(Boolean).join(" · ")])], "", "required")}${field(H("Confirm successor email"), "confirmEmail", "", "email", "required")}${field(H("Predecessor expiration date"), "date", handoff?.date || "", "date", "required")}${field(H("Time zone"), "timeZone", handoff?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", "text", "required")}${state.session.role === "host" ? ui`${checkbox(C("I authorize permanent deletion of my household and its history after my expiration date, once my successor accepts. My family biography, address history, family names and relationships, and event titles, dates and locations will be preserved for my successor."), "confirmRetirement", { extra: "required" })}` : ui`<p>${C("Your administrator sign-in will be deleted after your expiration date once your successor accepts.")}</p>`}`;
       } else if (accepting) {
-        fields = ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p><p>${C("After accepting, you can name your own successor when you are ready. Your predecessor keeps access and can revoke yours through their expiration date.")}</p><label class="check"><input type="checkbox" required>${C("I confirm my predecessor can no longer manage Gather because of illness or death.")}</label>`;
+        fields = ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p><p>${C("After accepting, you can name your own successor when you are ready. Your predecessor keeps access and can revoke yours through their expiration date.")}</p>${checkbox(C("I confirm my predecessor can no longer manage Gather because of illness or death."), null, { extra: "required" })}`;
       }
       const title = scheduling
         ? "Schedule succession"
@@ -5595,27 +5631,13 @@ document.addEventListener("change", (event) => {
       event.target.checked,
     );
 });
-let draggedContact = null;
-document.addEventListener("dragstart", (event) => {
-  const row = event.target.closest("[data-contact-row]");
-  if (row) {
-    draggedContact = row.dataset.contactRow;
-    event.dataTransfer.setData("text/plain", draggedContact);
-  }
-});
-document.addEventListener("dragover", (event) => {
-  if (draggedContact && event.target.closest("[data-contact-row]"))
-    event.preventDefault();
-});
-document.addEventListener("drop", (event) => {
-  const row = event.target.closest("[data-contact-row]");
-  if (!row || !draggedContact) return;
-  event.preventDefault();
-  const key = draggedContact;
-  draggedContact = null;
-  moveContact(key, 0, row.dataset.contactRow).catch((error) =>
-    notify(error.message),
-  );
+const contactDragID = (node) =>
+  node.closest("[data-contact-row]")?.dataset.contactRow;
+bindListReorder({
+  start: (event) => contactDragID(event.target),
+  target: contactDragID,
+  move: (id, destination) => moveContact(id, 0, destination),
+  onError: notify,
 });
 const guestAddresses = addressPicker({
   state,

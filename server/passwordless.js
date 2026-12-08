@@ -1,3 +1,6 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { validHostSession } from "./host-signup.js";
 import {
   firebaseEnabled,
@@ -9,13 +12,8 @@ import {
   refreshDeviceSession,
   deleteDeviceSessions,
 } from "./device-sessions.js";
-import {
-  membership,
-  workspaceId,
-  centralPerson,
-} from "./central-membership.js";
+import { membership, workspaceId } from "./central-membership.js";
 import { platformAdministrator } from "./platform-access.js";
-import { randomBytes, createHash } from "node:crypto";
 import { fail, checkPassword } from "./model.js";
 import { contactPhone } from "./features.js";
 import { compareName, guestRelations } from "./guest-identities.js";
@@ -36,9 +34,7 @@ import {
 export { GATHER_ORIGIN, passwordlessEnabled, universalEnabled };
 const P = "platform",
   TTL = 600000;
-const nonce = () => randomBytes(32).toString("base64url");
-export const authHash = (value) =>
-  createHash("sha256").update(String(value)).digest("hex");
+export const authHash = (value) => sha256Hex(String(value));
 const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 export function activeEntry(store, label, hosts) {
@@ -115,13 +111,7 @@ export function subjects(store) {
       const household =
         host?.household ||
         (centralApproved ? profile.sourceHousehold : relation?.household);
-      if (
-        store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          household || "",
-        )
-      )
-        continue;
+      if (householdDeletionStarted(store, household || "")) continue;
       const verified = verifiedGuestContact(store, person.identity);
       const centralUser =
         (host?.id || family?.id) &&
@@ -319,7 +309,7 @@ export async function startPasswordless(
   );
   const subject =
     first.trim() && phone && candidates.length === 1 ? candidates[0] : null;
-  const challenge = nonce(),
+  const challenge = randomToken(),
     verified = subject && passwordlessContact(store, subject);
   let send = false;
   store.transaction(() => {
@@ -386,7 +376,7 @@ export async function runPasswordlessMessages(
     .list("passwordless-challenge", P)
     .filter((r) => r.state === "queued")
     .slice(0, 20)) {
-    const token = nonce();
+    const token = randomToken();
     const attempt = store.transaction(() => {
       const row = store.get("passwordless-challenge", pending.id, P),
         subject = row && subjectByKey(store, row.subject),
@@ -652,7 +642,7 @@ export async function passwordlessAPI(ctx) {
     if (firebaseEnabled(env) && env.LEGACY_SMS_FALLBACK_APPROVED !== "true")
       fail(404, "Page not found.");
     const input = await body(req),
-      secret = valid(binding) ? binding : nonce();
+      secret = valid(binding) ? binding : randomToken();
     const entry = input.entry
       ? activeEntry(store, input.entry, householdHosts)
       : null;

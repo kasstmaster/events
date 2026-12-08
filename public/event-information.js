@@ -1,14 +1,6 @@
 import { fontOptions, order } from "./ui-system.js";
-import { C, ui } from "./ui-runtime.js";
+import { C, ui, escapeMarkup as escape } from "./ui-runtime.js";
 // Store bounded text runs, never arbitrary HTML. Shared by server and browser.
-const escape = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
 export function informationLink(value) {
   let source = String(value || "").trim();
   if (/^[^\s@:]+@[^\s@]+\.[^\s@]+$/.test(source)) source = "mailto:" + source;
@@ -559,8 +551,43 @@ export function bindInformationEditor(
     setOptions(null);
   });
   doc.defaultView.addEventListener("resize", refreshToolbar);
-  doc.addEventListener("focusin", updateToolbar);
-  doc.addEventListener("pointerdown", updateToolbar, true);
+  // Removing the toolbar may shift the control being pressed. Keep it in
+  // place until the browser has resolved the click target.
+  let pointerInteraction = false;
+  doc.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointerInteraction = true;
+      if (event.target.closest?.("[data-rich-text-input]"))
+        updateToolbar(event);
+    },
+    true,
+  );
+  doc.addEventListener(
+    "click",
+    (event) => {
+      pointerInteraction = false;
+      updateToolbar(event);
+    },
+    true,
+  );
+  doc.addEventListener(
+    "pointercancel",
+    () => {
+      pointerInteraction = false;
+    },
+    true,
+  );
+  doc.addEventListener(
+    "keydown",
+    () => {
+      pointerInteraction = false;
+    },
+    true,
+  );
+  doc.addEventListener("focusin", (event) => {
+    if (!pointerInteraction) updateToolbar(event);
+  });
   const observer = new MutationObserver(() => {
     if (
       activeField &&
@@ -591,6 +618,18 @@ export function bindInformationEditor(
     const range = selectedRange(editor);
     if (range) ranges.set(editor, range);
   };
+  function restoreSelection(editor) {
+    const liveRange = selectedRange(editor);
+    const range =
+      liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);
+    editor.focus();
+    if (range && editor.contains(range.commonAncestorContainer)) {
+      const selection = doc.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    return range;
+  }
   const images = new WeakMap();
   const editorFor = (field) =>
     field.querySelector(":scope > [data-rich-text-input]");
@@ -999,15 +1038,7 @@ export function bindInformationEditor(
         return;
       }
     }
-    const liveRange = selectedRange(editor);
-    const range =
-      liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);
-    editor.focus();
-    if (range && editor.contains(range.commonAncestorContainer)) {
-      const selection = doc.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
+    const range = restoreSelection(editor);
     if (action === "cancel-link") {
       controls.hidden = true;
       return;
@@ -1072,15 +1103,7 @@ export function bindInformationEditor(
     const field = fieldFor(control);
     if (!field) return;
     const editor = editorFor(field);
-    const liveRange = selectedRange(editor);
-    const range =
-      liveRange && !liveRange.collapsed ? liveRange : ranges.get(editor);
-    editor.focus();
-    if (range && editor.contains(range.commonAncestorContainer)) {
-      const selection = doc.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
+    restoreSelection(editor);
     if (control.dataset.informationFormat === "fontSize") {
       const active = selectedRange(editor);
       const size = Number(control.value);

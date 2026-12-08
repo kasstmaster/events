@@ -1,17 +1,14 @@
 import { topbar, tool, editorToolbar, editorActions } from "/browse-ui.js";
-import { ui, M, C, H } from "/ui-runtime.js";
-import {
-  layouts,
-  roleDefaults,
-  layoutLabels,
-  viewLabels,
-} from "./ui-system.js";
+import { ui, M, C, H, formError, checkbox } from "/ui-runtime.js";
+import { layouts, roleDefaults, viewLabels } from "./ui-system.js";
 import {
   newCard,
   cardFields,
   cardFonts,
   renderCard,
   cardPNG,
+  downloadCardFile,
+  printCardDocument,
   cardTextLines,
   populateField,
   cardFieldLabels,
@@ -683,7 +680,7 @@ export function featureTools(ctx) {
   }
   function cardEditorPage() {
     const card = editingCard;
-    return ui`${editorActions("Save", "card-editor-back", "card-save")}<form id="card-editor-form" data-form="card" class="card-editor-page"><p class="form-error" role="alert"></p><p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
+    return ui`${editorActions("Save", "card-editor-back", "card-save")}<form id="card-editor-form" data-form="card" class="card-editor-page">${formError}<p>Select a field to edit. Drag or use arrow keys to move it.</p><div class="card-workspace"><aside class="card-variable-panel" aria-label="Card editing options"><h2>${C("Variables")}</h2><div class="card-option-actions" role="toolbar" aria-label="${H("Card actions")}"></div><div class="card-variable-list">${cardFields.map((key) => ui`<button type="button" draggable="true" data-card-variable="${key}" data-action="add-card-variable" data-id="${key}">${C(cardFieldLabels[key])}</button>`).join("")}</div><div class="card-controls"><div class="row">${button("card-design-switch", H(editingRSVP ? "Edit main invitation" : invitationDraft.rsvpCard ? "Edit RSVP card" : "Add RSVP card"))}${invitationDraft.rsvpCard ? button("card-design-remove", H("Remove RSVP design")) : ""}</div>${select(
       H("Selected item"),
       "cardSelected",
       card.elements.map((e, index) => [
@@ -700,7 +697,7 @@ export function featureTools(ctx) {
         ["holiday", C("Holiday")],
       ],
       card.kind,
-    )}${role() === "host" && !editingRSVP ? `${select(H("Populate from event"), "cardEvent", options(), card.event || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}<label class="check"><input name="removeCardBackground" type="checkbox">Remove background artwork</label>${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div><label class="check"><input name="includeQR" type="checkbox" ${card.includeQR ? "checked" : ""}>Include QR code</label>${role() === "host" && !editingRSVP ? ui`<label class="check"><input name="savePrivateTemplate" type="checkbox" ${saveAsPrivate ? "checked" : ""}>Save as a reusable private template</label><label class="check"><input name="publishCardTemplate" type="checkbox" ${shareTemplate ? "checked" : ""}>Share template with other hosts</label>` : ""}<div id="card-fields">${card.elements
+    )}${role() === "host" && !editingRSVP ? `${select(H("Populate from event"), "cardEvent", options(), card.event || "")}${select(H("Recipient"), "cardRecipient", [["", C("No recipient")], ...cardOptions()], card.recipient || "")}` : ""}${field(H("Background artwork"), "cardBackground", "", "file", 'accept="image/png,image/jpeg,image/webp"')}${checkbox(C("Remove background artwork"), "removeCardBackground")}${field(H("Card background color"), "cardColor", card.color, "color")}<div class="form-grid">${field(H("Canvas width"), "cardWidth", card.width, "number", 'min="300" max="2400"')}${field(H("Canvas height"), "cardHeight", card.height, "number", 'min="300" max="2400"')}</div>${checkbox(C("Include QR code"), "includeQR", { checked: card.includeQR })}${role() === "host" && !editingRSVP ? ui`${checkbox(C("Save as a reusable private template"), "savePrivateTemplate", { checked: saveAsPrivate })}${checkbox(C("Share template with other hosts"), "publishCardTemplate", { checked: shareTemplate })}` : ""}<div id="card-fields">${card.elements
       .map(
         (e, index) =>
           ui`<fieldset data-card-index="${index}" ${index === selectedCardField ? "" : "hidden"}><legend>Field ${index + 1}</legend>${select(
@@ -708,7 +705,7 @@ export function featureTools(ctx) {
             "field",
             cardFields.map((f) => [f, C(cardFieldLabels[f])]),
             e.field,
-          )}${e.field === "image" ? field(H("Positioned image"), "positionedImage", "", "file", 'accept="image/png,image/jpeg,image/webp"') : ""}${!editingRSVP ? ui`<label class="check"><input name="whenNoRSVP" type="checkbox" ${e.whenNoRSVP ? "checked" : ""}>Show only without the separate RSVP card</label>` : ""}${e.field === "qr" ? ui`<label class="check"><input name="qrTransparent" type="checkbox" ${e.qrTransparent ? "checked" : ""}>Transparent QR background</label>${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? ui`<p class="small">${C("Example QR for template layout.")}</p>` : state.hostOnly && !card.event ? ui`<p class="small">${C("Choose an event to include its QR code on exported cards.")}</p>` : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
+          )}${e.field === "image" ? field(H("Positioned image"), "positionedImage", "", "file", 'accept="image/png,image/jpeg,image/webp"') : ""}${!editingRSVP ? ui`${checkbox(C("Show only without the separate RSVP card"), "whenNoRSVP", { checked: e.whenNoRSVP })}` : ""}${e.field === "qr" ? ui`${checkbox(C("Transparent QR background"), "qrTransparent", { checked: e.qrTransparent })}${button("add-qr-text", H("Add text above QR"), `data-index="${index}"`, "quiet")}${role() === "admin" ? ui`<p class="small">${C("Example QR for template layout.")}</p>` : state.hostOnly && !card.event ? ui`<p class="small">${C("Choose an event to include its QR code on exported cards.")}</p>` : ""}` : ""}${area(H("Text / fallback"), "fieldText", e.field === "text" ? e.text : e.fallback)}<div class="form-grid">${["x", "y", "width", "height", "fontSize"].map((k) => field(C({ x: "Horizontal position", y: "Vertical position", width: "Box width", height: "Box height", fontSize: "Text size" }[k]), k, e[k], "number", `min="${k === "fontSize" ? 8 : 0}" max="2400" step="any"`)).join("")}${field(e.field === "qr" ? H("QR color") : H("Text color"), "color", e.field === "qr" ? e.qrColor || "#000000" : e.color, "color")}${select(
             H("Font"),
             "font",
             cardFonts.map((f) => [f, f]),
@@ -722,7 +719,7 @@ export function featureTools(ctx) {
               ["right", C("Right")],
             ],
             e.align,
-          )}</div><label class="check"><input name="bold" type="checkbox" ${e.bold ? "checked" : ""}>Bold</label>${button("remove-card-field", H("Remove field"), `data-index="${index}"`, "quiet")}</fieldset>`,
+          )}</div>${checkbox(C("Bold"), "bold", { checked: e.bold })}${button("remove-card-field", H("Remove field"), `data-index="${index}"`, "quiet")}</fieldset>`,
       )
       .join(
         "",
@@ -965,13 +962,10 @@ export function featureTools(ctx) {
     return renderCard(card, context, qr);
   }
   function downloadBlob(blob, extension) {
-    const url = URL.createObjectURL(blob),
-      a = document.createElement("a");
-    a.href = url;
-    a.download =
-      editingCard.name.replace(/[^a-z0-9-]/gi, "-") + "." + extension;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCardFile(
+      blob,
+      editingCard.name.replace(/[^a-z0-9-]/gi, "-") + "." + extension,
+    );
   }
   async function download() {
     downloadBlob(new Blob([await cardSVG()], { type: "image/svg+xml" }), "svg");
@@ -990,11 +984,7 @@ export function featureTools(ctx) {
           Number(document.querySelector("[name=printQuantity]")?.value || 1),
         ),
       );
-    const frame = document.createElement("iframe");
-    frame.className = "print-frame";
-    document.body.append(frame);
-    frame.contentDocument.open();
-    frame.contentDocument.write(
+    printCardDocument(
       M(
         "<!doctype html><title>Print cards</title><style>@page{margin:10mm}.copy{break-after:page;display:grid;place-items:center;height:90vh}.copy:last-child{break-after:auto}svg{max-width:100%;max-height:100%}</style>",
       ) +
@@ -1003,10 +993,6 @@ export function featureTools(ctx) {
           () => ui`<div class="copy">${svg}</div>`,
         ).join(""),
     );
-    frame.contentDocument.close();
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
-    setTimeout(() => frame.remove(), 60000);
   }
   async function deletion(key) {
     const summary = await api(`/api/admin/hosts/${key}/deletion`);

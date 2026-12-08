@@ -1,5 +1,6 @@
+import { sha256Hex } from "./digests.js";
 import { hostOnlyMode } from "./host-model.js";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fail, id } from "./model.js";
 import {
   publicInvitationsEnabled,
@@ -9,7 +10,6 @@ import {
 } from "./public-invitations.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { auditAccount } from "./account-management.js";
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 export async function recipientManagementAPI(ctx) {
   const {
     path,
@@ -57,7 +57,7 @@ export async function recipientManagementAPI(ctx) {
         fail(409, "Recipient access changed. Review the current ID.");
       const old = store.get(
         "invitation-household-index",
-        hash(row.code.replaceAll("-", "")),
+        sha256Hex(row.code.replaceAll("-", "")),
         household,
       );
       if (old)
@@ -93,7 +93,7 @@ export async function recipientManagementAPI(ctx) {
       if (!next.revoked)
         store.put(
           "invitation-household-index",
-          hash(code.replaceAll("-", "")),
+          sha256Hex(code.replaceAll("-", "")),
           household,
           { group: row.id },
         );

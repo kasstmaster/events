@@ -1,5 +1,5 @@
 import { hostOnlyMode } from "./host-model.js";
-import { universalEnabled, activeEntry } from "./passwordless.js";
+import { universalEnabled } from "./passwordless.js";
 import { fail } from "./model.js";
 export async function gatherAppAPI(ctx) {
   const { path, method, store, env, origin, selected, json, res, readAsset } =

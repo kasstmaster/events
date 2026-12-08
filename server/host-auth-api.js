@@ -1,10 +1,15 @@
+import { randomToken } from "./tokens.js";
+import {
+  householdDeletionStarted,
+  userRecord,
+  userByEmail,
+} from "./store-access.js";
 import {
   hostFirebaseEnabled,
   hostFirebaseConfig,
   hostFirebaseKey,
   verifyHostFirebaseToken,
 } from "./firebase-host.js";
-import { randomBytes } from "node:crypto";
 import { fail, email, checkPassword, hashPassword } from "./model.js";
 import { hostOnlyMode, hostAuthOrigin } from "./host-model.js";
 import {
@@ -30,7 +35,7 @@ import {
 } from "./platform-access.js";
 import { auditAccount } from "./account-management.js";
 const P = "platform",
-  fresh = () => randomBytes(32).toString("base64url");
+  fresh = randomToken;
 const generic = {
   ok: true,
   message:
@@ -41,10 +46,7 @@ function availableHost(store, user) {
     user?.role === "host" &&
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    ) &&
+    !householdDeletionStarted(store, user.household) &&
     store.get("host-membership", user.id, user.household)?.enabled !== false
   );
 }
@@ -128,12 +130,12 @@ export async function hostAuthAPI(ctx) {
         },
         hostOnlyMode(env),
       );
-      user = store.one("SELECT * FROM users WHERE id=?", account.user);
+      user = userRecord(store, account.user);
     } else if (input.intent === "connect") {
       if (existing) fail(403, "This Firebase identity is already connected.");
       // Existing hosts migrate only with their known Gather password. An email
       // match alone never transfers host ownership or administrator authority.
-      user = store.one("SELECT * FROM users WHERE email=?", verified.email);
+      user = userByEmail(store, verified.email);
       if (
         !availableHost(store, user) ||
         store.get("platform-access", user.id, P) ||
@@ -152,8 +154,7 @@ export async function hostAuthAPI(ctx) {
         auditAccount(store, user.id, user.id, "host-firebase-connected");
       });
     } else if (input.intent === "login") {
-      user =
-        existing && store.one("SELECT * FROM users WHERE id=?", existing.user);
+      user = existing && userRecord(store, existing.user);
       if (
         !existing ||
         !availableHost(store, user) ||
@@ -226,9 +227,9 @@ export async function hostAuthAPI(ctx) {
           },
           hostOnlyMode(env),
         );
-        user = store.one("SELECT * FROM users WHERE id=?", account.user);
+        user = userRecord(store, account.user);
       } else if (flow.intent === "connect") {
-        user = store.one("SELECT * FROM users WHERE id=?", flow.user);
+        user = userRecord(store, flow.user);
         if (
           !availableHost(store, user) ||
           user.email !== identity.email ||
@@ -250,8 +251,7 @@ export async function hostAuthAPI(ctx) {
           });
         auditAccount(store, user.id, user.id, "host-google-connected");
       } else {
-        user =
-          mapping && store.one("SELECT * FROM users WHERE id=?", mapping.user);
+        user = mapping && userRecord(store, mapping.user);
         if (
           !availableHost(store, user) ||
           user.email !== identity.email ||
@@ -285,9 +285,7 @@ export async function hostAuthAPI(ctx) {
     return true;
   }
   if (path === "/api/host-auth/account" && method === "GET") {
-    const user =
-      session?.role === "host" &&
-      store.one("SELECT * FROM users WHERE id=?", session.user);
+    const user = session?.role === "host" && userRecord(store, session.user);
     if (!availableHost(store, user))
       fail(403, "Host account access is required.");
     json(res, {
@@ -312,9 +310,7 @@ export async function hostAuthAPI(ctx) {
       5,
       900000,
     );
-    const user =
-        session?.role === "host" &&
-        store.one("SELECT * FROM users WHERE id=?", session.user),
+    const user = session?.role === "host" && userRecord(store, session.user),
       proof = session && store.get("passwordless-session", session.token, P);
     if (
       !availableHost(store, user) ||
@@ -331,9 +327,7 @@ export async function hostAuthAPI(ctx) {
     const result = store.transaction(() => {
       if (
         !platformAdministrator(store, { ...session, token: undefined }) ||
-        hostAccountStamp(
-          store.one("SELECT * FROM users WHERE id=?", user.id),
-        ) !== proof.stamp
+        hostAccountStamp(userRecord(store, user.id)) !== proof.stamp
       )
         fail(403, "Administrator authorization changed.");
       return refreshDeviceSession(store, session, raw, origin, {
@@ -364,9 +358,7 @@ export async function hostAuthAPI(ctx) {
   )
     fail(410, "Use Firebase account settings and recovery.");
   if (path === "/api/host-auth/google/disconnect") {
-    const user =
-      session?.role === "host" &&
-      store.one("SELECT * FROM users WHERE id=?", session.user);
+    const user = session?.role === "host" && userRecord(store, session.user);
     if (
       !availableHost(store, user) ||
       store.get("host-auth-account", user.id, P)?.passwordAllowed === false ||
@@ -390,9 +382,7 @@ export async function hostAuthAPI(ctx) {
     return true;
   }
   if (path === "/api/host-auth/password") {
-    const user =
-      session?.role === "host" &&
-      store.one("SELECT * FROM users WHERE id=?", session.user);
+    const user = session?.role === "host" && userRecord(store, session.user);
     if (
       !availableHost(store, user) ||
       !(await checkPassword(input.currentPassword, user?.password))
@@ -401,9 +391,7 @@ export async function hostAuthAPI(ctx) {
     const password = await hashPassword(input.password);
     store.transaction(() => {
       if (
-        hostAccountStamp(
-          store.one("SELECT * FROM users WHERE id=?", user.id),
-        ) !== hostAccountStamp(user)
+        hostAccountStamp(userRecord(store, user.id)) !== hostAccountStamp(user)
       )
         fail(409, "Account changed. Sign in again.");
       store.run("UPDATE users SET password=? WHERE id=?", password, user.id);
@@ -427,7 +415,7 @@ export async function hostAuthAPI(ctx) {
       );
     const address = email(input.email);
     store.limit("host-email-login:" + hash(address), 10, 60000);
-    const user = store.one("SELECT * FROM users WHERE email=?", address),
+    const user = userByEmail(store, address),
       valid = await checkPassword(input.password, user?.password);
     if (
       !valid ||
@@ -486,9 +474,7 @@ export async function hostAuthAPI(ctx) {
         registration: registrationInput(input),
       };
     } else if (intent === "connect") {
-      const user =
-        session?.role === "host" &&
-        store.one("SELECT * FROM users WHERE id=?", session.user);
+      const user = session?.role === "host" && userRecord(store, session.user);
       if (
         !availableHost(store, user) ||
         store.get("platform-access", user.id, P) ||
@@ -512,7 +498,7 @@ export async function hostAuthAPI(ctx) {
       fail(503, "Host email verification is not configured.");
     const address = email(input.email);
     store.limit("host-recovery:" + hash(address), 3, 900000);
-    const user = store.one("SELECT * FROM users WHERE email=?", address);
+    const user = userByEmail(store, address);
     if (
       availableHost(store, user) &&
       !store.get("platform-access", user.id, P)
@@ -548,7 +534,7 @@ export async function hostAuthAPI(ctx) {
     const password = await hashPassword(input.password);
     store.transaction(() => {
       const row = store.get("host-recovery", hash(raw), P),
-        user = row && store.one("SELECT * FROM users WHERE id=?", row.user);
+        user = row && userRecord(store, row.user);
       if (
         !row ||
         row.used ||

@@ -7,14 +7,21 @@ import {
   sorting,
   topbar,
   editorActions,
-  bottom,
   row,
   searchBox,
   ordered,
   folderInSection,
+  bindListReorder,
 } from "./browse-ui.js";
-import { ui, C, H } from "./ui-runtime.js";
-import { localSchedule } from "./reminder-time.js";
+import {
+  ui,
+  C,
+  H,
+  escapeMarkup,
+  formError,
+  readDataURL,
+  checkbox,
+} from "./ui-runtime.js";
 export function familyHomeTopbar(member, preferences, showCreate = true) {
   return topbar({
     title: C("Family Workspace"),
@@ -59,15 +66,6 @@ function familyBrowseContent(data, content, markRead, status = "") {
   return `<div class="browse-content">${notifications.length ? `<details class="browse-notifications"><summary>${H("In-app notifications")} (${notifications.length})</summary><ul class="browse-rows">${notifications.map((n) => row({ title: escapeMarkup(n.title), action: "family-notification", id: n.id, controls: markRead(n.id) })).join("")}</ul></details>` : ""}${content}<p id="family-save-status" class="connection" role="status">${status}</p>${data.pendingHistory ? "<p>Older task history is still being prepared in bounded batches.</p>" : ""}</div>`;
 }
 
-const escapeMarkup = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (character) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        character
-      ],
-  );
-
 export function familyHomeContent(data, button) {
   return (
     `<div class="browse-shell">${familyBrowseContent(
@@ -97,8 +95,7 @@ export function familyTools(ctx) {
   let current = null,
     selected = "",
     search = "",
-    memberEditing = null,
-    dragItem = null;
+    memberEditing = null;
   let section = "",
     showSearch = false,
     addItemOpen = false;
@@ -162,7 +159,7 @@ export function familyTools(ctx) {
   }
   function notificationFields() {
     const p = data().preferences;
-    return ui`${field(H("IANA timezone"), "timezone", p.timezone || data().timezone || "UTC")}<label class="check"><input name="notifications" type="checkbox" ${p.notifications !== false ? "checked" : ""}>Enable in-app task reminders</label>${field(H("Quiet hours start · 0–23"), "quietStart", p.quietStart || 0, "number", 'min="0" max="23"')}${field(H("Quiet hours end · 0–23"), "quietEnd", p.quietEnd || 0, "number", 'min="0" max="23"')}${
+    return ui`${field(H("IANA timezone"), "timezone", p.timezone || data().timezone || "UTC")}${checkbox(C("Enable in-app task reminders"), "notifications", { checked: p.notifications !== false })}${field(H("Quiet hours start · 0–23"), "quietStart", p.quietStart || 0, "number", 'min="0" max="23"')}${field(H("Quiet hours end · 0–23"), "quietEnd", p.quietEnd || 0, "number", 'min="0" max="23"')}${
       manager()
         ? select(
             H("Settings for"),
@@ -362,7 +359,7 @@ export function familyTools(ctx) {
       const completion =
         occurrence && !r.cancelled
           ? occurrence.assignees.includes(d.member.id)
-            ? `<label class="check"><input type="checkbox" aria-label="${H("Complete this occurrence")}" data-family-occurrence="${occurrence.id}" ${complete(occurrence) ? "checked" : ""}>${H("Complete")}</label>`
+            ? `${checkbox(H("Complete"), null, { checked: complete(occurrence), extra: `aria-label="${H("Complete this occurrence")}" data-family-occurrence="${occurrence.id}"` })}`
             : `<span class="browse-status">${H(complete(occurrence) ? "Complete" : "Pending")}</span>`
           : "";
       const meta =
@@ -441,7 +438,7 @@ export function familyTools(ctx) {
             id: c.id,
             controls:
               !o.cancelled && !c.cancelled && o.assignees.includes(d.member.id)
-                ? `<label class="check"><input type="checkbox" aria-label="${H("Complete this occurrence")}" data-family-occurrence="${o.id}" ${complete ? "checked" : ""}>${H("Complete")}</label>`
+                ? `${checkbox(H("Complete"), null, { checked: complete, extra: `aria-label="${H("Complete this occurrence")}" data-family-occurrence="${o.id}"` })}`
                 : "",
           });
         })
@@ -454,7 +451,7 @@ export function familyTools(ctx) {
     if (r.type === "list") {
       const draft = itemDrafts.get(r.id) || { title: "", category: "" },
         items = d.items.filter((i) => i.list === r.id);
-      return `${addItemOpen ? ui`<form data-form="family-add-item" class="browse-add-item">${field(H("New item"), "title", draft.title, "text", 'required maxlength="500"')}${select(H("Category"), "category", [["", C("No category")], ...r.categories.map((c) => [c, c])], draft.category)}<button>${H("Add item")}</button><p class="form-error" role="alert"></p></form>` : ""}${[
+      return `${addItemOpen ? ui`<form data-form="family-add-item" class="browse-add-item">${field(H("New item"), "title", draft.title, "text", 'required maxlength="500"')}${select(H("Category"), "category", [["", C("No category")], ...r.categories.map((c) => [c, c])], draft.category)}<button>${H("Add item")}</button>${formError}</form>` : ""}${[
         "",
         ...r.categories,
       ]
@@ -471,7 +468,7 @@ export function familyTools(ctx) {
               )
                 .map(
                   (item) =>
-                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}"><label class="check"><input aria-label="${H("Complete")} ${escape(item.title)}" type="checkbox" data-family-check="${item.id}" ${item.completed ? "checked" : ""}></label><span class="family-item-title browse-row-content">${escape(item.title)}</span>${
+                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}">${checkbox("", null, { checked: item.completed, extra: `aria-label="${H("Complete")} ${escape(item.title)}"  data-family-check="${item.id}"` })}<span class="family-item-title browse-row-content">${escape(item.title)}</span>${
                       adult()
                         ? `<div class="browse-row-actions">${tool("family-item-edit", "Edit item", item.id, "edit")}${menu(
                             "Item actions",
@@ -544,7 +541,7 @@ export function familyTools(ctx) {
             .members.filter((m) => m.role === "kid" && !m.disabled)
             .map(
               (m) =>
-                ui`<label class="check"><input name="childAccess" type="checkbox" value="${m.id}" ${(r.childAccess || []).includes(m.id) ? "checked" : ""}>${escape(m.name)}</label>`,
+                ui`${checkbox(escape(m.name), "childAccess", { value: m.id, checked: (r.childAccess || []).includes(m.id) })}`,
             )
             .join("") || "<p>Create a kid account in Family members first.</p>"
         }</fieldset>`
@@ -565,7 +562,7 @@ export function familyTools(ctx) {
         .members.filter((m) => !m.disabled && (manager() || m.role !== "kid"))
         .map(
           (m) =>
-            ui`<label class="check"><input type="checkbox" name="assignees" value="${m.id}" ${(r.assignees || []).includes(m.id) ? "checked" : ""}>${escape(m.name)}</label>`,
+            ui`${checkbox(escape(m.name), "assignees", { value: m.id, checked: (r.assignees || []).includes(m.id) })}`,
         )
         .join(
           "",
@@ -604,7 +601,7 @@ export function familyTools(ctx) {
             .map((r) => [r.id, r.title]),
         ],
         r.linkedRecord || "",
-      )}<label class="check"><input type="checkbox" name="cancelled" ${r.cancelled ? "checked" : ""}>Cancel future reminders and occurrences</label><p>Assigned children can access this chore independently of the child-access checkboxes. Remove their assignment to revoke that access. Linked home records keep their own permissions.</p><p>Reminders are in-app only. Repeating chores keep separate occurrence history. DST times that do not exist or occur twice are skipped.</p>`;
+      )}${checkbox(C("Cancel future reminders and occurrences"), "cancelled", { checked: r.cancelled })}<p>Assigned children can access this chore independently of the child-access checkboxes. Remove their assignment to revoke that access. Linked home records keep their own permissions.</p><p>Reminders are in-app only. Repeating chores keep separate occurrence history. DST times that do not exist or occur twice are skipped.</p>`;
     modal(
       r.id ? C("Edit household record") : C("Create household record"),
       (r.id || (state.hostOnly && section)
@@ -632,7 +629,7 @@ export function familyTools(ctx) {
     memberEditing = member;
     modal(
       member.id ? C("Manage family member") : C("Create family member"),
-      ui`${member.profileMember && !member.id ? ui`<input type="hidden" name="profileMember" value="${escape(member.profileMember)}"><input type="hidden" name="profileVersion" value="${state.data.personal.profile.version}">` : ""}${field(H("Name"), "name", member.name || "", "text", member.profileMember ? "readonly required" : "required")}${member.id ? "" : field(H("Username · no email required"), "login", "", "text", "required")}<p>Share the username and password privately. No account email is sent. The system administrator handles registered-account password recovery.</p>${select(H("Household role"), "role", [...(data().member.role === "owner" ? [["administrator", C("Household administrator")]] : []), ["member", C("Regular member")], ["kid", C("Kid account")]], member.role || "member")}${member.id ? "" : field(H("Password · at least 12 characters"), "password", "", "password", 'required minlength="12"')}<label class="check"><input type="checkbox" name="disabled" ${member.disabled ? "checked" : ""}>Disable sign-in and revoke sessions</label>${member.id ? action("family-member-remove", "Remove member", member.id, "danger") : ""}`,
+      ui`${member.profileMember && !member.id ? ui`<input type="hidden" name="profileMember" value="${escape(member.profileMember)}"><input type="hidden" name="profileVersion" value="${state.data.personal.profile.version}">` : ""}${field(H("Name"), "name", member.name || "", "text", member.profileMember ? "readonly required" : "required")}${member.id ? "" : field(H("Username · no email required"), "login", "", "text", "required")}<p>Share the username and password privately. No account email is sent. The system administrator handles registered-account password recovery.</p>${select(H("Household role"), "role", [...(data().member.role === "owner" ? [["administrator", C("Household administrator")]] : []), ["member", C("Regular member")], ["kid", C("Kid account")]], member.role || "member")}${member.id ? "" : field(H("Password · at least 12 characters"), "password", "", "password", 'required minlength="12"')}${checkbox(C("Disable sign-in and revoke sessions"), "disabled", { checked: member.disabled })}${member.id ? action("family-member-remove", "Remove member", member.id, "danger") : ""}`,
       "family-member",
     );
   }
@@ -778,7 +775,7 @@ export function familyTools(ctx) {
     },
     refresh,
     notificationSettings: () =>
-      ui`<form data-form="family-preferences">${notificationFields()}<p class="form-error" role="alert"></p>${editorActions("Save", "settings-editor-cancel")}</form>`,
+      ui`<form data-form="family-preferences">${notificationFields()}${formError}${editorActions("Save", "settings-editor-cancel")}</form>`,
     saving,
     async action(actionName, target) {
       if (!actionName.startsWith("family-")) return false;
@@ -944,12 +941,8 @@ export function familyTools(ctx) {
           file = input.files[0];
         if (!file) throw Error("Choose a document.");
         if (file.size > 2000000) throw Error("Each file may be up to 2 MB.");
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
+        const source = await readDataURL(file, (_reader, event) => event);
+        const base64 = source.split(",")[1];
         await api("/api/family/files", {
           method: "POST",
           data: {
@@ -1335,55 +1328,25 @@ export function familyTools(ctx) {
           notify(error.message);
         }
       });
-      let dragRecord = null;
-      document.addEventListener("dragstart", (event) => {
-        const el = event.target.closest("[data-family-record]");
-        if (el) {
-          dragRecord = el.dataset.familyRecord;
-          event.dataTransfer.setData("text/plain", dragRecord);
-        }
+      const recordID = (node) =>
+        node.closest("[data-family-record]")?.dataset.familyRecord;
+      bindListReorder({
+        start: (event) => recordID(event.target),
+        target: recordID,
+        move: (id, destination) => moveRecord(id, 0, destination),
+        onError: notify,
       });
-      document.addEventListener("dragover", (event) => {
-        if (dragRecord && event.target.closest("[data-family-record]"))
-          event.preventDefault();
-      });
-      document.addEventListener("drop", async (event) => {
-        const el = event.target.closest("[data-family-record]");
-        if (!el || !dragRecord) return;
-        event.preventDefault();
-        const key = dragRecord;
-        dragRecord = null;
-        try {
-          await moveRecord(key, 0, el.dataset.familyRecord);
-        } catch (error) {
-          notify(error.message);
-        }
-      });
-      document.addEventListener("dragstart", (event) => {
-        if (event.target.dataset.familyDrag) {
-          dragItem = event.target.dataset.familyDrag;
-          event.dataTransfer.setData("text/plain", dragItem);
-        }
-      });
-      document.addEventListener("dragover", (event) => {
-        if (dragItem && event.target.closest("[data-family-item]"))
-          event.preventDefault();
-      });
-      document.addEventListener("drop", async (event) => {
-        const row = event.target.closest("[data-family-item]");
-        if (!row || !dragItem) return;
-        event.preventDefault();
-        const item = data().items.find((i) => i.id === dragItem);
-        dragItem = null;
-        const target = data().items.find(
-          (i) => i.id === row.dataset.familyItem,
-        );
-        if (item?.category !== target?.category) return;
-        try {
-          await moveItem(item, 0, target.id);
-        } catch (error) {
-          notify(error.message);
-        }
+      bindListReorder({
+        start: (event) => event.target.dataset.familyDrag,
+        target: (node) =>
+          node.closest("[data-family-item]")?.dataset.familyItem,
+        move(id, destination) {
+          const item = data().items.find((i) => i.id === id);
+          const target = data().items.find((i) => i.id === destination);
+          if (item?.category === target?.category)
+            return moveItem(item, 0, target.id);
+        },
+        onError: notify,
       });
     },
   };

@@ -1,3 +1,4 @@
+import { familyOwner } from "./store-access.js";
 import { trackFamilyAddress } from "./family-history.js";
 import { id, text, fail } from "./model.js";
 import { foodPreferences } from "./food-preferences.js";
@@ -12,8 +13,7 @@ export function ensureHostRoster(store, household) {
   );
   if (existing) return existing;
   const owner =
-    store.one("SELECT owner FROM family_owners WHERE household=?", household)
-      ?.owner ||
+    familyOwner(store, household) ||
     store.one(
       "SELECT id FROM users WHERE household=? AND role='host'",
       household,

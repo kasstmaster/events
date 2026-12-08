@@ -1,3 +1,10 @@
+import {
+  householdDeletionStarted,
+  familyOwner,
+  passwordRecord,
+  userByEmail,
+} from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { foodPreferences, foodTerms } from "./food-preferences.js";
 import {
   displayMedia,
@@ -115,11 +122,10 @@ import {
   claimPermanentCode,
   guestBrandHousehold,
 } from "./guest-identities.js";
-import { familyAPI, familyWorkspace, membersView } from "./family-api.js";
+import { familyAPI, familyWorkspace } from "./family-api.js";
 import { familyMember, manager } from "./family-permissions.js";
 import { featureAPI } from "./feature-api.js";
 import {
-  uiConfig,
   hostUI,
   effectiveUI,
   safeEvent,
@@ -137,7 +143,6 @@ import {
   fail,
   text,
   email,
-  normalizeName,
   checkPassword,
   hashPassword,
   id,
@@ -872,7 +877,7 @@ export function createHandler({
         // a brief browser cache avoids re-downloading the entire application on
         // every refresh. Revalidation after expiry keeps deployments observable.
         if (entry[0] !== "index.html") {
-          const etag = `"${createHash("sha256").update(content).digest("hex")}"`;
+          const etag = `"${sha256Hex(content)}"`;
           res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
           res.setHeader("ETag", etag);
           if (
@@ -1220,10 +1225,7 @@ export function createHandler({
       const authLimit = (scope, input) => {
         // Trust the TCP peer, not attacker-controlled forwarding headers. Configure a trusted edge before Internet use.
         store.limit(`ip:${scope}:${req.socket.remoteAddress}`, 30);
-        store.limit(
-          `account:${scope}:${createHash("sha256").update(input).digest("hex")}`,
-          10,
-        );
+        store.limit(`account:${scope}:${sha256Hex(input)}`, 10);
       };
       const templates = (compact, household) => {
         const owned = household
@@ -1654,9 +1656,7 @@ export function createHandler({
           household.id,
           login,
         );
-        const primary =
-          member &&
-          store.one("SELECT password FROM users WHERE id=?", member.id);
+        const primary = member && passwordRecord(store, member.id);
         const valid = await checkPassword(
           input.password,
           primary?.password || member?.password,
@@ -1964,11 +1964,7 @@ export function createHandler({
               user?.id || "",
             )?.disabled ||
             (selected && user.role !== "host") ||
-            (user.household &&
-              store.one(
-                "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-                user.household,
-              ))
+            (user.household && householdDeletionStarted(store, user.household))
           )
             fail(401, "Unable to sign in with these details.");
           if (selected && user.household !== selected.id) {
@@ -2007,9 +2003,7 @@ export function createHandler({
               selected.id,
               account.toLowerCase(),
             );
-            const primary =
-              member &&
-              store.one("SELECT password FROM users WHERE id=?", member.id);
+            const primary = member && passwordRecord(store, member.id);
             if (
               !member ||
               member.disabled ||
@@ -2133,10 +2127,7 @@ export function createHandler({
       if (recover && method === "POST") {
         requireRole("admin");
         const input = await body(req),
-          admin = store.one(
-            "SELECT password FROM users WHERE id=?",
-            session.user,
-          ),
+          admin = passwordRecord(store, session.user),
           host = store.one(
             "SELECT id,email,household FROM users WHERE id=? AND role='host'",
             recover[1],
@@ -2150,11 +2141,7 @@ export function createHandler({
         if (input.password !== input.confirmPassword)
           fail(400, "The passwords must match.");
         const password = await hashPassword(input.password),
-          owner =
-            store.one(
-              "SELECT owner FROM family_owners WHERE household=?",
-              host.household,
-            )?.owner || host.id;
+          owner = familyOwner(store, host.household) || host.id;
         store.transaction(() => {
           assertInheritanceTarget(store, session, owner, host.household);
           if (!platformAdministrator(store, session))
@@ -2213,7 +2200,7 @@ export function createHandler({
         const input = await body(req),
           address = email(input.email);
         authLimit("login", address);
-        const user = store.one("SELECT * FROM users WHERE email=?", address);
+        const user = userByEmail(store, address);
         const valid = await checkPassword(input.password, user?.password);
         if (
           !valid ||
@@ -2222,11 +2209,7 @@ export function createHandler({
             "SELECT disabled FROM family_members WHERE id=?",
             user?.id || "",
           )?.disabled ||
-          (user.household &&
-            store.one(
-              "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-              user.household,
-            ))
+          (user.household && householdDeletionStarted(store, user.household))
         )
           fail(401, "Unable to sign in with these details.");
         if (
@@ -2393,10 +2376,7 @@ export function createHandler({
         if (rename && method === "PUT") {
           const input = await body(req);
           store.limit("household-rename:" + session.user, 10);
-          const actor = store.one(
-            "SELECT password FROM users WHERE id=?",
-            session.user,
-          );
+          const actor = passwordRecord(store, session.user);
           if (!(await checkPassword(input.password, actor?.password)))
             fail(403, "Confirm your current password.");
           json(
