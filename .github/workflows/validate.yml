@@ -28,8 +28,8 @@ jobs:
         run: npm run test:cloudflare
   browser:
     runs-on: ubuntu-24.04
-    # The accounts shard runs the most browser suites and needs headroom for runner setup.
-    timeout-minutes: ${{ matrix.group == 'accounts' && 20 || 10 }}
+    # Include runner dependency downloads in the browser job budget.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -44,7 +44,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - name: Original phone workflow
         if: matrix.group == 'navigation'
         run: node test/mobile.cjs
