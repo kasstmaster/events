@@ -28,7 +28,8 @@ jobs:
         run: npm run test:cloudflare
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The accounts shard runs the most browser suites and needs headroom for runner setup.
+    timeout-minutes: ${{ matrix.group == 'accounts' && 20 || 10 }}
     strategy:
       fail-fast: false
       max-parallel: 2
