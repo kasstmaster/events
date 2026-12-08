@@ -37,6 +37,13 @@ Layout is validated structured ordering, not arbitrary HTML/CSS: host home, gues
 
 ## One card editor and renderer
 
+Administrator Tools → Variable References lists the current card elements and
+data fields. The editor palette, server validation, and reference use the same
+field IDs and labels from `public/card-system.js`. Existing field IDs are stored
+in cards and templates. Missing event or recipient data uses the saved text
+fallback; images and QR codes use the card’s image or link settings.
+Credential locations are listed separately without exposing credentials.
+
 **Cards & templates** supports invitations, thank-you and holiday cards. Administrators manage shared templates; hosts manage private templates and saved cards. All use `public/card-system.js` for SVG preview/export and PNG rasterization. Existing artwork-only templates remain usable. Selecting a source creates a snapshot; source changes never overwrite a saved customized card. The editor is a full-screen page: variables are listed in the side panel, can be dragged onto the preview or added with a button, and each preview selection exposes its own font/color/size/alignment/position controls. Drag items near the center or edges to snap, or use numeric/keyboard positioning. Drag the selected corner to resize its box. Phone tools open as a side drawer, not controls below the preview. Guides/handles appear only in editing and never in exports. Address invite code is an optional recipient variable; leaving it out omits the credential.
 
 Upload raster background artwork, add supported dynamic fields, set fallback text, drag position or use numeric position/size controls, and choose font/color/alignment. Supported fields use safe selected household/event/recipient information, never notes. Text wraps and clips inside its field bounds. Adjust long text in preview before exporting. Desktop or a large tablet is recommended for detailed positioning; phone controls and previews remain available.

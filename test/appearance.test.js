@@ -7,7 +7,15 @@ import {
   resolveUI,
 } from "../public/ui-system.js";
 import { design } from "../server/model.js";
-import { escapeCard } from "../public/card-system.js";
+import {
+  cardFields,
+  cardFieldLabels,
+  escapeCard,
+  newCard,
+  populateField,
+  renderCard,
+} from "../public/card-system.js";
+import { cardInput } from "../server/features.js";
 import {
   C,
   checkbox,
@@ -20,6 +28,59 @@ import {
   H,
   ui,
 } from "../public/ui-runtime.js";
+
+test("every documented card field validates and resolves using saved field IDs", () => {
+  const context = {
+    household: { name: "Taylor Family" },
+    event: {
+      title: "Dinner",
+      description: "Bring a dish",
+      date: "2028-06-12",
+      time: "6:00 PM",
+      address: "12 Park St",
+      deadline: "2028-06-10",
+    },
+    recipient: {
+      name: "Jamie Lee",
+      householdName: "Lee Family",
+      first: "Jamie",
+      last: "Lee",
+      address: "24 Park St",
+      inviteCode: "0123",
+    },
+  };
+  const saved = cardInput({
+    ...newCard("All fields"),
+    elements: cardFields.map((field, index) => ({
+      ...newCard().elements[0],
+      id: String(index),
+      field,
+      ...(field === "qr" ? { width: 150, height: 150 } : {}),
+      text: "Custom content",
+      fallback: "Missing",
+    })),
+  });
+  assert.deepEqual(
+    saved.elements.map(({ field }) => field),
+    Object.keys(cardFieldLabels),
+  );
+  for (const element of saved.elements) {
+    const { field } = element;
+    if (!field.includes(".")) continue;
+    const [source, property] = field.split(".");
+    assert.equal(
+      populateField(element, context),
+      context[source][property],
+      field,
+    );
+    assert.equal(populateField(element, {}), "Missing", field);
+  }
+  assert.equal(populateField(saved.elements[0], context), "Custom content");
+  assert.match(
+    renderCard(saved, context, "/card-qr-example.svg"),
+    /data-qr-modules/,
+  );
+});
 
 test("shared markup escapes dynamic copy and card values and preserves the form alert", () => {
   const input = `<"A&B's">`;

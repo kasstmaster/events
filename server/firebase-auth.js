@@ -27,7 +27,6 @@ export const firebaseEnabled = (env) =>
 const P = "platform";
 const neutral =
   "If this request can be completed, continue with verification or use Recover Account.";
-const nonce = randomToken;
 const valid = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 const project = (env) =>
   /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(env.FIREBASE_PROJECT_ID || "")
@@ -192,8 +191,8 @@ export async function firebaseAPI(ctx) {
     const login = input.context
       ? boundLoginContext(store, input.context, origin, req, ctx.householdHosts)
       : null;
-    const reference = nonce(),
-      binding = nonce();
+    const reference = randomToken(),
+      binding = randomToken();
     store.put("firebase-attempt", reference, P, {
       first: text(input.first, 80, true),
       last: text(input.last || "", 80),

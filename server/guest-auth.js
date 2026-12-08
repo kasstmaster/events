@@ -23,7 +23,6 @@ const PLATFORM = "platform",
   TTL = 10 * 60000,
   COOLDOWN = 60000;
 const digest = (value) => sha256Hex(String(value));
-const nonce = randomToken;
 const validToken = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 function key(env) {
@@ -83,7 +82,7 @@ export function guestPrivateLink(
   return store.transaction(() => {
     let record = store.get("guest-private-link", identity, PLATFORM);
     if (!record || reset) {
-      const token = nonce();
+      const token = randomToken();
       record = store.put(
         "guest-private-link",
         identity,
@@ -246,7 +245,7 @@ export async function startGuestVerification(
   const p = proof(store, input),
     contact = verifiedGuestContact(store, p.identity);
   ready(store, env, contact);
-  const challenge = nonce(),
+  const challenge = randomToken(),
     code = String(randomInt(100000, 1000000)),
     at = now();
   store.transaction(() => {

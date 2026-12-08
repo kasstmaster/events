@@ -19,7 +19,6 @@ import { fail } from "./model.js";
 import { allocateFourDigitHouseholdID } from "./guest-access.js";
 import { addressEvent, saveAddressResponse } from "./address-rsvp.js";
 import { effectiveUI } from "./features.js";
-const token = randomToken;
 const unavailable = () => fail(404, "Invitation unavailable.");
 export const publicInvitationsEnabled = (env) =>
   hostOnlyMode(env) || env.PUBLIC_INVITATIONS_ENABLED === "true";
@@ -138,7 +137,7 @@ export function publicEventReference(store, household, event) {
   return store.transaction(() => {
     const existing = store.get("public-event-key", event, household);
     if (existing) return existing.reference;
-    const reference = token();
+    const reference = randomToken();
     store.put("public-event", reference, "platform", { household, event });
     store.put("public-event-key", event, household, { reference });
     return reference;
@@ -525,7 +524,7 @@ export async function publicInvitationsAPI(ctx) {
     if (!record || record.revoked || (short && record.shortCode !== code))
       unavailable();
     const subject = recipient(store, link, event, record),
-      grant = token();
+      grant = randomToken();
     for (const expired of store
       .list("invitation-rsvp-grant", link.household)
       .filter((row) => row.expires <= Date.now()))

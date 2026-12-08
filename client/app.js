@@ -1,3 +1,4 @@
+import { cardFields, cardFieldLabels } from "/card-system.js";
 import { ingredientAllergens } from "./allergen-matching.js";
 import {
   bindEventConfirmations,
@@ -1472,7 +1473,7 @@ function render(target = $("#app"), example = false) {
     }
   }
   if (role === "admin" && state.session.platformAdmin && state.view === "home")
-    content += credentialInventory();
+    content += variableReferences();
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
@@ -2052,7 +2053,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${credentialInventory()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -2062,7 +2063,13 @@ function hostSettingsContent() {
   }
   return null;
 }
-function credentialInventory() {
+function variableReferences() {
+  const groups = [
+    ["Card elements", (field) => !field.includes(".")],
+    ["Host household", (field) => field.startsWith("household.")],
+    ["Event", (field) => field.startsWith("event.")],
+    ["Recipient", (field) => field.startsWith("recipient.")],
+  ];
   const locations = [
     [
       "GitHub token for AnyList sync",
@@ -2101,8 +2108,16 @@ function credentialInventory() {
       "The email provider’s API key settings and the events Worker’s Variables and Secrets, when configured.",
     ],
     [
-      "Twilio authentication token",
-      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured.",
+      "Firebase Admin signing key",
+      "The Firebase service account and the events Worker’s Variables and Secrets, when configured for host account administration.",
+    ],
+    [
+      "Legacy private guest link encryption key",
+      "The events Worker’s Variables and Secrets, when the legacy private guest link flow is configured.",
+    ],
+    [
+      "Legacy Twilio authentication token",
+      "Twilio Console → Account Info and the events Worker’s Variables and Secrets, when configured for legacy authentication.",
     ],
     [
       "Temporary administrator setup token",
@@ -2113,7 +2128,19 @@ function credentialInventory() {
       "GitHub creates this for each workflow run. Review its permissions in the workflow configuration.",
     ],
   ];
-  return ui`<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
+  const fields = ui`<details class="panel"><summary>${C("Variable References")}</summary><p>${C("Add fields from the card editor palette. Event and recipient fields use the selected event and recipient, with the field’s fallback when that information is unavailable.")}</p><p>${C("The Invitee Household ID uses the recipient’s invitation code when available. A QR code uses the link for the card’s context. Custom text and images are supplied in the editor.")}</p>${groups
+    .map(
+      ([title, includes]) =>
+        ui`<h3>${C(title)}</h3><dl>${cardFields
+          .filter(includes)
+          .map(
+            (field) =>
+              ui`<dt>${C(cardFieldLabels[field])}</dt><dd><code>${escape(field)}</code></dd>`,
+          )
+          .join("")}</dl>`,
+    )
+    .join("")}</details>`;
+  return ui`${fields}<details class="panel"><summary>${C("Token and credential locations")}</summary><dl>${locations.map(([name, location]) => ui`<dt><strong>${C(name)}</strong></dt><dd>${C(location)}</dd>`).join("")}</dl></details>`;
 }
 function inlineHouseholdDetails() {
   if (

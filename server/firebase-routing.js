@@ -16,7 +16,6 @@ const P = "platform",
   COOKIE = "__Host-gather_central";
 const valid = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-const nonce = randomToken;
 const binding = (req) =>
   (req.headers.cookie || "")
     .split(";")
@@ -152,7 +151,7 @@ export async function firebaseRoutingAPI(ctx) {
     if (house && !entry) fail(404, "This household address is unavailable.");
     if (input.enroll && (!house || house.id !== session.household))
       fail(403, "Enroll only your own household account.");
-    const reference = nonce();
+    const reference = randomToken();
     store.run(
       "DELETE FROM records WHERE kind='firebase-login-context' AND household=? AND json_extract(body,'$.expires')<=?",
       P,
@@ -180,7 +179,7 @@ export async function firebaseRoutingAPI(ctx) {
   if (path === "/api/firebase/routing/context") {
     const row = currentContext(store, input.reference, householdHosts),
       previous = binding(req),
-      secret = valid(previous) ? previous : nonce();
+      secret = valid(previous) ? previous : randomToken();
     if (row.browserHash && row.browserHash !== authHash(secret))
       fail(401, "Sign-in context belongs to another browser.");
     if (!row.browserHash)

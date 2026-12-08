@@ -1,23 +1,24 @@
 import { escapeMarkup as escapeCard } from "./ui-runtime.js";
 export const cardKinds = ["invitation", "thank-you", "holiday"];
-export const cardFields = [
-  "text",
-  "image",
-  "household.name",
-  "event.title",
-  "event.description",
-  "event.date",
-  "event.time",
-  "event.address",
-  "event.deadline",
-  "recipient.name",
-  "recipient.householdName",
-  "recipient.first",
-  "recipient.last",
-  "recipient.address",
-  "recipient.inviteCode",
-  "qr",
-];
+export const cardFieldLabels = {
+  text: "Custom text",
+  image: "Image",
+  "household.name": "Household name",
+  "event.title": "Event title",
+  "event.description": "Event description",
+  "event.date": "Event date",
+  "event.time": "Event time",
+  "event.address": "Event address",
+  "event.deadline": "RSVP deadline",
+  "recipient.name": "Recipient name",
+  "recipient.householdName": "Invitee household name",
+  "recipient.first": "Recipient first name",
+  "recipient.last": "Recipient last name",
+  "recipient.address": "Recipient address",
+  "recipient.inviteCode": "Invitee Household ID",
+  qr: "QR code",
+};
+export const cardFields = Object.keys(cardFieldLabels);
 export const cardFonts = [
   "Georgia",
   "system-ui",
@@ -185,25 +186,6 @@ export function cardTextLines(text, width, fontSize) {
   }
   return lines;
 }
-
-export const cardFieldLabels = {
-  text: "Custom text",
-  image: "Image",
-  "household.name": "Household name",
-  "event.title": "Event title",
-  "event.description": "Event description",
-  "event.date": "Event date",
-  "event.time": "Event time",
-  "event.address": "Event address",
-  "event.deadline": "RSVP deadline",
-  "recipient.name": "Recipient name",
-  "recipient.householdName": "Invitee household name",
-  "recipient.first": "Recipient first name",
-  "recipient.last": "Recipient last name",
-  "recipient.address": "Recipient address",
-  "recipient.inviteCode": "Invitee Household ID",
-  qr: "QR code",
-};
 
 export function cardBounds(element) {
   const offset = ["qr", "image"].includes(element.field)

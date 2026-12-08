@@ -15,7 +15,6 @@ export const DEVICE_ROTATION_MS = 86400000;
 export const DEVICE_ROTATION_GRACE_MS = 60000;
 const token = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-const fresh = randomToken;
 function rotation(store, raw, origin, now = Date.now()) {
   if (!token(raw)) return null;
   const row = store.get("session-rotation", sha256Hex(raw), P);
@@ -73,7 +72,7 @@ export function persistentProof(proof, now = Date.now()) {
   return {
     ...proof,
     persistent: true,
-    deviceId: proof.deviceId || fresh(),
+    deviceId: proof.deviceId || randomToken(),
     rotatedAt: now,
   };
 }
@@ -142,7 +141,7 @@ export function refreshDeviceSession(
       now,
     );
     if (!current) return null;
-    const next = fresh(),
+    const next = randomToken(),
       target = sha256Hex(next),
       nextProof = persistentProof({ ...proof, ...proofChanges }, now);
     store.run(
