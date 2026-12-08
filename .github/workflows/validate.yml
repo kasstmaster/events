@@ -44,7 +44,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Install pinned Chromium for headless tests
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          chromium_path=$(node -p 'require("playwright-core/lib/server/registry/index").registry.findExecutable("chromium-headless-shell").executablePath()')
+          test -x "$chromium_path"
+          echo "CHROMIUM_PATH=$chromium_path" >> "$GITHUB_ENV"
       - name: Original phone workflow
         if: matrix.group == 'navigation'
         run: node test/mobile.cjs
