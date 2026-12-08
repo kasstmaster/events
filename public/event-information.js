@@ -551,8 +551,43 @@ export function bindInformationEditor(
     setOptions(null);
   });
   doc.defaultView.addEventListener("resize", refreshToolbar);
-  doc.addEventListener("focusin", updateToolbar);
-  doc.addEventListener("pointerdown", updateToolbar, true);
+  // Removing the toolbar may shift the control being pressed. Keep it in
+  // place until the browser has resolved the click target.
+  let pointerInteraction = false;
+  doc.addEventListener(
+    "pointerdown",
+    (event) => {
+      pointerInteraction = true;
+      if (event.target.closest?.("[data-rich-text-input]"))
+        updateToolbar(event);
+    },
+    true,
+  );
+  doc.addEventListener(
+    "click",
+    (event) => {
+      pointerInteraction = false;
+      updateToolbar(event);
+    },
+    true,
+  );
+  doc.addEventListener(
+    "pointercancel",
+    () => {
+      pointerInteraction = false;
+    },
+    true,
+  );
+  doc.addEventListener(
+    "keydown",
+    () => {
+      pointerInteraction = false;
+    },
+    true,
+  );
+  doc.addEventListener("focusin", (event) => {
+    if (!pointerInteraction) updateToolbar(event);
+  });
   const observer = new MutationObserver(() => {
     if (
       activeField &&
