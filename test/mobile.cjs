@@ -287,9 +287,10 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByRole("button", { name: "Move registry up", exact: true })
       .nth(1)
       .click();
-    assert.equal(
-      await alpha.page.getByLabel("Registry title").first().inputValue(),
-      "Wedding Registry",
+    await alpha.page.waitForFunction(
+      () =>
+        document.querySelector("#registry-rows [name=registryTitle]")?.value ===
+        "Wedding Registry",
     );
     await dialog(alpha.page)
       .getByRole("button", { name: "Create event", exact: true })
