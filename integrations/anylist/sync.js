@@ -44,6 +44,7 @@ async function run() {
       prepare: true,
       groupId: snapshot.groupId,
       addresses: snapshot.addresses,
+      protectedRecords: snapshot.protectedRecords,
     });
   if (plan.state === "prepared") {
     prepared = true;

@@ -61,13 +61,26 @@ export function eventPagesUI({
         member: person || undefined,
       },
     });
-  const lookup = () => state.data.guests || [];
+  const lookup = () => [
+    ...new Map(
+      [...(state.data.guests || []), ...(state.data.hostFamily || [])].map(
+        (person) => [person.id, person],
+      ),
+    ).values(),
+  ];
+  const canonicalRolePerson = (key) => {
+    const aliases = roleCatalog?.aliases || {};
+    return Object.hasOwn(aliases, key) ? aliases[key] : key;
+  };
+  const roleCandidates = () =>
+    lookup().filter(({ id }) => canonicalRolePerson(id) === id);
   function matches(query) {
-    return lookup()
+    return roleCandidates()
       .filter(
         (p) =>
-          !editingRole.members.includes(p.id) &&
-          names(p).toLowerCase().includes(query),
+          !editingRole.members.some(
+            (key) => canonicalRolePerson(key) === p.id,
+          ) && names(p).toLowerCase().includes(query),
       )
       .slice(0, 12);
   }
@@ -87,7 +100,7 @@ export function eventPagesUI({
         ? matches(query)
             .map(
               (p) =>
-                ui`<li>${button("event-role-assign", escape(names(p)), `data-id="${escape(p.id)}"`, "quiet")}${p.address ? ui`<small> ${escape(state.data.addresses?.find((address) => address.id === p.address)?.label || "")}</small>` : ""}</li>`,
+                ui`<li>${button("event-role-assign", escape(names(p)), `data-id="${escape(p.id)}"`, "quiet")}${p.hostFamily ? ui`<small> ${C("My Family")}</small>` : p.address ? ui`<small> ${escape(state.data.addresses?.find((address) => address.id === p.address)?.label || "")}</small>` : ""}</li>`,
             )
             .join("") || ui`<li>${C("No matching contacts.")}</li>`
         : "";
@@ -248,16 +261,17 @@ export function eventPagesUI({
     return ui`<div data-page-button>${field(H("Button label"), "buttonLabel", link.label || "", "text", 'required maxlength="80"')}${field(H("Button link"), "buttonURL", link.url || "", "url", 'required maxlength="2048"')}${button("event-page-button-remove", H("Remove button"))}</div>`;
   }
   function rolesSection() {
-    const assigned = new Map(
-      [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
-    );
-    return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role, search your Address Book, and select the guests to assign. Choose those roles in a page’s access settings to share it with that group.</p>${
+    const assigned = new Map(lookup().map((p) => [p.id, p]));
+    return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role and select people from your Address Book or My Family. Choose those roles in a page’s access settings to share it with that group.</p>${
       editingRole
-        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
+        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${[
+            ...new Set(editingRole.members.map(canonicalRolePerson)),
+          ]
             .filter((key) => assigned.has(key))
             .map((key) =>
               row({
                 title: escape(names(assigned.get(key))),
+                meta: assigned.get(key).hostFamily ? C("My Family") : "",
                 symbol: "contacts",
                 controls: tool(
                   "event-role-unassign",
@@ -573,12 +587,14 @@ export function eventPagesUI({
         const key = target.dataset.id;
         if (
           action === "event-role-assign" &&
-          !editingRole.members.includes(key) &&
-          lookup().some((contact) => contact.id === key)
+          !editingRole.members.some((id) => canonicalRolePerson(id) === key) &&
+          roleCandidates().some((contact) => contact.id === key)
         )
           editingRole.members.push(key);
         else if (action === "event-role-unassign")
-          editingRole.members = editingRole.members.filter((id) => id !== key);
+          editingRole.members = editingRole.members.filter(
+            (id) => canonicalRolePerson(id) !== key,
+          );
         render();
         document.querySelector('[name="roleContact"]')?.focus();
         return true;
@@ -757,15 +773,12 @@ export function eventPagesUI({
         return true;
       }
       if (kind === "event-role") {
-        const valid = new Set(
-          [...lookup(), ...(state.data.hostFamily || [])].map((p) => p.id),
-        );
         roleCatalog = await api(hostPath("roles"), {
           method: "POST",
           data: {
             id: editingRole.id,
             name: values.roleName,
-            members: editingRole.members.filter((key) => valid.has(key)),
+            members: editingRole.members,
             version: roleCatalog.version,
           },
         });

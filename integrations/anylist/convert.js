@@ -10,6 +10,36 @@ const clean = (value) =>
   String(value || "")
     .trim()
     .replace(/\s+/g, " ");
+export const excludedAddressCategory = (name) =>
+  ["needs address", "important"].includes(clean(name).toLowerCase());
+
+export function protectedAddressRecords(categories, items) {
+  const excluded = categories.filter((category) =>
+    excludedAddressCategory(category.name),
+  );
+  const matches = (id, group) =>
+    excluded.some(
+      (category) =>
+        String(category.identifier) === String(id) &&
+        (!group || String(category.categoryGroupId) === String(group)),
+    );
+  return {
+    addresses: excluded.map(
+      ({ categoryGroupId, identifier }) => categoryGroupId + ":" + identifier,
+    ),
+    people: items
+      .filter(
+        (item) =>
+          excludedAddressCategory(item.category) ||
+          matches(item.categoryMatchId) ||
+          (item.categoryAssignments || []).some(
+            ({ categoryId, categoryGroupId }) =>
+              matches(categoryId, categoryGroupId),
+          ),
+      )
+      .map(({ identifier }) => String(identifier)),
+  };
+}
 export function personName(value, surname = "") {
   const words = clean(value).split(" ").filter(Boolean);
   if (words.length === 1 && surname) words.push(surname);
@@ -40,7 +70,12 @@ export function convertAddressBook(userData, listId) {
   );
   const output = [];
   for (const category of categories) {
-    if (category.identifier == null || !clean(category.name)) continue;
+    if (
+      category.identifier == null ||
+      !clean(category.name) ||
+      excludedAddressCategory(category.name)
+    )
+      continue;
     const [label, ...address] = clean(category.name).split(/\s+-\s+/);
     const people = [],
       seen = new Set();

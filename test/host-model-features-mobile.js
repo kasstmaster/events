@@ -13,6 +13,7 @@ import {
   addressBookCheckpoint,
 } from "../server/recipient-isolation.js";
 import { persistentHostSession } from "../server/host-signup.js";
+import { hostFamilyMembers } from "../server/host-family.js";
 import { ensureHostRoster } from "../server/host-roster.js";
 import {
   publicEventReference,
@@ -1486,10 +1487,27 @@ try {
     await page
       .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
       .click();
+    const roleFamily = hostFamilyMembers(store, host.household);
+    for (const person of roleFamily) {
+      await page.getByLabel("Find a contact").fill(person.first);
+      const match = page.locator(
+        `[data-action="event-role-assign"][data-id="${person.id}"]`,
+      );
+      await match.waitFor();
+      assert.match(await match.locator("..").innerText(), /My Family/);
+      await match.click();
+    }
     await page.getByRole("button", { name: "Save role", exact: true }).click();
     await page
       .getByRole("button", { name: "Bride & Groom " + width, exact: true })
       .waitFor();
+    const savedRole = store
+      .get("event-roles", event.id, host.household)
+      .roles.find(({ name }) => name === "Bride & Groom " + width);
+    assert.deepEqual(
+      new Set(savedRole.members),
+      new Set([guest.id, ...roleFamily.map(({ id }) => id)]),
+    );
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Role details " + width);
     await form.locator('[name="audience"]').selectOption("roles");

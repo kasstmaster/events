@@ -62,6 +62,7 @@ import {
   menu,
   topbar,
   editorActions,
+  temporaryActions,
   contactIdentityFields,
   row,
   searchBox,
@@ -2341,10 +2342,36 @@ function adoptInvitationSnapshot(snapshot, household) {
 }
 function contactsInviteTools() {
   if (state.eventInviteDraft)
-    return ui`<section class="contacts-invite-tools"><div class="row contacts-selection-actions">${button("event-invite-apply", H("Use selected guests"))}${button("event-invite-cancel", H("Cancel"))}</div><p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
+    return ui`<section class="contacts-invite-tools">${temporaryActions(
+      [
+        { label: "Cancel", command: "cancel", action: "event-invite-cancel" },
+        {
+          label: "Use selected guests",
+          command: "save",
+          action: "event-invite-apply",
+        },
+      ],
+      { className: "contacts-selection-actions" },
+    )}<p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
   const selectedCount = contactSelectionTargets().size;
-  const disabled = contactInviteSaving ? "disabled" : "";
-  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${selectedCount ? ui`<div class="row contacts-selection-actions">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}</div>` : ""}${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${selectedCount} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
+  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${
+    selectedCount
+      ? temporaryActions(
+          [
+            { label: "Invite", command: "save", action: "contacts-invite" },
+            {
+              label: "Uninvite",
+              command: "cancel",
+              action: "contacts-uninvite",
+            },
+          ],
+          {
+            className: "contacts-selection-actions",
+            disabled: contactInviteSaving,
+          },
+        )
+      : ""
+  }${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${selectedCount} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
 }
 function anyListStatusMessage(status) {
   return (
@@ -2924,7 +2951,7 @@ function informationEditor(
       ],
     ],
   ];
-  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select><div data-information-image-controls hidden><input data-image-width type="number" min="10" max="100" step="1" aria-label="${H("Image width (%)")}" title="${H("Image width (%)")}"><select data-image-position aria-label="${H("Image position")}"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select><input data-image-alt maxlength="200" aria-label="${H("Image description")}" placeholder="${H("Description")}"><input data-image-link maxlength="2048" aria-label="${H("Image link")}" placeholder="${H("Link")}"><button type="button" data-information-layout-action="move-image" aria-label="${H("Move image to cursor")}" title="${H("Move image to cursor")}">${C("Move")}</button><button type="button" data-information-layout-action="remove-image" aria-label="${H("Remove image")}" title="${H("Remove image")}">${C("Remove")}</button></div></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],

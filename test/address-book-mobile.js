@@ -308,8 +308,10 @@ try {
         .evaluate(
           (el) =>
             getComputedStyle(el).position === "fixed" &&
-            el.getBoundingClientRect().bottom <
-              document.querySelector(".toolbar").getBoundingClientRect().top,
+            el.classList.contains("editor-actions") &&
+            el.getBoundingClientRect().top >=
+              document.querySelector(".top-shell").getBoundingClientRect()
+                .bottom,
         ),
     );
     await p.locator(".contacts-event-picker").waitFor();

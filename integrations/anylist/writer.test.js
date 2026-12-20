@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openAddressBook, responseType } from "./reader.js";
 import { applyContactPlan, buildOperations, operationType } from "./writer.js";
+import { convertAddressBook } from "./convert.js";
 import { bytesField, wireFields, stringField } from "./wire.js";
 function fixture() {
   return {
@@ -245,4 +246,62 @@ test("category moves retain unknown protobuf item fields", async () => {
   const rawItem = wireFields(op).find((f) => f.id === 6).value;
   assert.equal(stringField(rawItem, 31), "Unknown preserved metadata");
   assert.equal(stringField(rawItem, 13), "moved-category");
+});
+
+test("excluded categories protect dual-category items without hiding their valid import", () => {
+  const data = fixture();
+  const list = data.shoppingListsResponse.newLists[0];
+  const group =
+    data.shoppingListsResponse.listResponses[0].categoryGroupResponses[0]
+      .categoryGroup;
+  group.categories.push(
+    { identifier: "important", categoryGroupId: "group", name: "  ImPorTant " },
+    { identifier: "needs", categoryGroupId: "group", name: " Needs Address " },
+    { identifier: "other", categoryGroupId: "group", name: "Other" },
+  );
+  list.items[0].categoryAssignments.push({
+    categoryGroupId: "group",
+    categoryId: "important",
+  });
+  list.items.push(
+    {
+      identifier: "blocked",
+      name: "Pat Example",
+      categoryAssignments: [{ categoryGroupId: "group", categoryId: "needs" }],
+    },
+    {
+      identifier: "other-adult",
+      name: "Dana Example",
+      categoryAssignments: [{ categoryGroupId: "group", categoryId: "other" }],
+    },
+  );
+  const addresses = convertAddressBook(data, "book");
+  assert.deepEqual(
+    addresses.map(({ id }) => id),
+    ["group:category", "group:other"],
+  );
+  assert.equal(addresses[0].people[0].id, "adult");
+  const snapshot = {
+    groupId: "group",
+    listId: "book",
+    addresses,
+    items: list.items,
+    categories: group.categories,
+  };
+  assert.throws(
+    () => buildOperations(snapshot, [plan()[0]]),
+    /protected AnyList records/,
+  );
+  assert.throws(
+    () => buildOperations(snapshot, [{ ...plan()[1], id: "group:needs" }]),
+    /protected AnyList records/,
+  );
+  assert.throws(
+    () =>
+      buildOperations(snapshot, [
+        { ...plan()[1], label: " iMpOrTaNt ", lines: "" },
+      ]),
+    /protected AnyList records/,
+  );
+  assert.ok(buildOperations(snapshot, [plan()[1]]).count > 0);
 });

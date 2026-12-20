@@ -478,6 +478,9 @@ export function bindInformationEditor(
 
   const hideToolbar = () => {
     if (!toolbar) return;
+    images.get(activeField)?.removeAttribute("data-selected-image");
+    images.delete(activeField);
+    if (movingImage?.field === activeField) movingImage = null;
     toolbar.remove();
     toolbar = activeField = null;
     changedToolbar();
@@ -505,8 +508,25 @@ export function bindInformationEditor(
   };
   const updateToolbar = (event) => {
     const editor = event.target.closest?.("[data-rich-text-input]");
-    if (editor?.closest("[data-information-editor]")) showToolbar(editor);
-    else if (
+    const field = editor?.closest("[data-information-editor]");
+    if (field) {
+      showToolbar(editor);
+      if (
+        event.type === "click" &&
+        !event.target.closest("[data-information-image]")
+      ) {
+        if (movingImage?.field === field) {
+          const range = selectedRange(editor);
+          if (range?.collapsed) {
+            placeBlock(editor, movingImage.image, range, true);
+            changed(editor);
+            errorFor(field).textContent = "";
+          }
+          movingImage = null;
+        }
+        if (images.get(field)) selectImage(field, null);
+      }
+    } else if (
       toolbar &&
       !toolbar.contains(event.target) &&
       !(
@@ -631,10 +651,13 @@ export function bindInformationEditor(
     return range;
   }
   const images = new WeakMap();
+  let movingImage = null;
   const editorFor = (field) =>
     field.querySelector(":scope > [data-rich-text-input]");
   const panelFor = (field) =>
-    field.querySelector(":scope > [data-information-image-controls]");
+    field === activeField
+      ? toolbar?.querySelector("[data-information-image-controls]")
+      : null;
   const errorFor = (field) =>
     field.querySelector(":scope > [data-information-error]");
   const loadingImage = "[data-information-image-file][aria-busy=true]";
@@ -643,11 +666,16 @@ export function bindInformationEditor(
     editor.dispatchEvent(new Event("input", { bubbles: true }));
 
   function selectImage(field, image) {
+    if (image) showToolbar(editorFor(field));
     const panel = panelFor(field);
+    if (!panel) return;
     const selected = images.get(field);
     selected?.removeAttribute("data-selected-image");
     images.set(field, image);
     panel.hidden = !image;
+    if (image) setOptions(null);
+    for (const control of panel.parentElement.children)
+      if (control !== panel) control.hidden = !!image;
     for (const control of panel.querySelectorAll("input"))
       control.setCustomValidity("");
     if (!image) return;
@@ -693,7 +721,14 @@ export function bindInformationEditor(
   doc.addEventListener("focusin", (event) => {
     const image = event.target.closest?.("[data-information-image]");
     const field = image?.closest("[data-information-editor]");
-    if (field) selectImage(field, image);
+    if (field && !pointerInteraction) selectImage(field, image);
+    else if (
+      !pointerInteraction &&
+      event.target.matches?.("[data-rich-text-input]") &&
+      activeField &&
+      images.get(activeField)
+    )
+      selectImage(activeField, null);
   });
 
   doc.addEventListener("click", (event) => {
@@ -730,8 +765,10 @@ export function bindInformationEditor(
         !editor.contains(range.endContainer) ||
         image.contains(range.endContainer)
       ) {
-        error.textContent =
-          "Place the cursor where you want to move the image.";
+        if (image?.isConnected) {
+          movingImage = { field: owner, image };
+          error.textContent = "Click where you want to move the image.";
+        }
         return;
       }
       placeBlock(editor, image, range, true);
@@ -851,7 +888,8 @@ export function bindInformationEditor(
     const control = event.target;
     const panel = control.closest?.("[data-information-image-controls]");
     if (!panel) return;
-    const field = panel.closest("[data-information-editor]");
+    const field = fieldFor(panel);
+    if (!field) return;
     const image = images.get(field);
     if (!image?.isConnected) return;
     const img = image.querySelector("img");

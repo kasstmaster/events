@@ -183,6 +183,7 @@ try {
     await popupInput.fill(instructions);
     const formatPopup = width === 1280;
     if (formatPopup) {
+      const popupEditor = popupInput.locator("..");
       await popupInput.press("Control+a");
       const formatToolbar = p.locator(".information-top-toolbar");
       await formatToolbar
@@ -196,7 +197,6 @@ try {
         await bold.evaluate((node) => getComputedStyle(node).fontWeight),
         "700",
       );
-      const popupEditor = popupInput.locator("..");
       await insert.click();
       await formatToolbar
         .getByRole("button", { name: "Add two columns" })
@@ -215,13 +215,22 @@ try {
           "base64",
         ),
       });
-      await popupEditor.getByLabel("Image width (%)").fill("45");
-      await popupEditor.getByLabel("Image position").selectOption("right");
-      await popupEditor.getByLabel("Image description").fill("Venue map");
-      await popupEditor
+      await formatToolbar.getByLabel("Image width (%)").fill("45");
+      assert.equal(
+        await formatToolbar.getByLabel("Text size").isVisible(),
+        false,
+      );
+      await formatToolbar.getByLabel("Image position").selectOption("right");
+      await formatToolbar.getByLabel("Image description").fill("Venue map");
+      await formatToolbar
         .getByLabel("Image link")
         .fill("https://example.test/map");
       await columns.nth(1).click();
+      await formatToolbar.getByLabel("Text size").waitFor();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").isVisible(),
+        false,
+      );
       await p.keyboard.insertText("Venue details");
       await columns.nth(1).evaluate((column) => {
         const range = document.createRange();
@@ -229,6 +238,7 @@ try {
         getSelection().removeAllRanges();
         getSelection().addRange(range);
       });
+      await insert.click();
       await formatToolbar
         .getByRole("button", { name: "Add link", exact: true })
         .click();
@@ -368,8 +378,8 @@ try {
     if (formatPopup) {
       await popupInput.getByRole("img", { name: "Venue map" }).click();
       assert.equal(
-        await popupInput
-          .locator("..")
+        await p
+          .locator(".information-top-toolbar")
           .getByLabel("Image width (%)")
           .inputValue(),
         "45",
