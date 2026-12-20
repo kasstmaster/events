@@ -16,11 +16,33 @@ The combined **Address book** manages reusable adults/children and their optiona
 
 The centralized copy catalog is generated with `npm run copy:catalog` from shared UI and server validation messages. `public/ui-runtime.js` renders edited copy as escaped text. Never translate protocol values, record IDs, URLs, field names or user content. When adding interface text, use the shared copy helpers and regenerate the catalog. Dynamic dates, names, counts and provider status codes remain data, not editable wording.
 
+Use `escapeMarkup` for dynamic text rendered into HTML or SVG. The shared
+`formError` markup supplies the existing live alert target for form errors.
+The rich-text editor restores the saved selection the same way for formatting
+menus and buttons. The family profile uses one address and member renderer
+with the existing role-dependent controls.
+
+Form fields, checkboxes, and dialog markup live in `public/ui-runtime.js`.
+The browser build uses that dialog markup for Information pop-ups before the
+application loads. Native confirmation dialogs keep their existing paired
+actions, and all dialogs share the open, close, and scroll handling.
+Address Book, Family Workspace, and Event Pages use the same native list
+reorder binding; Event Pages also supports touch and keyboard ordering.
+Card templates and RSVP cards share rasterization, print frame lifecycle, and
+file downloads while retaining their respective print layouts.
+
 Layout is validated structured ordering, not arbitrary HTML/CSS: host home, guest home, event sections, login form, administration sections, navigation, home actions and event actions. Drag lists also have Move up/down buttons for keyboard and touch. RSVP and registries move together; registries stay directly below RSVP. Unsupported or duplicate keys are rejected server-side.
 
 **Preview guest experience** selects a household and event or its login page. It uses an in-memory preview person, never creates a guest or RSVP, and disables mutation actions. The preview API returns safe public branding/event data, without private notes, contacts or reminders. Actual guests still see only their own invitations and party.
 
 ## One card editor and renderer
+
+Administrator Tools → Variable References lists the current card elements and
+data fields. The editor palette, server validation, and reference use the same
+field IDs and labels from `public/card-system.js`. Existing field IDs are stored
+in cards and templates. Missing event or recipient data uses the saved text
+fallback; images and QR codes use the card’s image or link settings.
+Credential locations are listed separately without exposing credentials.
 
 **Cards & templates** supports invitations, thank-you and holiday cards. Administrators manage shared templates; hosts manage private templates and saved cards. All use `public/card-system.js` for SVG preview/export and PNG rasterization. Existing artwork-only templates remain usable. Selecting a source creates a snapshot; source changes never overwrite a saved customized card. The editor is a full-screen page: variables are listed in the side panel, can be dragged onto the preview or added with a button, and each preview selection exposes its own font/color/size/alignment/position controls. Drag items near the center or edges to snap, or use numeric/keyboard positioning. Drag the selected corner to resize its box. Phone tools open as a side drawer, not controls below the preview. Guides/handles appear only in editing and never in exports. Address invite code is an optional recipient variable; leaving it out omits the credential.
 

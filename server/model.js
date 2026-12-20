@@ -1,3 +1,6 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { eventFoodAllergies } from "./food-preferences.js";
 import {
   DEVICE_COOKIE_SECONDS,
@@ -19,7 +22,6 @@ import {
   randomUUID,
   scrypt as scryptCallback,
   timingSafeEqual,
-  createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
 import { normalizeLabel, suggestLabel } from "./household-domains.js";
@@ -513,12 +515,7 @@ export class Store {
     return this.transaction(() => {
       const existing = this.household(household);
       if (!existing) fail(404, "Household not found.");
-      if (
-        this.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          household,
-        )
-      )
+      if (householdDeletionStarted(this, household))
         fail(409, "This household is disabled and cannot be renamed.");
       if (existing.version !== version)
         fail(409, "Household changed. Refresh first.");
@@ -683,12 +680,7 @@ export class Store {
     );
     if (!row) fail(404, "Household not found.");
     const record = this.unpack(row);
-    if (
-      this.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        record.id,
-      )
-    )
+    if (householdDeletionStarted(this, record.id))
       fail(404, "Household not found.");
     return {
       id: record.id,
@@ -702,7 +694,7 @@ export class Store {
   }
   session(raw, origin, allowLegacy = true) {
     if (!raw) return null;
-    const tokenHash = createHash("sha256").update(raw).digest("hex");
+    const tokenHash = sha256Hex(raw);
     const direct = this.one(
       "SELECT token FROM sessions WHERE token=? AND expires>?",
       tokenHash,
@@ -714,13 +706,7 @@ export class Store {
       Date.now(),
     );
     if (!session) return null;
-    if (
-      session.household &&
-      this.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        session.household,
-      )
-    )
+    if (session.household && householdDeletionStarted(this, session.household))
       return null;
     if (origin) {
       const scope = this.one(
@@ -772,7 +758,7 @@ export class Store {
     },
     origin,
   ) {
-    const token = randomBytes(32).toString("base64url");
+    const token = randomToken();
     const seconds = passwordless
       ? DEVICE_COOKIE_SECONDS
       : role === "guest"
@@ -787,7 +773,7 @@ export class Store {
     );
     this.run(
       "INSERT INTO sessions VALUES(?,?,?,?,?,?)",
-      createHash("sha256").update(token).digest("hex"),
+      sha256Hex(token),
       user,
       household,
       guest,
@@ -797,13 +783,13 @@ export class Store {
     if (origin)
       this.run(
         "INSERT INTO session_origins VALUES(?,?)",
-        createHash("sha256").update(token).digest("hex"),
+        sha256Hex(token),
         origin,
       );
     if (identity)
       this.run(
         "INSERT INTO guest_identity_sessions VALUES(?,?,?)",
-        createHash("sha256").update(token).digest("hex"),
+        sha256Hex(token),
         identity,
         entryHousehold,
       );

@@ -1,3 +1,6 @@
+import { randomToken } from "./tokens.js";
+import { householdDeletionStarted } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { hostFirebaseEnabled } from "./firebase-host.js";
 import { ensureHostRoster } from "./host-roster.js";
 import { revokeUserSessions } from "./device-sessions.js";
@@ -5,13 +8,12 @@ import { hostOnlyMode, hostAuthOrigin } from "./host-model.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { readBinding, setBinding } from "./google-host.js";
 // Staged email-ownership onboarding. No event notifications or SMS transports.
-import { createHash, randomBytes } from "node:crypto";
 import { fail, email, hashPassword, text, image, id } from "./model.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
 import { persistentProof } from "./device-sessions.js";
 const P = "platform",
-  hash = (v) => createHash("sha256").update(v).digest("hex"),
-  fresh = () => randomBytes(32).toString("base64url");
+  hash = sha256Hex,
+  fresh = randomToken;
 export const hostSignupEnabled = (env) =>
   hostOnlyMode(env) || env.HOST_SIGNUP_INVITATIONS_ENABLED === "true";
 export function hostAccountStamp(user) {
@@ -40,10 +42,7 @@ export function validHostSession(store, session, proof) {
     proof.stamp === hostAccountStamp(user) &&
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    )
+    !householdDeletionStarted(store, user.household)
   );
 }
 export function persistentHostSession(

@@ -1,3 +1,5 @@
+import { householdDeletionStarted } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { trackFamilyAddress } from "./family-history.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import { revokeFirebaseMappings } from "./firebase-auth.js";
@@ -7,8 +9,7 @@ import {
   permanentProfileCode,
 } from "./central-membership.js";
 import { revokeGuestDevices } from "./guest-auth.js";
-import { createHash } from "node:crypto";
-import { id, text, fail, normalizeName } from "./model.js";
+import { id, text, fail } from "./model.js";
 import {
   identityFor,
   guestRelations,
@@ -20,7 +21,6 @@ import { saveAddressResponse } from "./address-rsvp.js";
 import { addressInput } from "./addresses.js";
 import { contactPhone } from "./features.js";
 const PLATFORM = "platform";
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 const normalizedAddress = (value) =>
   String(value || "")
     .normalize("NFKC")
@@ -249,23 +249,10 @@ export function accountProjection(store, session) {
 function hostedHouseholds(store, profile) {
   return profile.members
     .map((p) => personalAccount(store, p.identity)?.hostHousehold)
-    .filter(
-      (h) =>
-        h &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          h,
-        ),
-    );
+    .filter((h) => h && !householdDeletionStarted(store, h));
 }
 function hostProfile(store, household) {
-  if (
-    store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      household,
-    )
-  )
-    return null;
+  if (householdDeletionStarted(store, household)) return null;
   const owner = store.one(
     "SELECT id FROM users WHERE household=? AND role='host'",
     household,
@@ -528,20 +515,14 @@ function guestRelationsIncludingChildren(store, identity) {
     .filter(
       (r) =>
         !isolatedAddressBook(store, r.household) &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          r.household,
-        ),
+        !householdDeletionStarted(store, r.household),
     )
     .map((r) => ({ ...r, record: store.get("guest", r.guest, r.household) }))
     .filter(
       (r) =>
         r.record &&
         !r.record.deceased &&
-        !store.one(
-          "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-          r.household,
-        ),
+        !householdDeletionStarted(store, r.household),
     );
 }
 export function autoAssociateContact(store, guest, household) {
@@ -655,7 +636,7 @@ export function authenticateUsername(store, username, code) {
     .toLowerCase();
   const row = store.one(
     "SELECT id FROM records WHERE kind='person-account' AND household='platform' AND json_extract(body,'$.usernameHash')=?",
-    hash(value),
+    sha256Hex(value),
   );
   if (!row) return null;
   const account = personalAccount(store, row.id);
@@ -698,7 +679,7 @@ function savePrivateAccount(store, session, input, expected) {
   const username = text(input.username, 80, true).toLowerCase();
   if (!/^[a-z0-9_.-]{3,80}$/.test(username))
     fail(400, "Use a unique username with at least three characters.");
-  const usernameHash = hash(username),
+  const usernameHash = sha256Hex(username),
     existing = store.one(
       "SELECT id FROM records WHERE kind='person-account' AND household='platform' AND json_extract(body,'$.usernameHash')=?",
       usernameHash,

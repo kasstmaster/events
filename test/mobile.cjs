@@ -286,10 +286,15 @@ const { existsSync, mkdirSync } = require("node:fs");
     await alpha.page
       .getByRole("button", { name: "Move registry up", exact: true })
       .nth(1)
-      .click();
-    assert.equal(
-      await alpha.page.getByLabel("Registry title").first().inputValue(),
-      "Wedding Registry",
+      .hover();
+    await alpha.page.mouse.down();
+    assert.equal(await formatting.count(), 1);
+    await alpha.page.mouse.up();
+    await formatting.waitFor({ state: "detached" });
+    await alpha.page.waitForFunction(
+      () =>
+        document.querySelector("#registry-rows [name=registryTitle]")?.value ===
+        "Wedding Registry",
     );
     await dialog(alpha.page)
       .getByRole("button", { name: "Create event", exact: true })

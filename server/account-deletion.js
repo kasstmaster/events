@@ -1,3 +1,4 @@
+import { familyOwner } from "./store-access.js";
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
 import { revokeUserSessions } from "./device-sessions.js";
@@ -21,11 +22,7 @@ export function deletionSummary(store, userId) {
             "SELECT id,role,disabled,version FROM family_members WHERE household=? ORDER BY id",
             user.household,
           ),
-          owner:
-            store.one(
-              "SELECT owner FROM family_owners WHERE household=?",
-              user.household,
-            )?.owner || user.id,
+          owner: familyOwner(store, user.household) || user.id,
         }),
       )
       .digest("hex"),

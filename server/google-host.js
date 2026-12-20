@@ -1,9 +1,9 @@
+import { randomToken } from "./tokens.js";
+import { sha256Hex } from "./digests.js";
 import { Buffer } from "node:buffer";
-import { createHash, randomBytes, webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { fail, email } from "./model.js";
-const fresh = () => randomBytes(32).toString("base64url");
-export const hostTokenHash = (value) =>
-  createHash("sha256").update(String(value)).digest("hex");
+export const hostTokenHash = (value) => sha256Hex(String(value));
 export function googleHostConfigured(env) {
   return (
     /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(
@@ -115,10 +115,10 @@ export async function verifyGoogleHostToken(
 export function startGoogleHost(store, env, origin, res, context) {
   if (!googleHostConfigured(env))
     fail(503, "Google host sign-in is not configured.");
-  const state = fresh(),
-    secret = fresh(),
-    verifier = fresh(),
-    nonce = fresh();
+  const state = randomToken(),
+    secret = randomToken(),
+    verifier = randomToken(),
+    nonce = randomToken();
   store.put("host-google-flow", hostTokenHash(state), "platform", {
     ...context,
     origin,

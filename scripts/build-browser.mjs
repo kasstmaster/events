@@ -1,5 +1,6 @@
 // Deterministic generated public entry points. No runtime/provider requests.
 import { build, transform } from "esbuild";
+import { dialogBody, dialogHeading } from "../public/ui-runtime.js";
 import { bindBrowseMenus } from "../public/browse-ui.js";
 import {
   bindEventConfirmations,
@@ -87,8 +88,10 @@ for (const entry of ["auth-bootstrap", "app"]) {
 }
 // Compile the inline entry at build time so Worker bundling cannot insert
 // references to server-only helpers into the executable browser source.
+const informationDialogMarkup =
+  dialogHeading() + dialogBody('<div class="information-popup-content"></div>');
 const { code: earlyScript } = await transform(
-  `(${startEarlyInteractions.toString()})(${bindBrowseMenus.toString()},${requestRecipientAccess.toString()},${bindEventConfirmations.toString()});`,
+  `(${startEarlyInteractions.toString()})(${bindBrowseMenus.toString()},${requestRecipientAccess.toString()},${bindEventConfirmations.toString()},${JSON.stringify(informationDialogMarkup)});`,
   { target: "es2022", minify: true },
 );
 if (Buffer.byteLength(earlyScript) > 10000 || /<\/script/i.test(earlyScript))

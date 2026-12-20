@@ -1,4 +1,12 @@
-import { ui, H } from "/ui-runtime.js";
+import {
+  ui,
+  H,
+  escapeMarkup as esc,
+  formError,
+  checkbox,
+  C,
+  administratorPassword,
+} from "/ui-runtime.js";
 import { topbar, editorActions } from "/browse-ui.js";
 export function accountControls({
   state,
@@ -26,18 +34,6 @@ export function accountControls({
     history.replaceState(null, "", "/guest");
     state.view = "private-guest-sign-in";
   }
-  const esc = (x) =>
-    String(x ?? "").replace(
-      /[&<>"']/g,
-      (c) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[c],
-    );
   const clearDisclosure = () => {
     disclosure = "";
     enrollmentURL = "";
@@ -48,14 +44,6 @@ export function accountControls({
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearDisclosure();
   });
-  const password = () =>
-    field(
-      H("Current administrator password"),
-      "password",
-      "",
-      "password",
-      'required autocomplete="current-password"',
-    );
   const administrator = () =>
     state.session?.role === "admin" ||
     (state.session?.role === "host" && state.session.platformAdmin);
@@ -67,7 +55,7 @@ export function accountControls({
     clearDisclosure();
   }
   function membershipPanel() {
-    return ui`<section class="panel"><h2>Central family membership</h2><p>Independent identity review is required. This does not create separate family accounts or send messages.</p><form data-form="membership-query"><label>Host household<select name="household" aria-label="Host household" required><option value="">Choose a household</option>${(state.data?.hosts || []).map((host) => ui`<option value="${esc(host.household)}">${esc(host.householdName || host.email)} · ${esc(host.subdomain || "")}</option>`).join("")}</select></label>${password()}<p class="form-error" role="alert"></p><button>Review family membership</button></form>${
+    return ui`<section class="panel"><h2>Central family membership</h2><p>Independent identity review is required. This does not create separate family accounts or send messages.</p><form data-form="membership-query"><label>Host household<select name="household" aria-label="Host household" required><option value="">Choose a household</option>${(state.data?.hosts || []).map((host) => ui`<option value="${esc(host.household)}">${esc(host.householdName || host.email)} · ${esc(host.subdomain || "")}</option>`).join("")}</select></label>${administratorPassword()}${formError}<button>Review family membership</button></form>${
       membershipRoster
         ? ui`<h3>${esc(membershipRoster.name)}</h3><form data-form="membership-action"><label>Person<select name="identity" aria-label="Person">${membershipRoster.people.map((p) => ui`<option value="${esc(p.identity)}">${esc([p.first, p.last].filter(Boolean).join(" "))} · ${p.parent ? "child" : "adult"} · ${esc(p.status)}</option>`).join("")}</select></label><label>Reviewed action<select name="action" aria-label="Reviewed action"><option value="approve-adult">Approve verified adult membership</option><option value="approve-child">Approve child Allow Sign-In</option><option value="child-device">Prepare guardian-mediated child device enrollment</option><option value="adulthood">Review child becoming adult</option><option value="release">Release adult into independent guest household</option></select></label>${field(H("Independently verified own phone (leave empty for guardian delivery)"), "phone", "", "tel")}<label>Verified guardian<select name="guardian" aria-label="Verified guardian"><option value="">Choose guardian</option>${membershipRoster.people
             .filter((p) => !p.parent)
@@ -77,7 +65,7 @@ export function accountControls({
             )
             .join(
               "",
-            )}</select></label><label class="check"><input type="checkbox" name="reviewedIdentity" required>I independently reviewed this person's identity and membership.</label><label class="check"><input type="checkbox" name="verifiedOutOfBand">I independently verified the phone owner and delivery authorization.</label><label class="check"><input type="checkbox" name="consented">Security-text delivery is authorized.</label><label class="check"><input type="checkbox" name="guardianConsent">The verified designated guardian approved child-specific delivery and enrollment.</label><label class="check"><input type="checkbox" name="verifiedAge">I independently verified this child's adulthood transition.</label><label class="check"><input type="checkbox" name="remainHousehold" checked>Remain in this household pending adult membership approval.</label>${password()}<p class="form-error" role="alert"></p><button>Confirm reviewed membership action</button></form>`
+            )}</select></label>${checkbox(C("I independently reviewed this person's identity and membership."), "reviewedIdentity", { extra: "required" })}${checkbox(C("I independently verified the phone owner and delivery authorization."), "verifiedOutOfBand")}${checkbox(C("Security-text delivery is authorized."), "consented")}${checkbox(C("The verified designated guardian approved child-specific delivery and enrollment."), "guardianConsent")}${checkbox(C("I independently verified this child's adulthood transition."), "verifiedAge")}${checkbox(C("Remain in this household pending adult membership approval."), "remainHousehold", { checked: true })}${administratorPassword()}${formError}<button>Confirm reviewed membership action</button></form>`
         : ""
     }${enrollmentURL ? ui`<div data-private-disclosure><label>Restricted child-device enrollment URL<textarea readonly autocomplete="off">${esc(enrollmentURL)}</textarea></label><p>Expires in 10 minutes. Open only in the guardian-approved child's browser. It enrolls a device; it does not sign in.</p></div>` : ""}</section>`;
   }
@@ -87,10 +75,10 @@ export function accountControls({
       return "";
     }
     if (state.view === "private-guest-sign-in")
-      return ui`<section class="auth panel"><h1>Private guest sign-in</h1><form data-form="private-guest-access">${challenge ? field(H("Verification code"), "code", "", "text", 'required inputmode="numeric" maxlength="6" autocomplete="one-time-code"') : ui`${field(H("First name"), "first", "", "text", "required")}${field(H("Last name"), "last", "", "text", "required")}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}`}<p class="form-error" role="alert"></p><button>${challenge ? "Verify and sign in" : "Send verification code"}</button></form></section>`;
+      return ui`<section class="auth panel"><h1>Private guest sign-in</h1><form data-form="private-guest-access">${challenge ? field(H("Verification code"), "code", "", "text", 'required inputmode="numeric" maxlength="6" autocomplete="one-time-code"') : ui`${field(H("First name"), "first", "", "text", "required")}${field(H("Last name"), "last", "", "text", "required")}${field(H("Household ID"), "householdId", "", "text", 'required inputmode="numeric" pattern="[0-9]{4}" maxlength="4"')}`}${formError}<button>${challenge ? "Verify and sign in" : "Send verification code"}</button></form></section>`;
     if (state.view === "own-account")
-      return ui`${topbar({ title: "My account", back: "page-back" })}<section class="panel"><form data-form="own-account">${field(H("First name"), "first", self?.first || "", "text", "required")}${field(H("Last name"), "last", self?.last || "")}${field(H("Phone number"), "phone", self?.phone || "", "tel")}${field(H("Address"), "address", self?.physical?.lines || "")}<p class="form-error" role="alert"></p>${editorActions("Save", "page-back")}</form></section>`;
-    return ui`${topbar({ title: "Registered accounts", back: "page-back" })}<section class="panel account-management">${button("account-recovery", H("Account Recovery"))}<form data-form="account-query">${password()}<p class="form-error" role="alert"></p><button>View registered accounts</button><button name="audit" value="true">View restricted audit log</button>${nextOffset !== null ? '<button name="next" value="true">Next account page</button>' : ""}</form>${records.length ? ui`<ul>${records.map((r) => ui`<li>${esc([r.first, r.last].filter(Boolean).join(" ") || r.email)} · ${esc(r.type)} ${button("account-select", "Manage", `data-id="${esc(r.id)}"`)}</li>`).join("")}</ul>` : ""}${selected ? ui`<h2>${esc([selected.first, selected.last].filter(Boolean).join(" ") || selected.email)}</h2><p>${esc(selected.email)} · Household ID ${esc(selected.householdId)} · ${selected.sessions} sessions</p><form data-form="account-edit">${field(H("Registered first name"), "first", selected.first)}${field(H("Registered last name"), "last", selected.last)}${field(H("Registered phone number"), "phone", selected.phone, "tel")}${field(H("Verified sign-in phone"), "verifiedPhone", selected.verifiedPhone || "", "tel", "readonly")}${field(H("Registered physical address"), "physicalAddress", selected.physical?.lines || "")}${field(H("Registered address"), "address", selected.mailing?.lines || "")}<p class="small">A shared family address applies to that central family record. Local Address Book notes remain private.</p><label class="check"><input type="checkbox" name="verifiedOutOfBand">I verified the intended person and phone ownership outside this sign-in attempt.</label><label class="check"><input type="checkbox" name="consented">Security-text delivery is authorized for this number.</label>${password()}<p class="form-error" role="alert"></p>${editorActions("Save registered information", "page-back")}</form>${state.passwordless?.enrollmentAvailable ? ui`<form data-form="account-passwordless"><h3>Passwordless enrollment</h3>${field(H("Phone for passwordless enrollment"), "enrollPhone", selected.verifiedPhone || selected.phone, "tel", "readonly")}<p>Use only after independently verifying the registered phone. This does not send a message.</p><label class="check"><input name="verifiedOutOfBand" type="checkbox" required>I verified the intended person and registered phone ownership independently.</label><label class="check"><input name="consented" type="checkbox" required>Security-text delivery is authorized.</label>${password()}<p class="form-error" role="alert"></p><button>Enroll verified phone for sign-in links</button></form>` : ""}<form data-form="account-access"><label>Account security action<select name="action"><option value="revoke">Revoke sessions and authorized devices</option>${selected.type === "family" ? '<option value="reset-password">Reset assigned account password</option>' : ""}${selected.type === "guest" ? '<option value="reveal">Reveal private sign-in URL and ID</option><option value="reset">Regenerate private sign-in URL</option>' : ""}</select></label>${selected.type === "family" ? field(H("New assigned-account password"), "newPassword", "", "password", 'minlength="12" autocomplete="new-password"') : ""}<label class="check"><input type="checkbox" name="confirm">Confirm this account's URL reset, if selected; the old URL will stop working.</label>${password()}<p class="form-error" role="alert"></p><button>Confirm action</button></form>${disclosure ? ui`<div data-private-disclosure><label>Restricted private sign-in URL<textarea readonly autocomplete="off">${esc(disclosure)}</textarea></label>${field(H("Private URL ID"), "privateUrlId", disclosure.split("#")[1] || "", "text", 'readonly autocomplete="off"')}</div><p class="small">Visible only after your password confirmation. Do not share this with hosts.</p>` : ""}` : ""}<div data-account-audit></div></section>${state.passwordless?.enrollmentAvailable ? membershipPanel() : ""}`;
+      return ui`${topbar({ title: "My account", back: "page-back" })}<section class="panel"><form data-form="own-account">${field(H("First name"), "first", self?.first || "", "text", "required")}${field(H("Last name"), "last", self?.last || "")}${field(H("Phone number"), "phone", self?.phone || "", "tel")}${field(H("Address"), "address", self?.physical?.lines || "")}${formError}${editorActions("Save", "page-back")}</form></section>`;
+    return ui`${topbar({ title: "Registered accounts", back: "page-back" })}<section class="panel account-management">${button("account-recovery", H("Account Recovery"))}<form data-form="account-query">${administratorPassword()}${formError}<button>View registered accounts</button><button name="audit" value="true">View restricted audit log</button>${nextOffset !== null ? '<button name="next" value="true">Next account page</button>' : ""}</form>${records.length ? ui`<ul>${records.map((r) => ui`<li>${esc([r.first, r.last].filter(Boolean).join(" ") || r.email)} · ${esc(r.type)} ${button("account-select", "Manage", `data-id="${esc(r.id)}"`)}</li>`).join("")}</ul>` : ""}${selected ? ui`<h2>${esc([selected.first, selected.last].filter(Boolean).join(" ") || selected.email)}</h2><p>${esc(selected.email)} · Household ID ${esc(selected.householdId)} · ${selected.sessions} sessions</p><form data-form="account-edit">${field(H("Registered first name"), "first", selected.first)}${field(H("Registered last name"), "last", selected.last)}${field(H("Registered phone number"), "phone", selected.phone, "tel")}${field(H("Verified sign-in phone"), "verifiedPhone", selected.verifiedPhone || "", "tel", "readonly")}${field(H("Registered physical address"), "physicalAddress", selected.physical?.lines || "")}${field(H("Registered address"), "address", selected.mailing?.lines || "")}<p class="small">A shared family address applies to that central family record. Local Address Book notes remain private.</p>${checkbox(C("I verified the intended person and phone ownership outside this sign-in attempt."), "verifiedOutOfBand")}${checkbox(C("Security-text delivery is authorized for this number."), "consented")}${administratorPassword()}${formError}${editorActions("Save registered information", "page-back")}</form>${state.passwordless?.enrollmentAvailable ? ui`<form data-form="account-passwordless"><h3>Passwordless enrollment</h3>${field(H("Phone for passwordless enrollment"), "enrollPhone", selected.verifiedPhone || selected.phone, "tel", "readonly")}<p>Use only after independently verifying the registered phone. This does not send a message.</p>${checkbox(C("I verified the intended person and registered phone ownership independently."), "verifiedOutOfBand", { extra: "required" })}${checkbox(C("Security-text delivery is authorized."), "consented", { extra: "required" })}${administratorPassword()}${formError}<button>Enroll verified phone for sign-in links</button></form>` : ""}<form data-form="account-access"><label>Account security action<select name="action"><option value="revoke">Revoke sessions and authorized devices</option>${selected.type === "family" ? '<option value="reset-password">Reset assigned account password</option>' : ""}${selected.type === "guest" ? '<option value="reveal">Reveal private sign-in URL and ID</option><option value="reset">Regenerate private sign-in URL</option>' : ""}</select></label>${selected.type === "family" ? field(H("New assigned-account password"), "newPassword", "", "password", 'minlength="12" autocomplete="new-password"') : ""}${checkbox(C("Confirm this account's URL reset, if selected; the old URL will stop working."), "confirm")}${administratorPassword()}${formError}<button>Confirm action</button></form>${disclosure ? ui`<div data-private-disclosure><label>Restricted private sign-in URL<textarea readonly autocomplete="off">${esc(disclosure)}</textarea></label>${field(H("Private URL ID"), "privateUrlId", disclosure.split("#")[1] || "", "text", 'readonly autocomplete="off"')}</div><p class="small">Visible only after your password confirmation. Do not share this with hosts.</p>` : ""}` : ""}<div data-account-audit></div></section>${state.passwordless?.enrollmentAvailable ? membershipPanel() : ""}`;
   }
   document.addEventListener(
     "click",
@@ -397,26 +385,6 @@ export function recoveryUI({ state, api, field, button, render }) {
   let records = [],
     nextOffset = null,
     grant = "";
-  const esc = (v) =>
-    String(v ?? "").replace(
-      /[&<>"']/g,
-      (c) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[c],
-    );
-  const password = () =>
-    field(
-      H("Current administrator password"),
-      "password",
-      "",
-      "password",
-      'required autocomplete="current-password"',
-    );
   function clear() {
     grant = "";
     records = [];
@@ -434,7 +402,7 @@ export function recoveryUI({ state, api, field, button, render }) {
         clear();
         return "";
       }
-      return ui`${topbar({ title: "Account Recovery", back: "page-back" })}<section class="panel"><form data-form="recovery-list">${password()}<p class="form-error" role="alert"></p><button>Review recovery requests</button></form>${records.map((r) => ui`<article><h2>${esc(r.first)} ${esc(r.last)}</h2><p>${esc(r.status)} · ${esc(new Date(r.at).toLocaleString())} · Household ID ${esc(r.householdId)}</p>${r.account ? ui`<p>${esc(r.account.phone)} · ${esc(r.account.email)} · ${esc(r.account.mailing?.lines)}</p><h3>Existing Address Book relationships</h3><ul>${r.contacts.map((c) => ui`<li>${esc(c.household)} · ${esc(c.email)} · ${esc(c.phone)}</li>`).join("")}</ul>` : "<p>No unambiguous account match. Investigate independently; these hints are not proof of identity.</p>"}<form data-form="recovery-action" data-id="${esc(r.id)}" data-version="${r.version}"><label>Action<select name="action"><option value="review">Record review</option><option value="authorize">Authorize verified-phone re-enrollment</option><option value="reject">Reject request</option></select></label>${field(H("Review notes"), "review", r.review || "", "text", 'required maxlength="2000"')}${!r.subject ? field(H("Reviewed central account ID"), "subject", "", "text", 'placeholder="person:… or user:…"') : ""}${field(H("Replacement phone"), "phone", "", "tel")}<label class="check"><input type="checkbox" name="verifiedIdentity">I independently verified the intended person; a host statement alone is not sufficient.</label>${password()}<p class="form-error" role="alert"></p><button>Confirm reviewed action</button></form></article>`).join("")}${nextOffset !== null ? ui`<form data-form="recovery-list" data-offset="${nextOffset}">${password()}<p class="form-error" role="alert"></p><button>Next recovery page</button></form>` : ""}${grant ? ui`<label data-recovery-grant>Replacement enrollment link · expires in 30 minutes<textarea readonly>${esc(grant)}</textarea></label><p>Deliver personally only after independent identity review. Firebase will verify the replacement phone. This is not a Firebase code.</p>` : ""}</section>`;
+      return ui`${topbar({ title: "Account Recovery", back: "page-back" })}<section class="panel"><form data-form="recovery-list">${administratorPassword()}${formError}<button>Review recovery requests</button></form>${records.map((r) => ui`<article><h2>${esc(r.first)} ${esc(r.last)}</h2><p>${esc(r.status)} · ${esc(new Date(r.at).toLocaleString())} · Household ID ${esc(r.householdId)}</p>${r.account ? ui`<p>${esc(r.account.phone)} · ${esc(r.account.email)} · ${esc(r.account.mailing?.lines)}</p><h3>Existing Address Book relationships</h3><ul>${r.contacts.map((c) => ui`<li>${esc(c.household)} · ${esc(c.email)} · ${esc(c.phone)}</li>`).join("")}</ul>` : "<p>No unambiguous account match. Investigate independently; these hints are not proof of identity.</p>"}<form data-form="recovery-action" data-id="${esc(r.id)}" data-version="${r.version}"><label>Action<select name="action"><option value="review">Record review</option><option value="authorize">Authorize verified-phone re-enrollment</option><option value="reject">Reject request</option></select></label>${field(H("Review notes"), "review", r.review || "", "text", 'required maxlength="2000"')}${!r.subject ? field(H("Reviewed central account ID"), "subject", "", "text", 'placeholder="person:… or user:…"') : ""}${field(H("Replacement phone"), "phone", "", "tel")}${checkbox(C("I independently verified the intended person; a host statement alone is not sufficient."), "verifiedIdentity")}${administratorPassword()}${formError}<button>Confirm reviewed action</button></form></article>`).join("")}${nextOffset !== null ? ui`<form data-form="recovery-list" data-offset="${nextOffset}">${administratorPassword()}${formError}<button>Next recovery page</button></form>` : ""}${grant ? ui`<label data-recovery-grant>Replacement enrollment link · expires in 30 minutes<textarea readonly>${esc(grant)}</textarea></label><p>Deliver personally only after independent identity review. Firebase will verify the replacement phone. This is not a Firebase code.</p>` : ""}</section>`;
     },
     async submit(form) {
       const data = Object.fromEntries(new FormData(form));

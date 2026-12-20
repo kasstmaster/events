@@ -1,3 +1,4 @@
+import { randomToken } from "./tokens.js";
 import { hostOnlyMode } from "./host-model.js";
 import {
   groupFor,
@@ -9,7 +10,6 @@ import { resolveRSVPReference } from "./invitation-routing.js";
 export { resolveRSVPReference } from "./invitation-routing.js";
 import { Buffer } from "node:buffer";
 import { cardInput } from "./features.js";
-import { randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { fail } from "./model.js";
 import {
@@ -38,7 +38,7 @@ export function referenceFor(store, household, event, group) {
     );
     return existing.reference;
   }
-  const reference = randomBytes(32).toString("base64url");
+  const reference = randomToken();
   store.put("rsvp-reference", reference, "platform", {
     household,
     event: event.id,

@@ -1,3 +1,8 @@
+import {
+  householdDeletionStarted,
+  familyOwner,
+  passwordRecord,
+} from "./store-access.js";
 import { deletionSummary, requestDeletion } from "./account-deletion.js";
 import { familyHistoryArchive } from "./family-history.js";
 import {
@@ -22,10 +27,7 @@ export function platformAdministrator(store, session) {
     permission &&
     permission.email === user.email &&
     user.household === session.household &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    )
+    !householdDeletionStarted(store, user.household)
   );
 }
 export function verifyPlatformLogin(store, user) {
@@ -41,10 +43,7 @@ export function verifyPlatformLogin(store, user) {
 }
 export async function grantPlatformAccess(store, session, target, input) {
   store.limit("platform-grant-confirm:" + session.user, 10);
-  const actor = store.one(
-    "SELECT password FROM users WHERE id=?",
-    session.user,
-  );
+  const actor = passwordRecord(store, session.user);
   if (
     !platformAdministrator(store, session) ||
     !(await checkPassword(input.password, actor?.password))
@@ -62,10 +61,7 @@ export async function grantPlatformAccess(store, session, target, input) {
       !host ||
       input.confirmEmail !== host.email ||
       store.get(inheritanceKind, host.id, platform)?.expired ||
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        host.household,
-      )
+      householdDeletionStarted(store, host.household)
     )
       fail(400, "Confirm the registered host email.");
     const current = store.get("platform-access", host.id, "platform");
@@ -81,7 +77,7 @@ export async function grantPlatformAccess(store, session, target, input) {
 export async function retireLegacyAdministrator(store, session, input) {
   store.limit("platform-retire-confirm:" + session.user, 10);
   const permission = store.get("platform-access", session.user, "platform"),
-    actor = store.one("SELECT password FROM users WHERE id=?", session.user);
+    actor = passwordRecord(store, session.user);
   if (
     !platformAdministrator(store, session) ||
     session.role === "admin" ||
@@ -132,10 +128,7 @@ function activeHost(store, user) {
     store.get("host-membership", user.id, user.household)?.enabled !== false &&
     !store.one("SELECT disabled FROM family_members WHERE id=?", user.id)
       ?.disabled &&
-    !store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      user.household,
-    )
+    !householdDeletionStarted(store, user.household)
   );
 }
 function authority(store, user) {
@@ -170,11 +163,7 @@ function inheritanceExpired(store, record) {
   if (!predecessor || predecessor.household !== record.predecessorHousehold)
     return false;
   const owner =
-    predecessor.household &&
-    store.one(
-      "SELECT owner FROM family_owners WHERE household=?",
-      predecessor.household,
-    )?.owner;
+    predecessor.household && familyOwner(store, predecessor.household);
   return !owner || owner === predecessor.id;
 }
 function overlappingHandoffs(store, user) {
@@ -337,12 +326,7 @@ export async function scheduleAdministratorInheritance(store, session, input) {
         400,
         "Choose a registered host who is not already an administrator and confirm their email.",
       );
-    const owner =
-      actor.household &&
-      store.one(
-        "SELECT owner FROM family_owners WHERE household=?",
-        actor.household,
-      )?.owner;
+    const owner = actor.household && familyOwner(store, actor.household);
     if (actor.household && input.confirmRetirement !== true)
       fail(400, "Confirm retirement of the predecessor’s household.");
     if (owner && owner !== actor.id)
@@ -463,10 +447,7 @@ export function settleAdministratorInheritance(store) {
       const predecessor = account(store, current.id);
       if (!predecessor || predecessor.household === current.household) return;
       if (predecessor.role === "host") {
-        const owner = store.one(
-          "SELECT owner FROM family_owners WHERE household=?",
-          predecessor.household,
-        )?.owner;
+        const owner = familyOwner(store, predecessor.household);
         if (owner && owner !== predecessor.id) return;
         const archive = store.get(
           "family-biography-archive",

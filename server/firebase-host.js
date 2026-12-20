@@ -1,5 +1,9 @@
-import { Buffer } from "node:buffer";
-import { createHash, webcrypto } from "node:crypto";
+import { sha256Hex } from "./digests.js";
+import {
+  decodeFirebaseToken,
+  firebaseSignatureVerifier,
+  firebaseTokenAccounts,
+} from "./firebase-token.js";
 import { fail } from "./model.js";
 import { hostOnlyMode } from "./host-model.js";
 
@@ -23,10 +27,9 @@ export function hostFirebaseConfig(env = {}) {
   return { projectId, apiKey, authDomain };
 }
 
-const cache = new Map();
-const digest = (value) => createHash("sha256").update(value).digest("hex");
+const verifySignature = firebaseSignatureVerifier();
 export function hostFirebaseKey(project, uid) {
-  return digest(project + ":" + uid);
+  return sha256Hex(project + ":" + uid);
 }
 
 // Verifies a signed Firebase ID token, then checks current account state against
@@ -39,12 +42,8 @@ export async function verifyHostFirebaseToken(
   const message = "Host identity verification failed. Please sign in again.";
   try {
     const config = hostFirebaseConfig(env);
-    if (!config || typeof raw !== "string" || raw.length > 12000) throw 0;
-    const chunks = raw.split(".");
-    if (chunks.length !== 3) throw 0;
-    const [header, claim] = chunks
-      .slice(0, 2)
-      .map((x) => JSON.parse(Buffer.from(x, "base64url").toString("utf8")));
+    if (!config) throw 0;
+    const { parts, header, claim } = decodeFirebaseToken(raw);
     const seconds = Math.floor(now() / 1000);
     if (
       header.alg !== "RS256" ||
@@ -66,49 +65,8 @@ export async function verifyHostFirebaseToken(
       !["password", "google.com"].includes(claim.firebase?.sign_in_provider)
     )
       throw 0;
-    let keys = cache.get(config.projectId);
-    if (!keys || keys.expires <= now()) {
-      const response = await fetcher(
-        "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-        { redirect: "error", signal: AbortSignal.timeout(10000) },
-      );
-      if (!response.ok) throw 0;
-      const data = await response.json();
-      if (!Array.isArray(data.keys) || data.keys.length > 20) throw 0;
-      keys = { keys: data.keys, expires: now() + 300000 };
-      cache.set(config.projectId, keys);
-    }
-    const jwk = keys.keys.find((k) => k.kid === header.kid && k.kty === "RSA");
-    if (!jwk) throw 0;
-    const key = await webcrypto.subtle.importKey(
-      "jwk",
-      jwk,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"],
-    );
-    if (
-      !(await webcrypto.subtle.verify(
-        "RSASSA-PKCS1-v1_5",
-        key,
-        Buffer.from(chunks[2], "base64url"),
-        Buffer.from(chunks[0] + "." + chunks[1]),
-      ))
-    )
-      throw 0;
-    const response = await fetcher(
-      "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
-        encodeURIComponent(config.apiKey),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: raw }),
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-    if (!response.ok) throw 0;
-    const accounts = (await response.json()).users;
+    await verifySignature(parts, header.kid, config.projectId, fetcher, now);
+    const accounts = await firebaseTokenAccounts(raw, config.apiKey, fetcher);
     if (!Array.isArray(accounts) || accounts.length !== 1) throw 0;
     const account = accounts[0];
     if (
@@ -125,7 +83,7 @@ export async function verifyHostFirebaseToken(
       email: claim.email.toLowerCase(),
       provider: claim.firebase.sign_in_provider,
       authTime: claim.auth_time,
-      tokenHash: digest(raw),
+      tokenHash: sha256Hex(raw),
     };
   } catch {
     fail(401, message);

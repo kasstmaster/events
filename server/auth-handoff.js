@@ -1,3 +1,4 @@
+import { randomToken } from "./tokens.js";
 import {
   hostSignupEnabled,
   validHostSession,
@@ -6,7 +7,6 @@ import {
 import { validFirebaseSession } from "./firebase-auth.js";
 import { persistentProof } from "./device-sessions.js";
 import { validChildDeviceRecord } from "./passwordless.js";
-import { randomBytes } from "node:crypto";
 import { fail } from "./model.js";
 import {
   authHash,
@@ -19,7 +19,7 @@ import {
 } from "./passwordless.js";
 const P = "platform",
   valid = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{43}$/.test(s),
-  nonce = () => randomBytes(32).toString("base64url");
+  nonce = randomToken;
 export function accountHome(store, subject, hosts, fallback) {
   if (subject.role === "host" || subject.role === "family") {
     const house = store.household(subject.household),

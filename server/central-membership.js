@@ -1,5 +1,6 @@
+import { randomToken } from "./tokens.js";
+import { deleteSessionLinks } from "./store-access.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
-import { randomBytes } from "node:crypto";
 import { fail, id } from "./model.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
 import {
@@ -157,9 +158,7 @@ export function revokeMembershipSessions(
   for (const row of store.list("passwordless-session", P))
     if (row.identity === identity) tokens.add(row.id);
   for (const token of tokens) {
-    store.run("DELETE FROM sessions WHERE token=?", token);
-    store.run("DELETE FROM session_origins WHERE token=?", token);
-    store.run("DELETE FROM guest_identity_sessions WHERE token=?", token);
+    deleteSessionLinks(store, token);
   }
   for (const row of store.list("passwordless-challenge", P))
     if (
@@ -647,7 +646,7 @@ export async function centralMembershipAPI(ctx) {
         !member.guardianMediated
       )
         fail(400, "Approve this child's guardian-mediated sign-in first.");
-      const token = randomBytes(32).toString("base64url"),
+      const token = randomToken(),
         reference = id();
       const { authHash } = await import("./passwordless.js");
       store.put("child-device-enrollment", reference, P, {
@@ -692,7 +691,7 @@ export async function centralMembershipAPI(ctx) {
       input.reference.length > 40
     )
       fail(401, "Child device enrollment is invalid or expired.");
-    const secret = randomBytes(32).toString("base64url");
+    const secret = randomToken();
     const identity = store.transaction(() => {
       const row = store.get("child-device-enrollment", input.reference, P),
         member = row && membership(store, row.household, row.identity);

@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { id, fail } from "./model.js";
 import { identityFor, compareName } from "./guest-identities.js";
 import {
@@ -68,13 +69,7 @@ export function firebaseEnroll(store, context) {
   const reference = store.get("rsvp-reference", row.invitation, P),
     event =
       reference && store.get("event", reference.event, reference.household);
-  if (
-    !event ||
-    store.one(
-      "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-      reference.household,
-    )
-  )
+  if (!event || householdDeletionStarted(store, reference.household))
     return null;
   const matches = reference.guests
     .map((g) => store.get("guest", g, reference.household))

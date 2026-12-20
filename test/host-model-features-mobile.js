@@ -4,7 +4,7 @@ import { selectAppearanceCategory } from "./helpers/navigation.js";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { newCard } from "../public/card-system.js";
+import { cardFields, newCard } from "../public/card-system.js";
 import { icon } from "../public/icons.js";
 import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
@@ -877,20 +877,31 @@ try {
       })
       .waitFor();
     if (width === 390) {
-      const dimensions = () =>
-        page.locator("#main").evaluate((main) => {
-          const outer = getComputedStyle(main, "::before");
-          const info = main.querySelector(
-            '[data-event-section="additional-information"]',
-          );
-          return [
-            main.clientWidth,
-            outer.left,
-            outer.right,
-            outer.height,
-            info.getBoundingClientRect().width,
-          ];
-        });
+      const readDimensions = (main) => {
+        const outer = getComputedStyle(main, "::before");
+        const info = main.querySelector(
+          '[data-event-section="additional-information"]',
+        );
+        return [
+          main.clientWidth,
+          outer.left,
+          outer.right,
+          outer.height,
+          info.getBoundingClientRect().width,
+        ];
+      };
+      const dimensions = async () => {
+        await page
+          .locator("#app:not([data-gather-initial]) #page-settings")
+          .waitFor();
+        await page
+          .getByText("Guests will see their RSVP information here.", {
+            exact: true,
+          })
+          .waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        return page.locator("#main").evaluate(readDimensions);
+      };
       await page.reload();
       await page.locator("#page-settings").waitFor();
       const direct = await dimensions();
@@ -2010,6 +2021,17 @@ try {
     .locator(".settings-details")
     .getByRole("button", { name: "Family History", exact: true })
     .waitFor();
+  const variableReferences = promoted
+    .locator(".settings-details details")
+    .filter({
+      has: promoted.getByText("Variable References", { exact: true }),
+    });
+  await variableReferences.locator("summary").click();
+  assert.deepEqual(
+    (await variableReferences.locator("dd code").allTextContents()).sort(),
+    [...cardFields].sort(),
+  );
+  await variableReferences.locator("summary").click();
   const credentials = promoted.locator(".settings-details details").filter({
     has: promoted.getByText("Token and credential locations", { exact: true }),
   });

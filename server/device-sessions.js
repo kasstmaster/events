@@ -1,3 +1,6 @@
+import { randomToken } from "./tokens.js";
+import { deleteSessionLinks } from "./store-access.js";
+import { sha256Hex } from "./digests.js";
 import { Buffer } from "node:buffer";
 import {
   createHash,
@@ -10,13 +13,11 @@ export const DEVICE_COOKIE_SECONDS = 400 * 86400;
 export const DEVICE_SESSION_EXPIRY = Number.MAX_SAFE_INTEGER;
 export const DEVICE_ROTATION_MS = 86400000;
 export const DEVICE_ROTATION_GRACE_MS = 60000;
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 const token = (value) =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-const fresh = () => randomBytes(32).toString("base64url");
 function rotation(store, raw, origin, now = Date.now()) {
   if (!token(raw)) return null;
-  const row = store.get("session-rotation", hash(raw), P);
+  const row = store.get("session-rotation", sha256Hex(raw), P);
   return row &&
     row.origin === origin &&
     row.expires > now &&
@@ -29,7 +30,7 @@ function rotation(store, raw, origin, now = Date.now()) {
 export function rotatedSessionHash(store, raw, origin) {
   const alias = rotation(store, raw, origin);
   const next = alias && unseal(raw, alias.box, origin);
-  return next && hash(next) === alias.target ? alias.target : null;
+  return next && sha256Hex(next) === alias.target ? alias.target : null;
 }
 function key(raw) {
   return createHash("sha256")
@@ -71,7 +72,7 @@ export function persistentProof(proof, now = Date.now()) {
   return {
     ...proof,
     persistent: true,
-    deviceId: proof.deviceId || fresh(),
+    deviceId: proof.deviceId || randomToken(),
     rotatedAt: now,
   };
 }
@@ -84,9 +85,7 @@ export function adminSessionRestricted(store, session, now = Date.now()) {
 }
 export function deleteDeviceSessions(store, tokens) {
   for (const value of tokens) {
-    store.run("DELETE FROM sessions WHERE token=?", value);
-    store.run("DELETE FROM session_origins WHERE token=?", value);
-    store.run("DELETE FROM guest_identity_sessions WHERE token=?", value);
+    deleteSessionLinks(store, value);
     const proof = store.get("passwordless-session", value, P);
     if (proof) store.remove("passwordless-session", proof.id, P, proof.version);
   }
@@ -115,10 +114,10 @@ export function refreshDeviceSession(
   return store.transaction(() => {
     const proof = store.get("passwordless-session", session.token, P);
     if (!proof) return null;
-    if (hash(raw) !== session.token) {
+    if (sha256Hex(raw) !== session.token) {
       const alias = rotation(store, raw, origin, now);
       const next = alias && unseal(raw, alias.box, origin);
-      if (!next || hash(next) !== session.token) return null;
+      if (!next || sha256Hex(next) !== session.token) return null;
       if (!force)
         return {
           session,
@@ -142,8 +141,8 @@ export function refreshDeviceSession(
       now,
     );
     if (!current) return null;
-    const next = fresh(),
-      target = hash(next),
+    const next = randomToken(),
+      target = sha256Hex(next),
       nextProof = persistentProof({ ...proof, ...proofChanges }, now);
     store.run(
       "INSERT INTO sessions VALUES(?,?,?,?,?,?)",

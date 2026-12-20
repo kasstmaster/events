@@ -1,3 +1,4 @@
+import { deleteSessionLinks, passwordRecord } from "./store-access.js";
 import { revokeFirebaseMappings } from "./firebase-auth.js";
 import { id, text, fail, checkPassword, hashPassword } from "./model.js";
 import { contactPhone } from "./features.js";
@@ -53,9 +54,7 @@ export function revokeAccount(store, identity, user) {
   ].filter(Boolean)) {
     for (const row of store.list("passwordless-session", PLATFORM))
       if (row.subject === key) {
-        store.run("DELETE FROM sessions WHERE token=?", row.id);
-        store.run("DELETE FROM session_origins WHERE token=?", row.id);
-        store.run("DELETE FROM guest_identity_sessions WHERE token=?", row.id);
+        deleteSessionLinks(store, row.id);
       }
   }
 
@@ -202,10 +201,7 @@ export async function confirmAdministrator(store, session, password) {
   if (!platformAdministrator(store, session))
     fail(403, "System administrator access is required.");
   store.limit("central-admin-confirm:" + session.user, 10, 15 * 60000);
-  const actor = store.one(
-    "SELECT password FROM users WHERE id=?",
-    session.user,
-  );
+  const actor = passwordRecord(store, session.user);
   if (!(await checkPassword(password, actor?.password)))
     fail(403, "Confirm your current system administrator password.");
   if (
@@ -215,8 +211,7 @@ export async function confirmAdministrator(store, session, password) {
       session.token,
       Date.now(),
     ) ||
-    store.one("SELECT password FROM users WHERE id=?", session.user)
-      ?.password !== actor.password
+    passwordRecord(store, session.user)?.password !== actor.password
   )
     fail(403, "Your administrator authentication changed. Sign in again.");
 }

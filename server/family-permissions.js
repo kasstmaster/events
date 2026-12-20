@@ -1,3 +1,4 @@
+import { familyOwner } from "./store-access.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
 import {
   centralMemberForActor,
@@ -15,11 +16,7 @@ export function familyMember(store, session) {
     "SELECT id,email FROM users WHERE household=? AND role='host'",
     session.household,
   );
-  const owner =
-    store.one(
-      "SELECT owner FROM family_owners WHERE household=?",
-      session.household,
-    )?.owner || original?.id;
+  const owner = familyOwner(store, session.household) || original?.id;
   const member = store.one(
     "SELECT id,name,role,disabled FROM family_members WHERE id=? AND household=?",
     session.user,

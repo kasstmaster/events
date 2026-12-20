@@ -1,3 +1,4 @@
+import { householdDeletionStarted } from "./store-access.js";
 import { centralPerson, membership } from "./central-membership.js";
 import { fail } from "./model.js";
 import { guestRelations } from "./guest-identities.js";
@@ -58,10 +59,7 @@ export function resolveRSVPReference(store, reference, session, hosts) {
     host ||
     (member?.status === "approved" &&
       member.role === "adult" &&
-      !store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        central.profile.sourceHousehold,
-      ));
+      !householdDeletionStarted(store, central.profile.sourceHousehold));
   return {
     authenticated: true,
     invitationKey: event.id + ":" + relation.guest,

@@ -1,3 +1,4 @@
+import { familyOwner } from "./store-access.js";
 import { fail, text } from "./model.js";
 
 export function familyMoveDate(value) {
@@ -44,8 +45,7 @@ export function trackFamilyAddress(
 
 export function familyHistoryArchive(store, household, expiration) {
   const owner =
-    store.one("SELECT owner FROM family_owners WHERE household=?", household)
-      ?.owner ||
+    familyOwner(store, household) ||
     store.one(
       "SELECT id FROM users WHERE household=? AND role='host' ORDER BY rowid LIMIT 1",
       household,

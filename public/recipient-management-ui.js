@@ -1,4 +1,4 @@
-import { ui, C, H } from "./ui-runtime.js";
+import { ui, C, H, formError, checkbox } from "./ui-runtime.js";
 import { topbar, editorActions } from "./browse-ui.js";
 export function recipientManagementUI({
   state,
@@ -21,11 +21,11 @@ export function recipientManagementUI({
     ...(state.data.deceasedContacts || []),
   ];
   const childRow = (child = {}) =>
-    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}<label class="check"><input type="checkbox" name="childDeceased" ${child.deceased ? "checked" : ""}>Deceased</label>${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
+    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${checkbox(C("Deceased"), "childDeceased", { checked: child.deceased })}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
   return {
     page() {
       if (state.view === "recipient-security")
-        return ui`${topbar({ title: C("Household ID"), back: "page-back" })}<section class="panel"><p>Shared by this recipient household in your Address Book only. Revoking or replacing it immediately closes existing RSVP access. It never opens private individual pages.</p>${field(H("Household ID"), "recipientCode", security.householdID, "text", "readonly")}<p>${security.revoked ? "Revoked" : "Active"}</p><form data-form="recipient-security"><label>Action<select name="operation"><option value="rotate">Replace Household ID</option><option value="revoke">Revoke Household ID</option></select></label><p class="form-error" role="alert"></p><button>Confirm access change</button></form></section>`;
+        return ui`${topbar({ title: C("Household ID"), back: "page-back" })}<section class="panel"><p>Shared by this recipient household in your Address Book only. Revoking or replacing it immediately closes existing RSVP access. It never opens private individual pages.</p>${field(H("Household ID"), "recipientCode", security.householdID, "text", "readonly")}<p>${security.revoked ? "Revoked" : "Active"}</p><form data-form="recipient-security"><label>Action<select name="operation"><option value="rotate">Replace Household ID</option><option value="revoke">Revoke Household ID</option></select></label>${formError}<button>Confirm access change</button></form></section>`;
       const children = contacts().filter(
         (g) =>
           g.parent &&
@@ -34,7 +34,7 @@ export function recipientManagementUI({
                 contacts().find((p) => p.id === g.parent)?.address) === address
             : g.parent === person.id),
       );
-      return ui`${topbar({ title: C("Children"), back: "page-back" })}<section class="panel"><form data-form="contact-children">${select(H("Shared address"), "childrenAddress", [["", C("Current household")], ...state.data.addresses.map((a) => [a.id, a.label])], address)}<div data-contact-children>${(children.length ? children : [{}]).map(childRow).join("")}</div>${button("recipient-add-child", H("Add another child"))}<p class="form-error" role="alert"></p>${editorActions("Save children", "page-back")}</form></section>`;
+      return ui`${topbar({ title: C("Children"), back: "page-back" })}<section class="panel"><form data-form="contact-children">${select(H("Shared address"), "childrenAddress", [["", C("Current household")], ...state.data.addresses.map((a) => [a.id, a.label])], address)}<div data-contact-children>${(children.length ? children : [{}]).map(childRow).join("")}</div>${button("recipient-add-child", H("Add another child"))}${formError}${editorActions("Save children", "page-back")}</form></section>`;
     },
     async action(action, target) {
       if (action === "recipient-add-child") {

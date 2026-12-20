@@ -1,3 +1,4 @@
+import { householdDeletionStarted, familyOwner } from "./store-access.js";
 import { centralWorkspaceMembers } from "./central-membership.js";
 import { createHash } from "node:crypto";
 import { id, fail, text } from "./model.js";
@@ -6,10 +7,7 @@ import { canRead } from "./family-permissions.js";
 export function choreInput(store, member, input, current = {}) {
   const assignees = input.assignees || [];
   const owner =
-    store.one(
-      "SELECT owner FROM family_owners WHERE household=?",
-      member.household,
-    )?.owner ||
+    familyOwner(store, member.household) ||
     store.one(
       "SELECT id FROM users WHERE household=? AND role='host'",
       member.household,
@@ -213,13 +211,7 @@ export function runFamilyReminders(store, now = Date.now(), onlyHousehold) {
       )
     : store.all("SELECT id FROM records WHERE kind='household'")) {
     const household = row.id;
-    if (
-      store.one(
-        "SELECT household FROM household_deletions WHERE household=? AND phase!='scheduled'",
-        household,
-      )
-    )
-      continue;
+    if (householdDeletionStarted(store, household)) continue;
     store.transaction(() => {
       materializeTasks(store, household, now);
       for (const occurrence of store.list("family-occurrence", household)) {
