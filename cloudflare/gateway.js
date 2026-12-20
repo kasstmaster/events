@@ -1,3 +1,4 @@
+import { deployment } from "../server/deployment-settings.js";
 import { universalRoutingEnabled } from "../server/gather-flags.js";
 import { configuredHosts, hostnameLabel } from "../server/household-domains.js";
 import {
@@ -13,7 +14,8 @@ export default {
       let forwardingEnv = env;
       if (
         !(
-          universalRoutingEnabled(env) && url.hostname === "gather.ilymmd.com"
+          universalRoutingEnabled(env) &&
+          url.hostname === new URL(deployment.gatherOrigin).hostname
         ) &&
         !configuredHosts(env.HOUSEHOLD_HOSTS).has(url.hostname) &&
         env.HOUSEHOLD_ROUTING_ENABLED === "true"

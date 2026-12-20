@@ -1,3 +1,5 @@
+import { deployment } from "./deployment-settings.js";
+import { domain } from "./household-domains.js";
 import {
   householdDeletionStarted,
   familyOwner,
@@ -626,7 +628,7 @@ export function createHandler({
   const cookie = (res, session) =>
     res.setHeader(
       "Set-Cookie",
-      `${householdHostname || origin === "https://gather.ilymmd.com" ? "__Host-events_session" : "events_session"}=${session?.token || ""}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${session?.seconds || 0}${secureCookies ? "; Secure" : ""}${session?.persistent ? "; Expires=" + new Date(Date.now() + session.seconds * 1000).toUTCString() : !session ? "; Expires=Thu, 01 Jan 1970 00:00:00 GMT" : ""}`,
+      `${householdHostname || origin === deployment.gatherOrigin ? "__Host-events_session" : "events_session"}=${session?.token || ""}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${session?.seconds || 0}${secureCookies ? "; Secure" : ""}${session?.persistent ? "; Expires=" + new Date(Date.now() + session.seconds * 1000).toUTCString() : !session ? "; Expires=Thu, 01 Jan 1970 00:00:00 GMT" : ""}`,
     );
   const json = (res, data, status = 200) => {
     res.writeHead(status, {
@@ -639,6 +641,8 @@ export function createHandler({
     .digest("base64");
   return async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    if (!deployment.indexable)
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
     if (secureCookies)
       res.setHeader("Strict-Transport-Security", "max-age=31536000");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -648,7 +652,7 @@ export function createHandler({
       "Content-Security-Policy",
       ((replacement && hostFirebaseEnabled(env)) ||
         (!replacement && firebaseEnabled(env))) &&
-        origin === "https://gather.ilymmd.com"
+        origin === deployment.gatherOrigin
         ? "default-src 'self'; script-src 'self' 'sha256-" +
             earlyScriptHash +
             "' https://www.gstatic.com https://www.google.com https://www.recaptcha.net; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google.com https://www.recaptcha.net; frame-src https://www.google.com https://www.recaptcha.net https://" +
@@ -752,7 +756,7 @@ export function createHandler({
         platformUrl: canonicalOrigin + "/",
         subdomainStatus: !household.subdomain
           ? "unclaimed"
-          : householdHosts.has(`${household.subdomain}.ilymmd.com`)
+          : householdHosts.has(`${household.subdomain}.${domain}`)
             ? "active"
             : "pending",
       });
@@ -1027,7 +1031,7 @@ export function createHandler({
         .map((p) => p.trim())
         .find((p) =>
           p.startsWith(
-            `${selected || origin === "https://gather.ilymmd.com" ? "__Host-events_session" : "events_session"}=`,
+            `${selected || origin === deployment.gatherOrigin ? "__Host-events_session" : "events_session"}=`,
           ),
         )
         ?.split("=")[1];

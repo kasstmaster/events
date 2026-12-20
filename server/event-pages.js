@@ -247,7 +247,12 @@ export async function eventPagesAPI(ctx) {
           unavailable();
         const all = eventPages(store, event, link.household);
         const { roles } = roleCatalog(store, event, link.household, all);
-        pages = memberPages(all, roles, input.member);
+        pages = memberPages(
+          all,
+          roles,
+          input.member,
+          roleAliases(store, link.household),
+        );
       }
     } else {
       if (hostOnlyMode(env)) unavailable();

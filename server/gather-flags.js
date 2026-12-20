@@ -1,6 +1,7 @@
+import { deployment } from "./deployment-settings.js";
 import { hostOnlyMode } from "./host-model.js";
 import { firebaseEnabled } from "./firebase-auth.js";
-export const GATHER_ORIGIN = "https://gather.ilymmd.com";
+export const GATHER_ORIGIN = deployment.gatherOrigin;
 export const passwordlessEnabled = (env) =>
   !hostOnlyMode(env) &&
   (firebaseEnabled(env) ||

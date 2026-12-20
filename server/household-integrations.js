@@ -1,3 +1,4 @@
+import { deployment } from "./deployment-settings.js";
 import { excludedAddressCategory } from "../integrations/anylist/convert.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { accessFor } from "./guest-access.js";
@@ -86,11 +87,12 @@ export async function startAnyListSync(
   if (
     (env.GITHUB_WORKFLOW_REPOSITORY &&
       env.GITHUB_WORKFLOW_REPOSITORY !== "kasstmaster/events") ||
-    (env.GITHUB_WORKFLOW_BRANCH && env.GITHUB_WORKFLOW_BRANCH !== "main")
+    (env.GITHUB_WORKFLOW_BRANCH &&
+      env.GITHUB_WORKFLOW_BRANCH !== deployment.releaseBranch)
   )
     fail(
       503,
-      "Set GITHUB_WORKFLOW_REPOSITORY to kasstmaster/events and GITHUB_WORKFLOW_BRANCH to main on the events Worker.",
+      `Set GITHUB_WORKFLOW_REPOSITORY to kasstmaster/events and GITHUB_WORKFLOW_BRANCH to ${deployment.releaseBranch} on the events Worker.`,
     );
   const tokenSetting = env.GITHUB_TOKEN
     ? "GITHUB_TOKEN"
@@ -130,7 +132,7 @@ export async function startAnyListSync(
           "User-Agent": "events-contact-sync",
         },
         body: JSON.stringify({
-          ref: "main",
+          ref: deployment.releaseBranch,
           inputs: {
             sync_id: job.id,
             ...(mode === "recipes" ? { sync_mode: mode } : {}),

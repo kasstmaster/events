@@ -1,6 +1,7 @@
+import { deployment } from "./deployment-settings.js";
 export { suggestLabel } from "../public/household-address.js";
 // Shared data validation, never a household-specific implementation.
-export const domain = "ilymmd.com";
+export const domain = deployment.householdDomain;
 export const reservedLabels = new Set(
   (
     "admin api app assets auth billing cdn dashboard dev email events gather gateway " +

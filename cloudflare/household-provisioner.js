@@ -1,8 +1,10 @@
+import { deployment } from "../server/deployment-settings.js";
+import { domain } from "../server/household-domains.js";
 // Runs only from the existing EventsDatabase alarm. No public management endpoint.
 import { hostnameLabel } from "../server/household-domains.js";
-export const domainAccount = "e8cdf5b38fa02d2d1b7f30f2389888b7";
-export const domainZone = "1ebdc745bcaf7f2c3c82e71b9e2744c1";
-const gateway = "events-household-gateway";
+export const domainAccount = deployment.routingAccount;
+export const domainZone = deployment.routingZone;
+const gateway = deployment.gatewayName;
 export class RoutingError extends Error {
   constructor(code) {
     super(code);
@@ -28,7 +30,7 @@ export async function provisionHousehold(
   job,
   { store, env, fetcher = fetch, now = Date.now },
 ) {
-  const hostname = `${job.label}.ilymmd.com`;
+  const hostname = `${job.label}.${domain}`;
   if (!hostnameLabel(hostname) || !store.routingClaim(job.label, job.household))
     stop("claim_invalid");
   if (env.HOUSEHOLD_ROUTING_ENABLED !== "true" || !env.HOUSEHOLD_DNS_TOKEN)

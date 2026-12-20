@@ -1,3 +1,4 @@
+import { deployment } from "../server/deployment-settings.js";
 import { universalRoutingEnabled } from "../server/gather-flags.js";
 import {
   createHash,
@@ -9,7 +10,11 @@ import { Buffer } from "node:buffer";
 import { configuredHosts, hostnameLabel } from "../server/household-domains.js";
 
 export const upstreamOrigin = (value) => {
-  if (!/^https:\/\/events\.[a-z0-9-]+\.workers\.dev$/.test(value || ""))
+  if (
+    !new RegExp(
+      `^https://${deployment.workerName}\\.[a-z0-9-]+\\.workers\\.dev$`,
+    ).test(value || "")
+  )
     throw new Error("Configure the verified, exact events workers.dev origin.");
   return value;
 };
@@ -74,7 +79,8 @@ async function signature(request, secret) {
 export async function forwardRequest(request, env) {
   const url = new URL(request.url);
   const hosts = configuredHosts(env.HOUSEHOLD_HOSTS);
-  if (universalRoutingEnabled(env)) hosts.add("gather.ilymmd.com");
+  if (universalRoutingEnabled(env))
+    hosts.add(new URL(deployment.gatherOrigin).hostname);
   if (url.protocol !== "https:" || url.port || !hosts.has(url.hostname))
     return null;
   if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) return null;
@@ -122,7 +128,8 @@ export async function verifyRequest(request, env) {
   if (
     !hostname ||
     !(
-      (universalRoutingEnabled(env) && hostname === "gather.ilymmd.com") ||
+      (universalRoutingEnabled(env) &&
+        hostname === new URL(deployment.gatherOrigin).hostname) ||
       configuredHosts(env.HOUSEHOLD_HOSTS).has(hostname) ||
       (env.HOUSEHOLD_ROUTING_ENABLED === "true" && hostnameLabel(hostname))
     )

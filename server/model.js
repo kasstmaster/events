@@ -1,3 +1,4 @@
+import { domain } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
@@ -462,7 +463,7 @@ export class Store {
       "SELECT label,household FROM household_routing WHERE phase='active'",
     )
       .filter((j) => this.routingClaim(j.label, j.household))
-      .map((j) => `${j.label}.ilymmd.com`);
+      .map((j) => `${j.label}.${domain}`);
   }
   routingAllowed(label, probe) {
     const job = this.routingJob(label);

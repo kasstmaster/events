@@ -1,3 +1,5 @@
+import { deployment } from "../server/deployment-settings.js";
+import { domain } from "../server/household-domains.js";
 import { settleAdministratorInheritance } from "../server/platform-access.js";
 import {
   domainZone,
@@ -80,7 +82,7 @@ export async function runAccountCleanup(
         : [],
       resources = [];
     for (const label of labels) {
-      const hostname = label + ".ilymmd.com",
+      const hostname = label + "." + domain,
         receipt = store.routingJob(label);
       if (receipt && receipt.household !== job.household)
         throw Error("cleanup_ownership_conflict");
@@ -107,7 +109,7 @@ export async function runAccountCleanup(
         if (
           route &&
           (route.pattern !== hostname + "/*" ||
-            route.script !== "events-household-gateway" ||
+            route.script !== deployment.gatewayName ||
             !receipt.dns_id)
         )
           throw Error("cleanup_ownership_conflict");

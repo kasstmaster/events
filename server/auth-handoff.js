@@ -1,3 +1,4 @@
+import { domain } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import {
   hostSignupEnabled,
@@ -24,7 +25,7 @@ export function accountHome(store, subject, hosts, fallback) {
   if (subject.role === "host" || subject.role === "family") {
     const house = store.household(subject.household),
       label = activeHouseholdLabel(store, house, hosts),
-      hostname = label && label + ".ilymmd.com";
+      hostname = label && label + "." + domain;
     return hosts.has(hostname) ? "https://" + hostname : fallback;
   }
   return GATHER_ORIGIN;
