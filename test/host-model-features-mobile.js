@@ -877,20 +877,31 @@ try {
       })
       .waitFor();
     if (width === 390) {
-      const dimensions = () =>
-        page.locator("#main").evaluate((main) => {
-          const outer = getComputedStyle(main, "::before");
-          const info = main.querySelector(
-            '[data-event-section="additional-information"]',
-          );
-          return [
-            main.clientWidth,
-            outer.left,
-            outer.right,
-            outer.height,
-            info.getBoundingClientRect().width,
-          ];
-        });
+      const readDimensions = (main) => {
+        const outer = getComputedStyle(main, "::before");
+        const info = main.querySelector(
+          '[data-event-section="additional-information"]',
+        );
+        return [
+          main.clientWidth,
+          outer.left,
+          outer.right,
+          outer.height,
+          info.getBoundingClientRect().width,
+        ];
+      };
+      const dimensions = async () => {
+        await page
+          .locator("#app:not([data-gather-initial]) #page-settings")
+          .waitFor();
+        await page
+          .getByText("Guests will see their RSVP information here.", {
+            exact: true,
+          })
+          .waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        return page.locator("#main").evaluate(readDimensions);
+      };
       await page.reload();
       await page.locator("#page-settings").waitFor();
       const direct = await dimensions();
