@@ -667,6 +667,7 @@ export function bindInformationEditor(
 
   function selectImage(field, image) {
     if (image) showToolbar(editorFor(field));
+    if (movingImage && movingImage.image !== image) movingImage = null;
     const panel = panelFor(field);
     if (!panel) return;
     const selected = images.get(field);

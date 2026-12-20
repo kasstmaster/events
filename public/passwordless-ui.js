@@ -26,7 +26,8 @@ export function passwordlessUI({
     confirmation = null,
     attempt = null,
     recovering = false;
-  const centralOrigin = "https://gather.ilymmd.com";
+  let centralOrigin =
+    state.passwordless?.firebaseOrigin || "https://gather.ilymmd.com";
   let loginContext =
     new URLSearchParams(fragment.slice(1)).get("login-context") || "";
   let loginEntry = "",
@@ -99,6 +100,7 @@ export function passwordlessUI({
   return {
     async initialize(config) {
       state.passwordless = config;
+      if (config.firebaseOrigin) centralOrigin = config.firebaseOrigin;
       if (loginContext && !loginEntry && config.firebaseEnabled) {
         try {
           const context = await api("/api/firebase/routing/context", {
@@ -276,7 +278,7 @@ export function passwordlessUI({
       if (recovering)
         return ui`<section class="auth"><h1>Recover Account</h1><form data-form="passwordless-login">${field(H("First Name"), "first", "", "text", "required")}${field(H("Last Name"), "last")}${field(H("Household ID"), "householdId", "", "text", 'required pattern="[0-9]{4}" maxlength="4" inputmode="numeric"')}${formError}<button>Submit recovery request</button></form><p role="status">${escape(message)}</p>${button("firebase-back", "Back to sign in")}</section>`;
       if (state.passwordless?.firebaseEnabled || state.passwordless?.firebase)
-        return ui`<section class="auth"><p class="eyebrow">${state.publicHousehold ? escape(state.publicHousehold.name) : C("Welcome to Gather")}</p><h1>Sign in</h1><form data-form="passwordless-login">${confirmation ? field(H("Verification code"), "code", "", "text", 'required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"') : field(H("First Name"), "first", "", "text", 'required maxlength="80" autocomplete="given-name"') + field(H("Last Name"), "last", "", "text", 'maxlength="80" autocomplete="family-name"') + field(H("Phone Number"), "phone", "", "tel", 'required maxlength="30" autocomplete="tel"')}${confirmation && loginEnrollment ? field(H("Current owner password"), "ownerPassword", "", "password", 'required maxlength="256" autocomplete="current-password"') : ""}<div id="firebase-recaptcha"></div>${formError}<button>${confirmation ? C("Verify and sign in") : C("Send verification code")}</button></form><p role="status">${escape(message)}</p><p class="small">Your device stays signed in until you sign out, unless access is revoked or stored credentials are removed. Installed apps may use separate browser storage. If verification cannot open in this app, use the same sign-in page in your browser.</p>${handoffFailed ? ui`<p><a href="https://gather.ilymmd.com/">Continue sign-in in your browser</a></p>` : ""}${button("recover-account", H("Recover Account"))}${button("passwordless-legacy", H("Administrator / account recovery"))}</section>`;
+        return ui`<section class="auth"><p class="eyebrow">${state.publicHousehold ? escape(state.publicHousehold.name) : C("Welcome to Gather")}</p><h1>Sign in</h1><form data-form="passwordless-login">${confirmation ? field(H("Verification code"), "code", "", "text", 'required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"') : field(H("First Name"), "first", "", "text", 'required maxlength="80" autocomplete="given-name"') + field(H("Last Name"), "last", "", "text", 'maxlength="80" autocomplete="family-name"') + field(H("Phone Number"), "phone", "", "tel", 'required maxlength="30" autocomplete="tel"')}${confirmation && loginEnrollment ? field(H("Current owner password"), "ownerPassword", "", "password", 'required maxlength="256" autocomplete="current-password"') : ""}<div id="firebase-recaptcha"></div>${formError}<button>${confirmation ? C("Verify and sign in") : C("Send verification code")}</button></form><p role="status">${escape(message)}</p><p class="small">Your device stays signed in until you sign out, unless access is revoked or stored credentials are removed. Installed apps may use separate browser storage. If verification cannot open in this app, use the same sign-in page in your browser.</p>${handoffFailed ? ui`<p><a href="${escape(centralOrigin)}/">Continue sign-in in your browser</a></p>` : ""}${button("recover-account", H("Recover Account"))}${button("passwordless-legacy", H("Administrator / account recovery"))}</section>`;
       return ui`<section class="auth"><p class="eyebrow">${state.publicHousehold ? escape(state.publicHousehold.name) : C("Welcome to Gather")}</p><h1>Sign in</h1><form data-form="passwordless-login">${field(H("First Name"), "first", "", "text", 'required maxlength="80" autocomplete="given-name"')}${field(H("Last Name"), "last", "", "text", 'maxlength="80" autocomplete="family-name"')}${field(H("Phone Number"), "phone", "", "tel", 'required maxlength="30" autocomplete="tel"')}${formError}<button>Send Sign-In Link</button></form><p role="status">${message ? C(message) : ""}</p><p class="small">Open the link in the browser where you requested it. Installed apps may need their own sign-in.</p>${button("recover-account", H("Recover Account"))}${button("passwordless-legacy", H("Administrator / account recovery"))}</section>`;
     },
     securityPage() {
@@ -323,6 +325,7 @@ export function passwordlessUI({
             state.passwordless.firebase,
             input.phone,
             "firebase-recaptcha",
+            centralOrigin,
           );
           message = "Enter the verification code sent to your phone.";
           render();
@@ -414,8 +417,8 @@ export function passwordlessUI({
 // Lazy-loaded only after separately approved Firebase activation and an explicit
 // sign-in request. Gather's server cookie, not SDK persistence, authorizes the app.
 let auth, sdk, verifier;
-async function requestFirebaseCode(config, phone, container) {
-  if (location.origin !== "https://gather.ilymmd.com")
+async function requestFirebaseCode(config, phone, container, centralOrigin) {
+  if (location.origin !== centralOrigin)
     throw Error("Continue verification through Gather.");
   const app =
     await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js");

@@ -53,9 +53,9 @@ export function contactIdentityFields(
 }
 export function temporaryActions(
   actions,
-  { className = "", disabled = false } = {},
+  { className = "", disabled = false, status = "" } = {},
 ) {
-  return ui`<div class="editor-actions no-print${className ? " " + className : ""}">${actions.map(({ label, command, action }) => ui`<button type="${action ? "button" : "submit"}" data-editor-command="${command}" ${action ? `data-action="${action}"` : ""} ${disabled ? "disabled" : ""}>${C(label)}</button>`).join("")}</div>`;
+  return ui`<div class="editor-actions no-print${className ? " " + className : ""}">${status}${actions.map(({ label, command, action }) => ui`<button type="${action ? "button" : "submit"}" data-editor-command="${command}" ${action ? `data-action="${action}"` : ""} ${disabled ? "disabled" : ""}>${C(label)}</button>`).join("")}</div>`;
 }
 export function editorActions(
   save = "Save",

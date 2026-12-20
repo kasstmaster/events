@@ -1,4 +1,9 @@
-import { addressBookHome, bottom, topbar } from "./browse-ui.js";
+import {
+  addressBookHome,
+  bottom,
+  temporaryActions,
+  topbar,
+} from "./browse-ui.js";
 import {
   dateLabel,
   eventIntroduction,
@@ -612,7 +617,19 @@ export function eventPage(
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
   const previewControl = rolePreviewName
-    ? ui`<div class="event-role-preview-control no-print"><span>${C("Viewing as")} ${escape(rolePreviewName)}</span>${button("event-role-preview-cancel", C("Cancel"))}</div>`
+    ? temporaryActions(
+        [
+          {
+            label: "Cancel",
+            command: "cancel",
+            action: "event-role-preview-cancel",
+          },
+        ],
+        {
+          className: "event-role-preview-control",
+          status: ui`<span>${C("Viewing as")} ${escape(rolePreviewName)}</span>`,
+        },
+      )
     : includePrintSummary &&
         role === "host" &&
         hostOnly &&

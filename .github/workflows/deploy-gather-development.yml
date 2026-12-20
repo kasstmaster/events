@@ -1,0 +1,66 @@
+name: Deploy Gather development
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: gather-development-deployment
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'kasstmaster/events' && github.ref_protected
+    environment: development
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Wait for validation of the development commit
+        shell: bash
+        run: |
+          for attempt in {1..120}; do
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)
+            [ "$latest" = "$GITHUB_SHA" ] || { echo 'A newer development commit exists.'; exit 1; }
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs?event=push&branch=dev&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "" end')
+            if [ "$result" = success ]; then exit 0; fi
+            if [ -n "$result" ]; then echo 'Development validation failed.'; exit 1; fi
+            sleep 10
+          done
+          echo 'Development validation did not finish in time.'
+          exit 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify the isolated zone and build both Workers
+        env:
+          DEV_WORKER_ACCOUNT_ID: ${{ vars.DEV_WORKER_ACCOUNT_ID }}
+          DEV_DNS_ACCOUNT_ID: ${{ vars.DEV_DNS_ACCOUNT_ID }}
+          DEV_ZONE_ID: ${{ vars.DEV_ZONE_ID }}
+          DEV_WORKERS_SUBDOMAIN: ${{ vars.DEV_WORKERS_SUBDOMAIN }}
+          DEV_DNS_DEPLOY_TOKEN: ${{ secrets.DEV_DNS_DEPLOY_TOKEN }}
+        run: |
+          node scripts/development-config.mjs "$RUNNER_TEMP/gather-development"
+          npx wrangler deploy --dry-run --config "$RUNNER_TEMP/gather-development/worker.json" --outdir "$RUNNER_TEMP/gather-development/worker-build"
+          npx wrangler deploy --dry-run --config "$RUNNER_TEMP/gather-development/gateway.json" --outdir "$RUNNER_TEMP/gather-development/gateway-build"
+      - name: Deploy isolated Workers
+        env:
+          DEV_WORKER_DEPLOY_TOKEN: ${{ secrets.DEV_WORKER_DEPLOY_TOKEN }}
+          DEV_DNS_DEPLOY_TOKEN: ${{ secrets.DEV_DNS_DEPLOY_TOKEN }}
+        run: |
+          test -n "$DEV_WORKER_DEPLOY_TOKEN" && test -n "$DEV_DNS_DEPLOY_TOKEN"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)" = "$GITHUB_SHA"
+          CLOUDFLARE_API_TOKEN="$DEV_WORKER_DEPLOY_TOKEN" npx wrangler deploy --config "$RUNNER_TEMP/gather-development/worker.json"
+          CLOUDFLARE_API_TOKEN="$DEV_DNS_DEPLOY_TOKEN" npx wrangler deploy --config "$RUNNER_TEMP/gather-development/gateway.json"
+      - name: Verify the development origin and deployed browser assets
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --max-time 15 https://dev.ilymmd.com/api/host-auth/config | jq -e '.centralOrigin == "https://dev.ilymmd.com"'
+          curl --fail --silent --show-error --dump-header "$RUNNER_TEMP/gather-development/headers" https://dev.ilymmd.com/app.js --output "$RUNNER_TEMP/gather-development/app.js"
+          cmp public/app.js "$RUNNER_TEMP/gather-development/app.js"
+          awk 'tolower($0) ~ /^x-robots-tag:.*noindex/ { found=1 } END { exit !found }' "$RUNNER_TEMP/gather-development/headers"
