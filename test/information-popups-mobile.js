@@ -49,6 +49,7 @@ async function api(path, data, cookie, method = data ? "POST" : "GET") {
 }
 async function page(cookie, width) {
   const context = await browser.newContext({
+    hasTouch: true,
     viewport: { width, height: 900 },
   });
   await context.addCookies([
@@ -205,16 +206,15 @@ try {
       await columns.first().click();
       const chooser = p.waitForEvent("filechooser");
       await formatToolbar.getByRole("button", { name: "Add image" }).click();
-      await (
-        await chooser
-      ).setFiles({
+      const imageFile = {
         name: "test.png",
         mimeType: "image/png",
         buffer: Buffer.from(
           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
           "base64",
         ),
-      });
+      };
+      await (await chooser).setFiles(imageFile);
       await formatToolbar.getByLabel("Image width (%)").fill("45");
       assert.equal(
         await formatToolbar.getByLabel("Text size").isVisible(),
@@ -260,6 +260,38 @@ try {
           .getAttribute("href"),
         "https://example.test/details",
       );
+      await columns.nth(1).click();
+      await popupEditor
+        .locator(":scope > [data-information-image-file]")
+        .setInputFiles(imageFile);
+      await formatToolbar.getByLabel("Image description").fill("Second image");
+      await popupInput.getByRole("img", { name: "Venue map" }).tap();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").inputValue(),
+        "45",
+      );
+      await popupInput.getByRole("img", { name: "Second image" }).tap();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").inputValue(),
+        "60",
+      );
+      await formatToolbar
+        .getByRole("button", { name: "Move image to cursor" })
+        .click();
+      await columns.first().evaluate((column) => {
+        const range = document.createRange();
+        range.selectNodeContents(column);
+        range.collapse(true);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      await p.keyboard.press("Enter");
+      const moved = columns.first().getByRole("img", { name: "Second image" });
+      await moved.waitFor();
+      await moved.tap();
+      await formatToolbar.getByRole("button", { name: "Remove image" }).click();
+      await formatToolbar.getByLabel("Text size").waitFor();
+      assert.equal(await popupInput.getByRole("img").count(), 1);
     }
     await p.getByRole("button", { name: "Apply pop-up", exact: true }).click();
     const saveSettings = p.locator(

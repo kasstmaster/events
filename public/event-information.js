@@ -516,13 +516,8 @@ export function bindInformationEditor(
         !event.target.closest("[data-information-image]")
       ) {
         if (movingImage?.field === field) {
-          const range = selectedRange(editor);
-          if (range?.collapsed) {
-            placeBlock(editor, movingImage.image, range, true);
-            changed(editor);
-            errorFor(field).textContent = "";
-          }
-          movingImage = null;
+          placeSelectedImage(editor);
+          return;
         }
         if (images.get(field)) selectImage(field, null);
       }
@@ -600,8 +595,17 @@ export function bindInformationEditor(
   );
   doc.addEventListener(
     "keydown",
-    () => {
+    (event) => {
       pointerInteraction = false;
+      if (!movingImage) return;
+      const { field } = movingImage;
+      if (event.key === "Escape") {
+        movingImage = null;
+        errorFor(field).textContent = "";
+      } else if (event.key === "Enter" && event.target === editorFor(field)) {
+        event.preventDefault();
+        placeSelectedImage(event.target);
+      }
     },
     true,
   );
@@ -708,6 +712,17 @@ export function bindInformationEditor(
     else target.append(block);
   }
 
+  function placeSelectedImage(editor) {
+    const { field, image } = movingImage;
+    const range = selectedRange(editor);
+    if (!range?.collapsed || image.contains(range.endContainer)) return;
+    placeBlock(editor, image, range, true);
+    movingImage = null;
+    errorFor(field).textContent = "";
+    selectImage(field, null);
+    changed(editor);
+  }
+
   function focusContent(editor, node) {
     editor.focus();
     const range = doc.createRange();
@@ -725,6 +740,7 @@ export function bindInformationEditor(
     if (field && !pointerInteraction) selectImage(field, image);
     else if (
       !pointerInteraction &&
+      !movingImage &&
       event.target.matches?.("[data-rich-text-input]") &&
       activeField &&
       images.get(activeField)
@@ -760,20 +776,11 @@ export function bindInformationEditor(
       changed(editor);
     } else if (action === "move-image") {
       const image = images.get(owner);
-      if (
-        !image?.isConnected ||
-        !range?.collapsed ||
-        !editor.contains(range.endContainer) ||
-        image.contains(range.endContainer)
-      ) {
-        if (image?.isConnected) {
-          movingImage = { field: owner, image };
-          error.textContent = "Click where you want to move the image.";
-        }
-        return;
-      }
-      placeBlock(editor, image, range, true);
-      changed(editor);
+      if (!image?.isConnected) return;
+      movingImage = { field: owner, image };
+      error.textContent =
+        "Choose where to move the image, or place the cursor and press Enter.";
+      editor.focus();
     } else if (action === "remove-columns") {
       const anchor = range?.startContainer;
       const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;

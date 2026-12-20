@@ -63,6 +63,11 @@ function roleCatalog(
   return { saved, roles: [...roles.values()] };
 }
 function roleAliases(store, household) {
+  const linkedGuests = store.all(
+    "SELECT guest,identity FROM guest_identity_links WHERE household=? AND linked=1",
+    household,
+  );
+  if (!linkedGuests.length) return {};
   const family = hostFamilyMembers(store, household);
   const profile = store
     .list("personal-household", "platform")
@@ -77,11 +82,7 @@ function roleAliases(store, household) {
     if (identity) canonicalByIdentity.set(identity, person.id);
   }
   return Object.fromEntries(
-    store
-      .all(
-        "SELECT guest,identity FROM guest_identity_links WHERE household=? AND linked=1",
-        household,
-      )
+    linkedGuests
       .filter(({ identity }) => canonicalByIdentity.has(identity))
       .map(({ guest, identity }) => [guest, canonicalByIdentity.get(identity)]),
   );
