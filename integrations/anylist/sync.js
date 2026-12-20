@@ -5,6 +5,13 @@ const origin =
     "https://events.kassandraraudman.workers.dev",
   syncId = process.env.SYNC_ID;
 async function report(data) {
+  if (
+    ![
+      "https://events.kassandraraudman.workers.dev",
+      "https://dev.ilymmd.com",
+    ].includes(origin)
+  )
+    throw Error("Unsupported callback origin.");
   const response = await fetch(origin + "/api/integrations/anylist/import", {
     method: "POST",
     headers: {
