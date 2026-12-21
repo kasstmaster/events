@@ -13,7 +13,9 @@ test("development deploy config writes only to an isolated Worker account", asyn
   assert.equal(worker.account_id, env.DEV_WORKER_ACCOUNT_ID);
   assert.deepEqual(worker.routes, []);
   assert.ok(worker.compatibility_flags.includes("nodejs_compat"));
-  assert.ok(worker.compatibility_flags.includes("global_fetch_strictly_public"));
+  assert.ok(
+    worker.compatibility_flags.includes("global_fetch_strictly_public"),
+  );
   assert.ok(worker.compatibility_flags.includes("fetch_redirect_error"));
   assert.ok(!gateway.compatibility_flags.includes("fetch_redirect_error"));
   assert.deepEqual(worker.durable_objects.bindings, [
