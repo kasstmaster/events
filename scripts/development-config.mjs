@@ -56,6 +56,11 @@ export async function developmentConfigs(env) {
   return {
     worker: {
       ...worker,
+      // Firebase's server verification and session checks reject redirects.
+      // Opt in on the isolated Worker without changing the production config.
+      compatibility_flags: [
+        ...new Set([...worker.compatibility_flags, "fetch_redirect_error"]),
+      ],
       main: resolve(root, "cloudflare/development-edge.js"),
       define,
       name: workerName,
