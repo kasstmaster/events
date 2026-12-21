@@ -16,7 +16,9 @@ test("Firebase SDK configuration and verification are central-only, while househ
   assert.equal(config.body.firebase, null);
   assert.equal(config.body.firebaseEnabled, true);
   assert.equal(config.body.firebaseOrigin, centralOrigin);
-  const centralPage = await f.request("/");
+  const centralPage = await fetch(f.url + "/", {
+    headers: { Origin: centralOrigin },
+  });
   assert.match(
     centralPage.headers.get("content-security-policy"),
     /script-src [^;]*https:\/\/apis\.google\.com(?: |;)/,
