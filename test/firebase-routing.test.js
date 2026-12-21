@@ -16,10 +16,15 @@ test("Firebase SDK configuration and verification are central-only, while househ
   assert.equal(config.body.firebase, null);
   assert.equal(config.body.firebaseEnabled, true);
   assert.equal(config.body.firebaseOrigin, centralOrigin);
+  const centralPage = await f.request("/");
+  assert.match(
+    centralPage.headers.get("content-security-policy"),
+    /script-src [^;]*https:\/\/apis\.google\.com(?: |;)/,
+  );
   const page = await f.alpha.request("/");
   assert.doesNotMatch(
     page.headers.get("content-security-policy"),
-    /www\.google|www\.gstatic/,
+    /www\.google|www\.gstatic|apis\.google\.com/,
   );
   for (const path of ["/api/firebase/start", "/api/firebase/verify"])
     assert.equal(
