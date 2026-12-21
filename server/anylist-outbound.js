@@ -1,3 +1,4 @@
+import { excludedAddressCategory } from "../integrations/anylist/convert.js";
 import { sha256JSON } from "./digests.js";
 import { id, fail } from "./model.js";
 
@@ -14,7 +15,15 @@ export const sourceLinkId = (kind, source) => sha256JSON([kind, source]);
 const fullName = (p) =>
   [p.first, ...(p.parent ? [] : [p.last, p.suffix])].filter(Boolean).join(" ");
 // The plan contains contact fields only: never notes, codes, identities or invitation data.
-export function outboundPlan(store, household, remote, groupId) {
+export function outboundPlan(
+  store,
+  household,
+  remote,
+  groupId,
+  protectedRecords = {},
+) {
+  const blockedAddresses = new Set(protectedRecords.addresses);
+  const blockedPeople = new Set(protectedRecords.people);
   const addresses = [],
     mappings = [],
     linkedGuests = new Set();
@@ -56,12 +65,20 @@ export function outboundPlan(store, household, remote, groupId) {
       lines: (address.lines || "").trim().replace(/\s+/g, " "),
       people: [],
     };
+    if (
+      blockedAddresses.has(source) ||
+      excludedAddressCategory(
+        [entry.label, entry.lines].filter(Boolean).join(" - "),
+      )
+    )
+      continue;
     const adults = people.filter((g) => !g.parent);
     for (const adult of adults) {
       const personLink = links.find(
         (l) => l.target === adult.id && l.type === "person",
       );
       const external = personLink?.source || id();
+      if (blockedPeople.has(external)) continue;
 
       // Unmapped existing remote IDs are never guessed or adopted by the writer.
       const item = {

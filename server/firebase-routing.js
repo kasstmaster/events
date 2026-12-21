@@ -1,3 +1,4 @@
+import { householdHostname } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { fail } from "./model.js";
 import { firebaseEnabled } from "./firebase-auth.js";
@@ -167,7 +168,7 @@ export async function firebaseRoutingAPI(ctx) {
       target: selected
         ? origin
         : house && origin !== GATHER_ORIGIN
-          ? "https://" + entry + ".ilymmd.com"
+          ? "https://" + householdHostname(entry)
           : null,
       enrollmentSession: input.enroll ? session.token : null,
     });
@@ -241,7 +242,7 @@ export async function firebaseRoutingAPI(ctx) {
       destination =
         subject.role === "guest"
           ? GATHER_ORIGIN + "/" + row.entry
-          : "https://" + row.entry + ".ilymmd.com";
+          : "https://" + householdHostname(row.entry);
     } else
       destination = accountHome(store, subject, householdHosts, GATHER_ORIGIN);
     store.put(

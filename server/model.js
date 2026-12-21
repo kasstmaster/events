@@ -1,3 +1,5 @@
+import { deployment } from "./deployment-settings.js";
+import { householdHostname, householdLabelLimit } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
@@ -380,7 +382,8 @@ export class Store {
     for (let number = 1; number <= 10000; number++) {
       const suffix = number === 1 ? "" : String(number);
       const label =
-        base.slice(0, 63 - suffix.length).replace(/-+$/, "") + suffix;
+        base.slice(0, householdLabelLimit - suffix.length).replace(/-+$/, "") +
+        suffix;
       if (this.domainAvailable(label)) return label;
     }
     fail(409, "Household address capacity has been reached.");
@@ -388,11 +391,14 @@ export class Store {
   domainAvailable(value, household = null) {
     const label = normalizeLabel(value);
     if (!label) return false;
+    // Preserve historical labels while reserving new development edge names.
     const claim = this.one(
       "SELECT * FROM household_domains WHERE label=?",
       label,
     );
-    return !claim || (claim.household === household && !claim.retired);
+    return claim
+      ? claim.household === household && !claim.retired
+      : !!deployment.staticHouseholdRouting || !label.endsWith("-dev");
   }
   routingClaim(label, household) {
     const claim = this.one(
@@ -462,7 +468,7 @@ export class Store {
       "SELECT label,household FROM household_routing WHERE phase='active'",
     )
       .filter((j) => this.routingClaim(j.label, j.household))
-      .map((j) => `${j.label}.ilymmd.com`);
+      .map((j) => householdHostname(j.label));
   }
   routingAllowed(label, probe) {
     const job = this.routingJob(label);

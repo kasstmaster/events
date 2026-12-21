@@ -1,6 +1,11 @@
-export { suggestLabel } from "../public/household-address.js";
+import { deployment } from "./deployment-settings.js";
+import { suggestLabel as normalizeHouseholdName } from "../public/household-address.js";
 // Shared data validation, never a household-specific implementation.
-export const domain = "ilymmd.com";
+export const householdSuffix = deployment.householdSuffix;
+export const householdLabelLimit = 63 - householdSuffix.indexOf(".");
+export const suggestLabel = (value) =>
+  normalizeHouseholdName(value, householdLabelLimit);
+export const householdHostname = (label) => label + householdSuffix;
 export const reservedLabels = new Set(
   (
     "admin api app assets auth billing cdn dashboard dev email events gather gateway " +
@@ -16,15 +21,16 @@ export function normalizeLabel(value) {
   const label = trimmed.toLowerCase();
   // ASCII only, 3–63 characters; no IDNA, punctuation rewriting or surname inference.
   return /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(label) &&
+    label.length <= householdLabelLimit &&
     !label.startsWith("xn--") &&
     !reservedLabels.has(label)
     ? label
     : null;
 }
 export function hostnameLabel(hostname) {
-  if (typeof hostname !== "string" || !hostname.endsWith("." + domain))
+  if (typeof hostname !== "string" || !hostname.endsWith(householdSuffix))
     return null;
-  const label = hostname.slice(0, -(domain.length + 1));
+  const label = hostname.slice(0, -householdSuffix.length);
   return normalizeLabel(label) === label ? label : null;
 }
 export function configuredHosts(value = "") {
@@ -39,7 +45,8 @@ export function configuredHosts(value = "") {
   return new Set(hosts);
 }
 export function householdLink(household, origin, hosts = new Set()) {
-  const hostname = household.subdomain && `${household.subdomain}.${domain}`;
+  const hostname =
+    household.subdomain && householdHostname(household.subdomain);
   return hostname && hosts.has(hostname)
     ? `https://${hostname}/`
     : `${origin}/h/${household.slug}`;

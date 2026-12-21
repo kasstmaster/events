@@ -1,3 +1,4 @@
+import { hostFamilyMembers } from "./host-family.js";
 import { randomToken } from "./tokens.js";
 import { sha256Hex } from "./digests.js";
 import { hostOnlyMode } from "./host-model.js";
@@ -36,7 +37,9 @@ export function eventPerson(store, event, household, key) {
   return (
     store
       .get("host-family-roster", "family:" + household, household)
-      ?.members.find((m) => m.rsvpID === key && !m.archived) || null
+      ?.members.find((m) => m.rsvpID === key && !m.archived) ||
+    hostFamilyMembers(store, household).find((m) => m.id === key) ||
+    null
   );
 }
 function roleCatalog(
@@ -59,10 +62,40 @@ function roleCatalog(
         if (!managed.has(key)) legacy(key).members.push(row.guest);
   return { saved, roles: [...roles.values()] };
 }
-function memberPages(pages, roles, guest) {
+function roleAliases(store, household) {
+  const linkedGuests = store.all(
+    "SELECT guest,identity FROM guest_identity_links WHERE household=? AND linked=1",
+    household,
+  );
+  if (!linkedGuests.length) return {};
+  const family = hostFamilyMembers(store, household);
+  const profile = store
+    .list("personal-household", "platform")
+    .find((record) => record.sourceHousehold === household);
+  const canonicalByIdentity = new Map();
+  for (const person of family) {
+    const id = person.id.replace(/^(family|person)-/, "");
+    const identity = person.id.startsWith("person-")
+      ? profile?.members.find((member) => member.id === id && !member.archived)
+          ?.identity
+      : store.get("host-person", id, household)?.identity;
+    if (identity) canonicalByIdentity.set(identity, person.id);
+  }
+  return Object.fromEntries(
+    linkedGuests
+      .filter(({ identity }) => canonicalByIdentity.has(identity))
+      .map(({ guest, identity }) => [guest, canonicalByIdentity.get(identity)]),
+  );
+}
+function memberPages(pages, roles, guest, aliases) {
+  const canonical = (key) => (Object.hasOwn(aliases, key) ? aliases[key] : key);
   const assigned = new Set(
     roles
-      .filter((role) => !role.archived && role.members.includes(guest))
+      .filter(
+        (role) =>
+          !role.archived &&
+          role.members.some((key) => canonical(key) === canonical(guest)),
+      )
       .map((role) => role.id),
   );
   return pages.filter(
@@ -75,8 +108,9 @@ export function householdPageMembers(store, event, household, members) {
   const pages = eventPages(store, event, household);
   if (!pages.some((p) => p.audience !== "public")) return [];
   const { roles } = roleCatalog(store, event, household, pages);
+  const aliases = roleAliases(store, household);
   return members.filter(
-    (member) => memberPages(pages, roles, member.id).length,
+    (member) => memberPages(pages, roles, member.id, aliases).length,
   );
 }
 function visiblePages(store, event, household, raw, members) {
@@ -96,7 +130,9 @@ function visiblePages(store, event, household, raw, members) {
   )
     unavailable();
   const { roles } = roleCatalog(store, event, household, all);
-  const allowed = new Set(memberPages(all, roles, grant.guest));
+  const allowed = new Set(
+    memberPages(all, roles, grant.guest, roleAliases(store, household)),
+  );
   return all.filter((page) => page.audience === "public" || allowed.has(page));
 }
 function strings(values, max = 40) {
@@ -212,7 +248,12 @@ export async function eventPagesAPI(ctx) {
           unavailable();
         const all = eventPages(store, event, link.household);
         const { roles } = roleCatalog(store, event, link.household, all);
-        pages = memberPages(all, roles, input.member);
+        pages = memberPages(
+          all,
+          roles,
+          input.member,
+          roleAliases(store, link.household),
+        );
       }
     } else {
       if (hostOnlyMode(env)) unavailable();
@@ -267,6 +308,7 @@ export async function eventPagesAPI(ctx) {
     if (host[3]) unavailable();
     const view = ({ saved, roles }) => ({
       version: saved?.version || 0,
+      aliases: roleAliases(store, household),
       roles: roles.filter((role) => !role.archived),
     });
     if (method === "GET") {
@@ -299,15 +341,16 @@ export async function eventPagesAPI(ctx) {
         )
           fail(409, "An event role already has that name.");
         const members = strings(input.members, 10000);
-        if (
-          members.some(
-            (key) =>
-              (!store.get("guest", key, household) ||
-                store.get("guest", key, household).deceased) &&
-              !previous?.members.includes(key),
-          )
-        )
-          fail(400, "Choose contacts from your Address Book.");
+        const eligible = new Set([
+          ...store
+            .list("guest", household)
+            .filter((guest) => !guest.deceased)
+            .map(({ id }) => id),
+          ...hostFamilyMembers(store, household).map(({ id }) => id),
+          ...(previous?.members || []),
+        ]);
+        if (members.some((key) => !eligible.has(key)))
+          fail(400, "Choose Address Book contacts or members of My Family.");
         next = { id: previous?.id || id(), name, members };
       }
       store.put(

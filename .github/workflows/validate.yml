@@ -2,9 +2,10 @@ name: Validate shared event platform
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
 permissions:
   contents: read
+  actions: read
 jobs:
   test:
     # Playwright 1.58.2 supports 24.04; ubuntu-latest may select unsupported 26.04.
@@ -150,6 +151,23 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check that production promotion was deployed to development
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SOURCE_REF: ${{ github.head_ref }}
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          test "$SOURCE_REPOSITORY" = "$GITHUB_REPOSITORY"
+          test "$SOURCE_REF" = dev
+          git merge-base --is-ancestor "$BASE_SHA" "$PREVIEW_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)" = "$PREVIEW_SHA"
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-gather-development.yml/runs?event=push&branch=dev&head_sha=$PREVIEW_SHA" --jq '.workflow_runs[0].id')
+          test -n "$run_id"
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '.jobs[] | select(.name == "deploy") | .conclusion')
+          test "$result" = success
       - run: node scripts/automatic-events-release.mjs source
-      - run: node --test scripts/automatic-events-release.test.mjs scripts/manual-events-release.test.mjs scripts/cloudflare-metadata-check.test.mjs scripts/application-provenance.test.mjs scripts/production-provenance-diagnostic.test.mjs
+      - run: node --test scripts/automatic-events-release.test.mjs scripts/manual-events-release.test.mjs scripts/cloudflare-metadata-check.test.mjs scripts/application-provenance.test.mjs scripts/production-provenance-diagnostic.test.mjs scripts/development-config.test.mjs
       - run: npx wrangler deploy --dry-run --name events --config wrangler.jsonc --outdir test-results/validation-dry-run

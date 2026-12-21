@@ -1,3 +1,5 @@
+import { deployment } from "../server/deployment-settings.js";
+import { householdHostname } from "../server/household-domains.js";
 import { settleAdministratorInheritance } from "../server/platform-access.js";
 import {
   domainZone,
@@ -73,6 +75,12 @@ export async function runAccountCleanup(
     throw Error("cleanup_manual_inventory_required");
   };
   try {
+    if (deployment.staticHouseholdRouting) {
+      // Shared-zone edge routes are operator-owned. Retiring the claim blocks
+      // access through the shared gateway without changing DNS or routes.
+      finalizeDeletion(store, job);
+      return;
+    }
     if (labels.length && !env.HOUSEHOLD_DNS_TOKEN)
       throw Error("cleanup_credentials_missing");
     const domains = labels.length
@@ -80,7 +88,7 @@ export async function runAccountCleanup(
         : [],
       resources = [];
     for (const label of labels) {
-      const hostname = label + ".ilymmd.com",
+      const hostname = householdHostname(label),
         receipt = store.routingJob(label);
       if (receipt && receipt.household !== job.household)
         throw Error("cleanup_ownership_conflict");
@@ -107,7 +115,7 @@ export async function runAccountCleanup(
         if (
           route &&
           (route.pattern !== hostname + "/*" ||
-            route.script !== "events-household-gateway" ||
+            route.script !== deployment.gatewayName ||
             !receipt.dns_id)
         )
           throw Error("cleanup_ownership_conflict");

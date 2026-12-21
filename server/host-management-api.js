@@ -3,6 +3,7 @@ import {
   platformAdministrator,
   assertInheritanceTarget,
 } from "./platform-access.js";
+import { householdHostname } from "./household-domains.js";
 import { fail, hashPassword } from "./model.js";
 import { hostSignupEnabled, hostAccountStamp } from "./host-signup.js";
 import { confirmAdministrator, auditAccount } from "./account-management.js";
@@ -29,6 +30,7 @@ export async function hostManagementAPI(ctx) {
           ...user,
           name: house?.name || "Unavailable household",
           subdomain: house?.subdomain,
+          hostname: house?.subdomain ? householdHostname(house.subdomain) : "",
           householdVersion: house?.version,
           accountVersion: hostAccountStamp(row),
           membershipVersion: membership?.version || 0,
