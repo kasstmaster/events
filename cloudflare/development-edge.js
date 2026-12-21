@@ -9,11 +9,13 @@ export { EventsDatabase } from "./worker.js";
 export default {
   scheduled: worker.scheduled,
   async fetch(request, env) {
+    const hostname = request.headers.get("x-events-hostname");
+    if (!hostname) return unavailable(403);
+    // The existing adapter verifies household requests itself.
+    if (hostname !== new URL(GATHER_ORIGIN).hostname)
+      return worker.fetch(request, env);
     try {
-      const hostname = await verifyRequest(request, env);
-      if (!hostname) return unavailable(403);
-      if (hostname !== new URL(GATHER_ORIGIN).hostname)
-        return worker.fetch(request, env);
+      if (!(await verifyRequest(request, env))) return unavailable(403);
 
       const headers = new Headers(request.headers);
       headers.delete("x-events-verified-hostname");
