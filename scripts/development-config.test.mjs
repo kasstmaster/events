@@ -29,7 +29,7 @@ test("development deploy config writes only to an isolated Worker account", asyn
   assert.deepEqual(gateway.define, worker.define);
   const settings = JSON.parse(worker.define.GATHER_DEPLOYMENT_SETTINGS);
   assert.equal(settings.indexable, false);
-  assert.equal(settings.gatewayOnly, true);
+  assert.match(worker.main, /cloudflare\/development-edge\.js$/);
   assert.equal(settings.staticHouseholdRouting, true);
   assert.equal(settings.releaseBranch, "dev");
   assert.equal(settings.householdSuffix, "-dev.ilymmd.com");

@@ -33,7 +33,6 @@ export async function developmentConfigs(env) {
       householdSuffix: "-dev.ilymmd.com",
       workerName,
       gatewayName,
-      gatewayOnly: true,
       staticHouseholdRouting: true,
       releaseBranch: "dev",
       indexable: false,
@@ -57,7 +56,7 @@ export async function developmentConfigs(env) {
   return {
     worker: {
       ...worker,
-      main: resolve(root, worker.main),
+      main: resolve(root, "cloudflare/development-edge.js"),
       define,
       name: workerName,
       account_id: DEV_WORKER_ACCOUNT_ID,

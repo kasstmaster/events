@@ -80,7 +80,7 @@ export async function domainRuntime({
           name: "events",
           routes: [new URL(upstream).hostname + "/*"],
           modules: true,
-          script: await bundle("cloudflare/worker.js"),
+          script: await bundle(dev?.worker.main || appConfig.main),
           compatibilityDate: appConfig.compatibility_date,
           compatibilityFlags: appConfig.compatibility_flags,
           bindings,
