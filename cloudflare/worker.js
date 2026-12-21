@@ -3,6 +3,7 @@ import {
   authSmsEnabled,
   universalRoutingEnabled,
 } from "../server/gather-flags.js";
+import { deployment } from "../server/deployment-settings.js";
 import { runFamilyReminders } from "../server/family-tasks.js";
 import { runReminders } from "../server/reminders.js";
 import { runAccountCleanup } from "./account-cleanup.js";
@@ -342,11 +343,12 @@ export default {
         return unavailable(403);
       }
       if (!householdHostname) return unavailable(403);
-      if (householdHostname === "gather.ilymmd.com") {
+      if (householdHostname === new URL(GATHER_ORIGIN).hostname) {
         headers.set("x-events-verified-universal", GATHER_ORIGIN);
         householdHostname = "";
       } else headers.set("x-events-verified-hostname", householdHostname);
     }
+    if (deployment.gatewayOnly && !gatewayAttempt) return unavailable(403);
     if (
       householdHostname ||
       headers.has("x-events-verified-universal") ||
@@ -355,7 +357,7 @@ export default {
       // Always overwrite a caller-supplied forwarding header at the trusted Cloudflare edge.
       headers.set(
         "x-events-client-ip",
-        householdHostname
+        gatewayAttempt
           ? request.headers.get("x-events-client-ip")
           : request.headers.get("CF-Connecting-IP") || "unknown",
       );

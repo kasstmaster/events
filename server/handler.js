@@ -1,5 +1,8 @@
 import { deployment } from "./deployment-settings.js";
-import { domain } from "./household-domains.js";
+import {
+  householdHostname as hostnameForLabel,
+  householdSuffix,
+} from "./household-domains.js";
 import {
   householdDeletionStarted,
   familyOwner,
@@ -713,8 +716,9 @@ export function createHandler({
         sendDisplayMedia(req, res, record, slot, hash);
         return;
       }
-      const authConfiguration = () =>
-        replacement
+      const authConfiguration = () => ({
+        householdSuffix,
+        ...(replacement
           ? {
               enabled: false,
               universal: false,
@@ -726,7 +730,8 @@ export function createHandler({
                 hostVerificationSender,
               ),
             }
-          : passwordlessConfiguration(env, origin);
+          : passwordlessConfiguration(env, origin)),
+      });
       if (
         replacement &&
         path === "/api/passwordless/config" &&
@@ -756,7 +761,7 @@ export function createHandler({
         platformUrl: canonicalOrigin + "/",
         subdomainStatus: !household.subdomain
           ? "unclaimed"
-          : householdHosts.has(`${household.subdomain}.${domain}`)
+          : householdHosts.has(hostnameForLabel(household.subdomain))
             ? "active"
             : "pending",
       });
@@ -2264,7 +2269,13 @@ export function createHandler({
                 ? session.household
                 : null,
           ),
-          ...(fromName ? { suggested: name, status: "pending" } : {}),
+          ...(fromName
+            ? {
+                suggested: name,
+                hostname: name ? hostnameForLabel(name) : "",
+                status: "pending",
+              }
+            : {}),
         });
         return;
       }

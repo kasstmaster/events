@@ -4,6 +4,7 @@ import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parse } from "jsonc-parser";
+import { developmentConfigs } from "../../scripts/development-config.mjs";
 export const canonical = "https://events.synthetic.workers.dev";
 export const alphaOrigin = "https://theraudmans.ilymmd.com";
 export const betaOrigin = "https://thedubois.ilymmd.com";
@@ -12,7 +13,17 @@ export const secret = "synthetic-gateway-key-not-a-real-secret-0123456789";
 export async function domainRuntime({
   automatic = false,
   cloudflareFetch,
+  development = false,
+  hostOnly = false,
 } = {}) {
+  const dev = development
+    ? await developmentConfigs({
+        DEV_WORKER_ACCOUNT_ID: "a".repeat(32),
+        DEV_WORKERS_SUBDOMAIN: "gather-test",
+      })
+    : null;
+  const upstream = dev?.worker.vars.EVENTS_ORIGIN ?? canonical;
+  const central = dev?.worker.vars.APP_ORIGIN ?? canonical;
   const appConfig = parse(await readFile("wrangler.jsonc", "utf8"));
   const gatewayConfig = parse(await readFile("wrangler.gateway.jsonc", "utf8"));
   const bundle = async (entry) =>
@@ -20,6 +31,7 @@ export async function domainRuntime({
       await build({
         entryPoints: [entry],
         bundle: true,
+        define: dev?.worker.define,
         write: false,
         format: "esm",
         platform: "browser",
@@ -35,10 +47,26 @@ export async function domainRuntime({
       "theraudmans.ilymmd.com,thedubois.ilymmd.com,unknown.ilymmd.com",
     EVENTS_GATEWAY_SECRET: secret,
     ADMIN_SETUP_TOKEN: "synthetic-setup-token-0123456789-abcdefgh",
+    ...dev?.worker.vars,
+    ...(hostOnly
+      ? {
+          HOST_GOOGLE_CLIENT_ID: "synthetic.apps.googleusercontent.com",
+          HOST_GOOGLE_CLIENT_SECRET: "synthetic-credential",
+        }
+      : {}),
+    ...(development && !hostOnly
+      ? {
+          HOST_ONLY_MODEL_ENABLED: "false",
+          PASSWORDLESS_ENABLED: "true",
+          PASSWORDLESS_ACTIVATION_APPROVED: "true",
+          GATHER_UNIVERSAL_ENABLED: "true",
+        }
+      : {}),
   };
   if (automatic) {
     bindings.HOUSEHOLD_ROUTING_ENABLED = "true";
-    bindings.HOUSEHOLD_DNS_TOKEN = "synthetic-management-token";
+    if (!development)
+      bindings.HOUSEHOLD_DNS_TOKEN = "synthetic-management-token";
     bindings.HOUSEHOLD_HOSTS = "";
   }
   const trace = [];
@@ -50,7 +78,7 @@ export async function domainRuntime({
       workers: [
         {
           name: "events",
-          routes: ["events.synthetic.workers.dev/*"],
+          routes: [new URL(upstream).hostname + "/*"],
           modules: true,
           script: await bundle("cloudflare/worker.js"),
           compatibilityDate: appConfig.compatibility_date,
@@ -125,20 +153,29 @@ export async function domainRuntime({
         },
         {
           name: "gateway",
-          routes: ["*.ilymmd.com/*"],
+          routes: development
+            ? [
+                "dev.ilymmd.com/*",
+                "thedubois-dev.ilymmd.com/*",
+                "theraudmans-dev.ilymmd.com/*",
+                "unknown-dev.ilymmd.com/*",
+                "gather.ilymmd.com/*",
+              ]
+            : ["*.ilymmd.com/*"],
           modules: true,
           script: await bundle("cloudflare/gateway.js"),
           compatibilityDate: gatewayConfig.compatibility_date,
           compatibilityFlags: gatewayConfig.compatibility_flags,
           bindings,
           outboundService: async (req) => {
-            if (new URL(req.url).origin !== canonical)
+            if (new URL(req.url).origin !== upstream)
               throw new Error("Unexpected outbound request");
             return runtime.dispatchFetch(req.url, {
               method: req.method,
               headers: req.headers,
               body: req.body,
               duplex: "half",
+              redirect: "manual",
             });
           },
         },
@@ -160,7 +197,7 @@ export async function domainRuntime({
   async function request(
     path,
     {
-      origin = canonical,
+      origin = central,
       method = "GET",
       data,
       cookie,

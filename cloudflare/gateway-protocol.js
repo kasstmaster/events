@@ -26,6 +26,9 @@ export function unavailable(status = 404) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        ...(!deployment.indexable
+          ? { "X-Robots-Tag": "noindex, nofollow" }
+          : {}),
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "no-referrer",
@@ -38,7 +41,12 @@ export const displayMediaRequest = (request) =>
   /^\/api\/display-media\/(?:host|event|entry|platform)\//.test(
     new URL(request.url).pathname,
   );
-const optionalHeaders = new Set(["x-events-routing-probe", "if-none-match"]);
+const canonicalHeaders = ["x-events-import-secret", "x-twilio-signature"];
+const optionalHeaders = new Set([
+  "x-events-routing-probe",
+  "if-none-match",
+  ...canonicalHeaders,
+]);
 const forwardedHeaders = [
   "content-type",
   "if-match",
@@ -47,6 +55,7 @@ const forwardedHeaders = [
   "x-events-client-ip",
   "x-events-routing-probe",
   "if-none-match",
+  ...canonicalHeaders,
 ];
 async function digest(request) {
   if (!request.body) return createHash("sha256").update("").digest("hex");
@@ -94,6 +103,8 @@ export async function forwardRequest(request, env) {
   for (const key of forwardedHeaders)
     if (
       key !== "x-events-client-ip" &&
+      (!canonicalHeaders.includes(key) ||
+        url.origin === deployment.gatherOrigin) &&
       request.headers.has(key) &&
       (key !== "if-none-match" ||
         (displayMediaRequest(request) &&

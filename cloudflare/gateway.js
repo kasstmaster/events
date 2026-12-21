@@ -50,8 +50,8 @@ export default {
       const forwarded = await forwardRequest(request, forwardingEnv);
       if (!forwarded) return unavailable();
       const response = await fetch(forwarded, { redirect: "manual" });
-      // The shared app emits no redirects. Fail closed if an upstream changes that:
-      // do not follow a Location with cookies/HMAC or replace the household URL.
+      // Permit only the canonical sign-in return. Never follow redirects or
+      // allow an upstream response to replace a household URL.
       const cacheableMedia =
         displayMediaRequest(request) &&
         response.headers.get("Cache-Control") === "private, no-cache" &&
@@ -60,7 +60,19 @@ export default {
         cacheableMedia &&
         response.status === 304 &&
         response.headers.get("ETag") === forwarded.headers.get("If-None-Match");
-      if (response.status >= 300 && response.status < 400 && !revalidated)
+      const canonicalCallback =
+        url.origin === deployment.gatherOrigin &&
+        url.pathname === "/api/host-auth/google/callback" &&
+        response.status === 303 &&
+        /^\/signin#host=(?:complete|google-failed)$/.test(
+          response.headers.get("Location") || "",
+        );
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        !revalidated &&
+        !canonicalCallback
+      )
         return unavailable(502);
       const headers = new Headers(response.headers);
       if (
@@ -73,7 +85,7 @@ export default {
       )
         headers.set("Cache-Control", "no-store");
       headers.delete("Access-Control-Allow-Origin");
-      // Refuse Domain cookies or legacy canonical cookies on a household hostname.
+      // Refuse Domain and insecure cookies; canonical sign-in has its own bindings.
       for (const cookie of response.headers.getSetCookie()) {
         if (
           ![
@@ -81,6 +93,9 @@ export default {
             /^__Host-gather_login=/,
             /^__Host-gather_transfer=/,
             /^__Host-gather_child_[a-f0-9]{16}=/,
+            ...(url.origin === deployment.gatherOrigin
+              ? [/^__Host-gather_host_(?:oauth|signup|recovery)=/]
+              : []),
           ].some((pattern) => pattern.test(cookie)) ||
           /;\s*domain=/i.test(cookie) ||
           !/;\s*secure(?:;|$)/i.test(cookie) ||

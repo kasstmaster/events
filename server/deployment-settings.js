@@ -2,7 +2,7 @@
 // application. Node and the production build use the established defaults.
 const production = {
   gatherOrigin: "https://gather.ilymmd.com",
-  householdDomain: "ilymmd.com",
+  householdSuffix: ".ilymmd.com",
   workerName: "events",
   gatewayName: "events-household-gateway",
   routingAccount: "e8cdf5b38fa02d2d1b7f30f2389888b7",

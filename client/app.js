@@ -540,6 +540,7 @@ async function load({ background = false, routeHome = false } = {}) {
     }
     const passwordlessConfig = boot.config;
     state.hostOnly = passwordlessConfig.hostOnly === true;
+    state.householdSuffix = passwordlessConfig.householdSuffix || ".ilymmd.com";
     if (state.hostOnly) {
       if (boot.home && hostAuth.navigateHome(boot.home)) return;
       if (!background) {
@@ -870,10 +871,10 @@ async function checkAddress(form) {
     );
     if (!form.isConnected || form.elements.name.value !== name) return;
     form.querySelector("#household-address").textContent = result.suggested
-      ? `${result.suggested}.ilymmd.com`
+      ? result.hostname
       : "";
     status.textContent = result.available
-      ? `${result.suggested}.ilymmd.com is available. Registration will claim it; routing activation is pending.`
+      ? `${result.hostname} is available. Registration will claim it; routing activation is pending.`
       : C(
           "That household address is unavailable or invalid. Enter a different household name.",
         );
@@ -3981,10 +3982,10 @@ document.addEventListener("input", (event) => {
   tools.input(event);
   const form = event.target.closest("form");
   if (form?.dataset.form === "register" && event.target.name === "name") {
-    form.querySelector("#household-address").textContent = suggestLabel(
-      event.target.value,
-    )
-      ? `${suggestLabel(event.target.value)}.ilymmd.com`
+    const suffix = state.householdSuffix || ".ilymmd.com";
+    const label = suggestLabel(event.target.value, 63 - suffix.indexOf("."));
+    form.querySelector("#household-address").textContent = label
+      ? label + suffix
       : "";
     form.querySelector("#subdomain-status").textContent = "Checking address…";
     clearTimeout(addressTimer);

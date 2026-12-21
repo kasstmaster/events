@@ -1,5 +1,5 @@
 import { deployment } from "../server/deployment-settings.js";
-import { domain } from "../server/household-domains.js";
+import { householdHostname } from "../server/household-domains.js";
 // Runs only from the existing EventsDatabase alarm. No public management endpoint.
 import { hostnameLabel } from "../server/household-domains.js";
 export const domainAccount = deployment.routingAccount;
@@ -30,10 +30,14 @@ export async function provisionHousehold(
   job,
   { store, env, fetcher = fetch, now = Date.now },
 ) {
-  const hostname = `${job.label}.${domain}`;
+  const hostname = householdHostname(job.label);
   if (!hostnameLabel(hostname) || !store.routingClaim(job.label, job.household))
     stop("claim_invalid");
-  if (env.HOUSEHOLD_ROUTING_ENABLED !== "true" || !env.HOUSEHOLD_DNS_TOKEN)
+  const managed = !deployment.staticHouseholdRouting;
+  if (
+    env.HOUSEHOLD_ROUTING_ENABLED !== "true" ||
+    (managed && !env.HOUSEHOLD_DNS_TOKEN)
+  )
     stop("credentials_missing");
   // All API paths and destinations are fixed; a household cannot select account/zone/script.
   async function api(path, method = "GET", data) {
@@ -117,38 +121,40 @@ export async function provisionHousehold(
     if (matching.length > 1) stop("route_conflict");
     return { dns: exact[0], route: matching[0] };
   }
-  let existing = await inventory();
-  if (!existing.dns) {
-    const created = (
-      await api(dnsPath, "POST", {
-        type: "AAAA",
-        name: hostname,
-        content: "100::",
-        proxied: true,
-        ttl: 1,
-        comment: marker,
-      })
-    ).result;
-    store.routingReceipt(job.label, { dns_id: created.id });
+  if (managed) {
+    let existing = await inventory();
+    if (!existing.dns) {
+      const created = (
+        await api(dnsPath, "POST", {
+          type: "AAAA",
+          name: hostname,
+          content: "100::",
+          proxied: true,
+          ttl: 1,
+          comment: marker,
+        })
+      ).result;
+      store.routingReceipt(job.label, { dns_id: created.id });
+    }
+    // Recheck after each write. POST only; never PUT/PATCH/DELETE an existing resource.
+    existing = await inventory();
+    if (!existing.dns) stop("dns_not_visible");
+    if (!existing.route) {
+      const created = (
+        await api(routePath, "POST", {
+          pattern: hostname + "/*",
+          script: gateway,
+        })
+      ).result;
+      store.routingReceipt(job.label, { route_id: created.id });
+    }
+    existing = await inventory();
+    if (!existing.dns || !existing.route) stop("route_not_visible");
+    store.routingReceipt(job.label, {
+      dns_id: existing.dns.id,
+      route_id: existing.route.id,
+    });
   }
-  // Recheck after each write. POST only; never PUT/PATCH/DELETE an existing resource.
-  existing = await inventory();
-  if (!existing.dns) stop("dns_not_visible");
-  if (!existing.route) {
-    const created = (
-      await api(routePath, "POST", {
-        pattern: hostname + "/*",
-        script: gateway,
-      })
-    ).result;
-    store.routingReceipt(job.label, { route_id: created.id });
-  }
-  existing = await inventory();
-  if (!existing.dns || !existing.route) stop("route_not_visible");
-  store.routingReceipt(job.label, {
-    dns_id: existing.dns.id,
-    route_id: existing.route.id,
-  });
   store.routingPhase(job.label, "verifying");
   // Public HTTPS traverses DNS, TLS and the domain-account gateway. A secret probe
   // permits only these anonymous GETs before activation; no sessions/mutations.
@@ -234,7 +240,7 @@ export async function provisionHousehold(
     if (failed) throw failed.reason;
   }
   // Last conflict/claim check before activation. Retired/changed claims cannot activate.
-  await inventory();
+  if (managed) await inventory();
   store.activateRouting(job.label, job.household, now());
 }
 export async function runProvisioning(

@@ -1,4 +1,4 @@
-import { domain } from "./household-domains.js";
+import { householdHostname } from "./household-domains.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { centralPerson, membership } from "./central-membership.js";
 import { fail } from "./model.js";
@@ -67,9 +67,7 @@ export function resolveRSVPReference(store, reference, session, hosts) {
     guestEntry: relation.guest,
     destination: approvedHost
       ? "https://" +
-        activeHouseholdLabel(store, house, hosts) +
-        "." +
-        domain +
+        householdHostname(activeHouseholdLabel(store, house, hosts)) +
         "/"
       : GATHER_ORIGIN + "/" + activeHouseholdLabel(store, house, hosts),
   };

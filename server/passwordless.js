@@ -1,4 +1,4 @@
-import { domain } from "./household-domains.js";
+import { householdHostname, hostnameLabel } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
@@ -41,7 +41,7 @@ const valid = (value) =>
 export function activeEntry(store, label, hosts) {
   if (
     !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(label || "") ||
-    !hosts.has(label + "." + domain)
+    !hosts.has(householdHostname(label))
   )
     return null;
   try {
@@ -55,7 +55,7 @@ export function activeHouseholdLabel(store, house, hosts) {
   if (activeEntry(store, house.subdomain, hosts)?.id === house.id)
     return house.subdomain;
   for (const hostname of hosts) {
-    const label = hostname.slice(0, -(domain.length + 1));
+    const label = hostnameLabel(hostname);
     if (activeEntry(store, label, hosts)?.id === house.id) return label;
   }
   return null;
