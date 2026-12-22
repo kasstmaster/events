@@ -15,7 +15,8 @@ export async function hostManagementAPI(ctx) {
   if (!hostSignupEnabled(env)) fail(404, "Page not found.");
   if (method !== "POST") fail(405, "Method not allowed.");
   const input = await body(req);
-  await confirmAdministrator(store, session, input.password);
+  if (!platformAdministrator(store, session))
+    fail(403, "System administrator access is required.");
   if (!input.operation || input.operation === "directory") {
     const hosts = store
       .all("SELECT id,email,household FROM users WHERE role='host'")
@@ -35,6 +36,11 @@ export async function hostManagementAPI(ctx) {
           accountVersion: hostAccountStamp(row),
           membershipVersion: membership?.version || 0,
           enabled: membership?.enabled !== false,
+          platformAdmin: platformAdministrator(store, {
+            user: user.id,
+            role: "host",
+            household: user.household,
+          }),
           members: roster.members
             .filter((m) => !m.archived)
             .map(({ id, first, last, suffix, parent, phone }) => ({
@@ -56,6 +62,7 @@ export async function hostManagementAPI(ctx) {
     json(res, { hosts });
     return true;
   }
+  await confirmAdministrator(store, session, input.password);
   const user = store.one(
     "SELECT * FROM users WHERE id=? AND role='host'",
     input.user,

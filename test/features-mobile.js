@@ -109,6 +109,32 @@ try {
     await admin.page.locator("#visual-inspector:visible").count(),
     0,
   );
+  const previewFrame = admin.page.locator("#page-example-frame");
+  const screenSize = admin.page.getByLabel("Example screen size");
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await screenSize.selectOption(String(width));
+    assert.deepEqual(
+      await previewFrame.evaluate((frame) => [
+        frame.offsetWidth,
+        frame.offsetHeight,
+      ]),
+      [width, height],
+    );
+  }
+  await screenSize.selectOption("390");
+  const outerOverflow = await admin.page.evaluate(
+    () => document.documentElement.scrollHeight > innerHeight,
+  );
+  assert.equal(outerOverflow, true);
+  await admin.page.evaluate(() =>
+    window.scrollTo(0, document.body.scrollHeight),
+  );
+  assert.ok(await admin.page.evaluate(() => window.scrollY > 0));
+  await admin.page.evaluate(() => window.scrollTo(0, 0));
   const example = admin.page.frameLocator("#page-example-frame");
   await example.locator("h1").dblclick();
   await setAppearance(admin.page, "Titles", "Color", "Titles color", "#334455");
@@ -169,7 +195,6 @@ try {
     "familyTasks",
     "familyKidTasks",
     "admin",
-    "adminApprovals",
     "adminHosts",
     "adminSettings",
     "hostSettings",

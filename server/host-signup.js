@@ -1,3 +1,4 @@
+import { platformAdministrator } from "./platform-access.js";
 import { randomToken } from "./tokens.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
@@ -9,7 +10,7 @@ import { isolatedAddressBook } from "./recipient-isolation.js";
 import { readBinding, setBinding } from "./google-host.js";
 // Staged email-ownership onboarding. No event notifications or SMS transports.
 import { fail, email, hashPassword, text, image, id } from "./model.js";
-import { confirmAdministrator, auditAccount } from "./account-management.js";
+import { auditAccount } from "./account-management.js";
 import { persistentProof } from "./device-sessions.js";
 const P = "platform",
   hash = sha256Hex,
@@ -129,7 +130,9 @@ export async function hostSignupAPI(ctx) {
   if (method !== "POST") fail(405, "Method not allowed.");
   const input = await body(req);
   if (path === "/api/admin/host-signup-invitations") {
-    await confirmAdministrator(store, session, input.password);
+    if (!platformAdministrator(store, session))
+      fail(403, "System administrator access is required.");
+    store.limit("host-signup-admin:" + session.user, 60);
     const raw = fresh();
     if (input.operation === "list") {
       json(res, {
@@ -170,7 +173,7 @@ export async function hostSignupAPI(ctx) {
     if (store.one("SELECT id FROM users WHERE email=?", address))
       fail(409, "This host already has an account.");
     const expires = Date.now() + 86400000;
-    store.put("host-signup-invitation", hash(raw), P, {
+    const issued = store.put("host-signup-invitation", hash(raw), P, {
       ...member,
       email: address,
       issuedBy: session.user,
@@ -185,7 +188,16 @@ export async function hostSignupAPI(ctx) {
     );
     json(
       res,
-      { url: hostAuthOrigin(origin) + "/host-signup#invite=" + raw, expires },
+      {
+        url: hostAuthOrigin(origin) + "/host-signup#invite=" + raw,
+        expires,
+        invitation: {
+          id: issued.id,
+          version: issued.version,
+          email: address,
+          expires,
+        },
+      },
       201,
     );
     return true;

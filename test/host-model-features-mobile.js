@@ -1954,9 +1954,26 @@ try {
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
   await adminPage.locator('[data-action="admin-hosts"]').first().click();
-  const directory = adminPage.locator('form[data-form="host-admin-directory"]');
-  await directory.locator('[name="password"]').fill(password);
-  await directory.locator("button").click();
+  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
+  const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
+  await addHost.waitFor();
+  assert.equal(await inviteForm.count(), 0);
+  await addHost.click();
+  assert.equal(await addHost.count(), 0);
+  assert.equal(await inviteForm.locator('input[type="password"]').count(), 0);
+  await inviteForm
+    .getByLabel("Invited email address")
+    .fill("newhost@example.test");
+  await inviteForm
+    .getByRole("button", { name: "Create registration link" })
+    .click();
+  const link = adminPage.getByLabel("Registration link", { exact: true });
+  await link.waitFor();
+  assert.match(await link.inputValue(), /\/host-signup#invite=/);
+  await adminPage
+    .getByRole("button", { name: "Close registration form" })
+    .click();
+  await addHost.waitFor();
   await adminPage.locator('[data-action="host-admin-edit"]').first().click();
   await adminPage.locator('form[data-form="host-admin-identity"]').waitFor();
   assert.equal(await adminPage.locator("dialog[open]").count(), 0);
@@ -1999,11 +2016,22 @@ try {
       exact: true,
     })
     .waitFor();
+  await adminPage
+    .locator(".browse-row")
+    .filter({ hasText: /host@example\.test/ })
+    .getByRole("button", { name: "Make administrator", exact: true })
+    .click();
+  const makeAdmin = adminPage.locator(
+    'form[data-form="grant-platform-access"]',
+  );
+  await makeAdmin.getByLabel("Confirm host email").fill("host@example.test");
+  await makeAdmin.getByLabel("Your administrator password").fill(password);
+  await makeAdmin.getByRole("button", { name: "Save", exact: true }).click();
+  await adminPage
+    .getByText("Administrator tools enabled", { exact: true })
+    .waitFor();
   await adminContext.close();
 
-  store.put("platform-access", host.user, "platform", {
-    email: "host@example.test",
-  });
   const promoted = await browser.newPage({
     viewport: { width: 390, height: 600 },
   });

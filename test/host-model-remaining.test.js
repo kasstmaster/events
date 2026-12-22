@@ -1054,7 +1054,7 @@ test("native administrator elevation expires independently of remembered host se
   );
 });
 
-test("host directory, recovery and revocation remain restricted to password-confirmed system administration", async (t) => {
+test("host directory requires administrator authorization and recovery requires password confirmation", async (t) => {
   const f = await fixture(t);
   assert.equal(
     (
@@ -1071,7 +1071,7 @@ test("host directory, recovery and revocation remain restricted to password-conf
       await f.request("/api/admin/host-management", {
         method: "POST",
         cookie: f.admin,
-        data: { password: "incorrect" },
+        data: { password: "incorrect", operation: "recover" },
       })
     ).status,
     403,
@@ -1079,7 +1079,7 @@ test("host directory, recovery and revocation remain restricted to password-conf
   const directory = await f.request("/api/admin/host-management", {
     method: "POST",
     cookie: f.admin,
-    data: { password },
+    data: {},
   });
   assert.equal(directory.status, 200);
   const selected = directory.body.hosts.find(

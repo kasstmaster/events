@@ -292,23 +292,21 @@ export function exampleState(view, ui) {
         ? "personal-account"
         : view === "personalContacts"
           ? "personal-contacts"
-          : view === "adminApprovals"
-            ? "admin-approvals"
-            : view === "adminHosts"
-              ? "admin-hosts"
-              : ["adminSettings", "guestSettings"].includes(view)
-                ? "settings"
-                : view === "contacts"
-                  ? "contacts"
-                  : view === "registration"
-                    ? "register"
-                    : view === "hostLogin"
-                      ? "login"
-                      : view === "familyLogin"
-                        ? "family-login"
-                        : familyView
-                          ? "family"
-                          : "home",
+          : ["adminApprovals", "adminHosts"].includes(view)
+            ? "admin-hosts"
+            : ["adminSettings", "guestSettings"].includes(view)
+              ? "settings"
+              : view === "contacts"
+                ? "contacts"
+                : view === "registration"
+                  ? "register"
+                  : view === "hostLogin"
+                    ? "login"
+                    : view === "familyLogin"
+                      ? "family-login"
+                      : familyView
+                        ? "family"
+                        : "home",
     event: [
       "event",
       "guestEvent",

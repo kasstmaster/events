@@ -1415,17 +1415,14 @@ function render(target = $("#app"), example = false) {
         : family.render() +
           (role === "family" ? button("my-account", H("My account")) : "");
   } else if (role === "admin" || (role === "host" && state.adminMode)) {
-    content =
-      state.view === "admin-approvals"
-        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
-        : state.view === "admin-hosts"
-          ? ui`<section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
-            hostAdmin.transitionPage() +
-            tools.cleanupPanel() +
-            (role === "host"
-              ? ui`<section class="panel"><h2>Old administrator accounts</h2>${(state.data.legacyAdministrators || []).map((a) => ui`<p>${escape(a.email)} ${button("retire-legacy-admin", H("Remove old administrator"), `data-email="${escape(a.email)}"`, "danger")}</p>`).join("") || M("<p>No old administrator accounts remain.</p>")}</section>`
-              : "")
-          : adminHomeContent(active.layouts?.introText);
+    content = ["admin-approvals", "admin-hosts"].includes(state.view)
+      ? ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
+        hostAdmin.transitionPage() +
+        tools.cleanupPanel() +
+        (role === "host"
+          ? ui`<section class="panel"><h2>Old administrator accounts</h2>${(state.data.legacyAdministrators || []).map((a) => ui`<p>${escape(a.email)} ${button("retire-legacy-admin", H("Remove old administrator"), `data-email="${escape(a.email)}"`, "danger")}</p>`).join("") || M("<p>No old administrator accounts remain.</p>")}</section>`
+          : "")
+      : adminHomeContent(active.layouts?.introText);
   } else {
     event = [...state.data.events, ...(state.data.receivedEvents || [])].find(
       (e) => (e.invitationKey || e.id) === state.event,
@@ -1855,6 +1852,8 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
     state.view = "management";
     render();
   }
+  if (inline)
+    dialog.classList.remove("gather-popup", "event-popup-page-scroll");
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
@@ -1871,7 +1870,11 @@ const closeModal = () => {
   dialog.close();
   document.body.append(dialog);
   dialog.replaceChildren();
-  dialog.classList.remove("inline-management", "centered-popup");
+  dialog.classList.remove(
+    "inline-management",
+    "centered-popup",
+    "gather-popup",
+  );
   state.actionEvent = null;
   if (inline) {
     state.view = state.managementReturn || "home";
@@ -2055,7 +2058,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -3577,6 +3580,7 @@ async function submit(form) {
       method: "POST",
       data: value,
     });
+    if (state.hostOnly) await hostAdmin.open();
     await saved(
       C(
         "Administrator tools enabled. Sign in to that host account again before removing the old administrator.",
@@ -4328,7 +4332,10 @@ async function runAction(target) {
       return;
     }
     if (action === "grant-platform-access") {
-      const host = state.data.hosts.find((h) => h.id === key);
+      const host = (
+        state.hostOnly ? hostAdmin.directory() : state.data.hosts
+      ).find((h) => h.id === key);
+      if (!host) return;
       state.promotingHost = host;
       modal(
         C("Make host administrator"),
@@ -4348,9 +4355,11 @@ async function runAction(target) {
       return;
     }
     if (action === "admin-approvals" || action === "admin-hosts") {
-      if (action === "admin-hosts") await ensureTools();
+      await ensureTools();
+      if (state.hostOnly) await hostAdmin.open();
+      if (!target.isConnected) return;
       closeModal();
-      state.view = action;
+      state.view = "admin-hosts";
       render();
       return;
     }
