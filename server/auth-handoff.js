@@ -1,4 +1,7 @@
-import { householdHostname } from "./household-domains.js";
+import {
+  householdForActiveOrigin,
+  householdHostname,
+} from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import {
   hostSignupEnabled,
@@ -142,10 +145,11 @@ export async function handoffAPI(ctx) {
       if (row.native !== native)
         fail(401, "App handoff expired. Sign in inside this app.");
       if (native) {
-        const label = new URL(row.target).hostname.split(".")[0];
-        const target = householdHosts.has(new URL(row.target).hostname)
-          ? store.hostnameHousehold(label)
-          : null;
+        const target = householdForActiveOrigin(
+          store,
+          householdHosts,
+          row.target,
+        );
         if (
           record.provider !== "host-account" ||
           !validHostSession(store, session, record) ||
