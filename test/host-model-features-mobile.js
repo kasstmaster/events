@@ -1478,15 +1478,25 @@ try {
         exact: true,
       }),
     });
-    await currentPage
+    const removalPath = await currentPage
       .getByRole("button", { name: "Remove page", exact: true })
-      .waitFor();
+      .locator("svg path")
+      .getAttribute("d");
     await chooseCreate("Create Event Role");
     await page.getByLabel("Role name").fill("Bride & Groom " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
     await page
       .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
       .click();
+    const removeAssignment = page.getByRole("button", {
+      name: "Remove assignment",
+      exact: true,
+    });
+    assert.equal(await removeAssignment.getAttribute("data-icon"), "trash");
+    assert.equal(
+      await removeAssignment.locator("svg path").getAttribute("d"),
+      removalPath,
+    );
     const roleFamily = hostFamilyMembers(store, host.household);
     for (const person of roleFamily) {
       await page.getByLabel("Find a contact").fill(person.first);

@@ -1,3 +1,4 @@
+import { icon, removalSymbol } from "./icons.js";
 import {
   addressBookHome,
   bottom,
@@ -24,8 +25,10 @@ import {
 } from "./ui-runtime.js";
 import { order } from "./ui-system.js";
 
-export const button = (action, label, extra = "", className = "secondary") =>
-  ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
+export function button(action, label, extra = "", className = "secondary") {
+  const symbol = removalSymbol(action);
+  return ui`<button type="button" class="${className}" data-action="${action}" ${symbol ? 'data-action-icon="trash"' : ""} ${extra}>${symbol ? icon(symbol) : ""}${label}</button>`;
+}
 
 export const homeSectionTitle = (title, id = "", level = 2) =>
   ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="${level}"` : ""}>${C(title)}</p>`;
