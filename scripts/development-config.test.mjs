@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import { developmentConfigs } from "./development-config.mjs";
 
 const env = {
@@ -56,4 +58,45 @@ test("development config rejects production accounts and invalid upstreams", asy
     developmentConfigs({ ...env, DEV_WORKERS_SUBDOMAIN: "kassandraraudman" }),
     /isolated development account/,
   );
+});
+
+test("active development handoff targets resolve the stored household label", async () => {
+  const { worker } = await developmentConfigs(env);
+  const { outputFiles } = await build({
+    entryPoints: [
+      fileURLToPath(new URL("../server/household-domains.js", import.meta.url)),
+    ],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    define: worker.define,
+  });
+  const { householdForActiveOrigin } = await import(
+    "data:text/javascript;base64," +
+      Buffer.from(outputFiles[0].contents).toString("base64")
+  );
+  const hosts = new Set(["alpha-dev.ilymmd.com", "beta-dev.ilymmd.com"]);
+  const lookups = [];
+  const store = {
+    hostnameHousehold(label) {
+      lookups.push(label);
+      return { id: label };
+    },
+  };
+  assert.deepEqual(
+    householdForActiveOrigin(store, hosts, "https://alpha-dev.ilymmd.com"),
+    { id: "alpha" },
+  );
+  assert.deepEqual(
+    householdForActiveOrigin(store, hosts, "https://beta-dev.ilymmd.com"),
+    { id: "beta" },
+  );
+  for (const origin of [
+    "https://dev.ilymmd.com",
+    "https://alpha.ilymmd.com",
+    "https://unknown-dev.ilymmd.com",
+  ])
+    assert.equal(householdForActiveOrigin(store, hosts, origin), null);
+  assert.deepEqual(lookups, ["alpha", "beta"]);
 });

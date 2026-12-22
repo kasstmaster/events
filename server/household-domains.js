@@ -44,6 +44,12 @@ export function configuredHosts(value = "") {
     );
   return new Set(hosts);
 }
+export function householdForActiveOrigin(store, hosts, origin) {
+  const hostname = new URL(origin).hostname;
+  return hosts.has(hostname)
+    ? store.hostnameHousehold(hostnameLabel(hostname))
+    : null;
+}
 export function householdLink(household, origin, hosts = new Set()) {
   const hostname =
     household.subdomain && householdHostname(household.subdomain);
