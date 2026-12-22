@@ -896,15 +896,8 @@ try {
   ).cookie;
   const admin = await page(adminCookie, 390);
   await admin.getByRole("heading", { name: /Open the door/ }).waitFor();
-  await footer(admin, [
-    "Home",
-    "Approvals",
-    "Hosts",
-    "Defaults",
-    "Templates",
-    "Settings",
-  ]);
-  await click(admin, "Approvals");
+  await footer(admin, ["Home", "Hosts", "Defaults", "Templates", "Settings"]);
+  await click(admin, "Hosts");
   await admin
     .getByLabel("Email address", { exact: true })
     .fill("approved@example.test");
@@ -1050,11 +1043,11 @@ try {
   const promoted = await page(promotedCookie, 390);
   await promoted.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
   await promoted
-    .locator('.browse-menu [data-action="admin-approvals"]')
+    .locator('.browse-menu [data-action="admin-hosts"]')
     .waitFor({ state: "attached" });
   assert.deepEqual(
     await promoted.locator('.browse-menu [role="menuitem"]').allTextContents(),
-    ["Approvals", "Hosts", "Defaults", "Templates", "Preview guest experience"],
+    ["Hosts", "Defaults", "Templates", "Preview guest experience"],
   );
   assert.equal(
     await promoted.locator('[data-action="admin-home"]').count(),
@@ -1077,7 +1070,7 @@ try {
       fullPage: true,
     });
   }
-  await option(promoted, "Approvals");
+  await option(promoted, "Hosts");
   await promoted
     .getByRole("heading", { name: "Approved emails", exact: true })
     .waitFor();

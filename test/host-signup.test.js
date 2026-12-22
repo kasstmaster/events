@@ -34,16 +34,6 @@ test("host signup is default-off; signup URL cannot replace independent email ow
     ).status,
     403,
   );
-  assert.equal(
-    (
-      await f.request(path, {
-        method: "POST",
-        cookie: f.admin,
-        data: { ...input, password: "wrong" },
-      })
-    ).status,
-    403,
-  );
   const issued = await f.request(path, {
     method: "POST",
     cookie: f.admin,

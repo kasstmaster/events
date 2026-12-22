@@ -113,7 +113,7 @@ const { existsSync, mkdirSync } = require("node:fs");
   try {
     const admin = await device();
     await login(admin.page, "admin@example.test");
-    await click(admin.page, "Approvals");
+    await click(admin.page, "Hosts");
     await admin.page
       .getByRole("heading", { name: "Approved emails", exact: true })
       .waitFor();

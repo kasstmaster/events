@@ -64,6 +64,14 @@ export async function grantPlatformAccess(store, session, target, input) {
       householdDeletionStarted(store, host.household)
     )
       fail(400, "Confirm the registered host email.");
+    if (
+      store.get("host-auth-account", host.id, "platform")?.passwordAllowed ===
+      false
+    )
+      fail(
+        409,
+        "Set a Gather sign-in password for this host before granting administrator access.",
+      );
     const current = store.get("platform-access", host.id, "platform");
     if (!current)
       store.put("platform-access", host.id, "platform", {

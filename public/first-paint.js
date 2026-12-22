@@ -37,7 +37,6 @@ export const mainContent = (content, sync = true, layout = "") =>
   ui`<main id="main"${layout ? ` data-layout="${layout}"` : ""}>${content}${sync ? '<p id="sync-status" class="connection" role="status" aria-live="polite"></p>' : ""}</main>`;
 
 const administratorMenuItems = [
-  { action: "admin-approvals", label: "Approvals" },
   { action: "admin-hosts", label: "Hosts" },
   { action: "global-defaults", label: "Defaults" },
   { action: "admin-templates", label: "Templates" },
@@ -62,7 +61,7 @@ export function adminTopbar(templateEditor = false, showCreate = true) {
       ? []
       : templateEditor
         ? [{ action: "new-card", label: "Create shared template" }]
-        : [{ action: "admin-approvals", label: "Approve host" }],
+        : [{ action: "admin-hosts", label: "Hosts" }],
     labeledCreate: true,
     sort: [{ action: "preview-guest", label: "Preview guest experience" }],
   });
@@ -212,7 +211,6 @@ export function pageToolbar(
   if (role === "admin")
     return render([
       { action: "home", label: "Home", icon: "home" },
-      { action: "admin-approvals", label: "Approvals", icon: "contacts" },
       { action: "admin-hosts", label: "Hosts", icon: "contacts" },
       { action: "global-defaults", label: "Defaults", icon: "edit" },
       { action: "cards", label: "Templates", icon: "list" },
