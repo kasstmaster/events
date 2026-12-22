@@ -273,18 +273,13 @@ export function eventPagesUI({
                 title: escape(names(assigned.get(key))),
                 meta: assigned.get(key).hostFamily ? C("My Family") : "",
                 symbol: "contacts",
-                controls: tool(
-                  "event-role-unassign",
-                  "Remove assignment",
-                  key,
-                  "close",
-                ),
+                controls: tool("event-role-unassign", "Remove assignment", key),
               }),
             )
             .join(
               "",
             )}</ul>${formError}${editorActions("Save role", "event-role-cancel")}</form>`
-        : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
+        : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id)) })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
     }</section>`;
   }
   function pageContent(page) {
@@ -524,7 +519,7 @@ export function eventPagesUI({
                     .join(
                       "",
                     )}</fieldset>${informationEditor(editing.content || [])}${formError}${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
-                : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id, "trash")}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
+                : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id)}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
     },

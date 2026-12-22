@@ -4008,3 +4008,9 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 [data-contact-already-invited] {
   background-color: color-mix(in srgb, #58a96a 16%, var(--panel));
 }
+
+/* Text and menu actions use the same glyph as compact row controls. */
+[data-action-icon="trash"] > svg {
+  vertical-align: middle;
+  margin-inline-end: 0.35em;
+}

@@ -2765,7 +2765,7 @@ function dishesFromMenus() {
   return [...dishes].sort(([, a], [, b]) => a.name.localeCompare(b.name));
 }
 function dishPreferenceItem(dish, status) {
-  return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} <button type="button" class="quiet" data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}">Remove</button></li>`;
+  return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} ${button("remove-food-dish", H("Remove"), `data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}"`, "quiet")}</li>`;
 }
 function foodPreferenceFields(preferences = {}) {
   const id = "food-dishes-" + crypto.randomUUID();
