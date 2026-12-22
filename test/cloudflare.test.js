@@ -199,7 +199,7 @@ test(
         .getByRole("button", { name: "Create administrator", exact: true })
         .click();
       await page
-        .getByRole("button", { name: "Approvals", exact: true })
+        .getByRole("button", { name: "Hosts", exact: true })
         .click();
       await page
         .getByRole("heading", { name: "Approved emails", exact: true })
