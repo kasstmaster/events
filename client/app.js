@@ -4041,6 +4041,7 @@ async function runAction(target) {
         "settings",
         "event-settings-section",
         "family-preferences",
+        "family-history-open",
         "family-members",
         "host-account",
         "passwordless-admin-open",

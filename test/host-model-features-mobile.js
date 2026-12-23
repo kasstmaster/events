@@ -1490,6 +1490,12 @@ try {
       assert.match(await match.locator("..").innerText(), /My Family/);
       await match.click();
     }
+    const moveMember = (id, direction) =>
+      page.locator(
+        `[data-action="event-role-member-${direction}"][data-id="${id}"]`,
+      );
+    assert.ok(await moveMember(guest.id, "up").isDisabled());
+    await moveMember(guest.id, "down").click();
     await page.getByRole("button", { name: "Save role", exact: true }).click();
     await page
       .getByRole("button", { name: "Bride & Groom " + width, exact: true })
@@ -1497,10 +1503,11 @@ try {
     const savedRole = store
       .get("event-roles", event.id, host.household)
       .roles.find(({ name }) => name === "Bride & Groom " + width);
-    assert.deepEqual(
-      new Set(savedRole.members),
-      new Set([guest.id, ...roleFamily.map(({ id }) => id)]),
-    );
+    assert.deepEqual(savedRole.members, [
+      roleFamily[0].id,
+      guest.id,
+      ...roleFamily.slice(1).map(({ id }) => id),
+    ]);
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Role details " + width);
     await form.locator('[name="audience"]').selectOption("roles");
