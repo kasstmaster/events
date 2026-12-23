@@ -190,6 +190,7 @@ try {
         spacer.id = "scroll-fixture";
         spacer.style.height = "1000vh";
         document.querySelector("[data-event-actions]").before(spacer);
+        window.scrollTo(0, 1200);
       });
     }
     await launch.click();
