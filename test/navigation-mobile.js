@@ -396,9 +396,9 @@ try {
     .getByRole("button", { name: "Family History", exact: true })
     .click();
   const familyHistory = p.getByRole("dialog", { name: "Family History" });
-  await familyHistory
-    .getByText("No family biographies have been archived yet.", { exact: true })
-    .waitFor();
+  for (const name of ["Alpha", "Beta"]) {
+    await familyHistory.getByRole("heading", { name, exact: true }).waitFor();
+  }
   await familyHistory
     .getByRole("button", { name: "Close editor", exact: true })
     .click();
