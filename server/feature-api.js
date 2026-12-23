@@ -1,4 +1,4 @@
-import { householdDeletionStarted, passwordRecord } from "./store-access.js";
+import { householdDeletionStarted } from "./store-access.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { hostFamilyMembers } from "./host-family.js";
 import { hostOnlyMode } from "./host-model.js";
@@ -8,16 +8,8 @@ import {
   mediaPath,
   sendDisplayMedia,
 } from "./display-media.js";
-import { revokeUserSessions } from "./device-sessions.js";
 import { accessFor } from "./guest-access.js";
-import {
-  fail,
-  text,
-  id,
-  hashPassword,
-  checkPassword,
-  normalizeName,
-} from "./model.js";
+import { fail, text, id, normalizeName } from "./model.js";
 import {
   uiConfig,
   hostUI,
@@ -490,24 +482,6 @@ export async function featureAPI({
           };
         }),
     );
-    return true;
-  }
-  if (path === "/api/admin/password" && method === "PUT") {
-    requireRole("admin");
-    const input = await body(req),
-      user = passwordRecord(store, session.user);
-    if (!(await checkPassword(input.currentPassword, user?.password)))
-      fail(403, "Current password is incorrect.");
-    const password = await hashPassword(input.password);
-    store.transaction(() => {
-      store.run(
-        "UPDATE users SET password=? WHERE id=?",
-        password,
-        session.user,
-      );
-      revokeUserSessions(store, session.user);
-    });
-    json(res, { ok: true, signInAgain: true });
     return true;
   }
   if (path === "/api/admin/defaults") {

@@ -36,6 +36,7 @@ import {
   hostSignupAPI,
   hostSignupEnabled,
   persistentHostSession,
+  passwordHostSession,
 } from "./host-signup.js";
 import { firebaseRoutingAPI } from "./firebase-routing.js";
 import {
@@ -97,7 +98,6 @@ import {
   platformAdministrator,
   verifyPlatformLogin,
   grantPlatformAccess,
-  retireLegacyAdministrator,
   administratorInheritance,
   scheduleAdministratorInheritance,
   acceptAdministratorInheritance,
@@ -620,6 +620,7 @@ export function createHandler({
   hostGoogleFetcher,
 } = {}) {
   const replacement = hostOnlyMode(env);
+  store?.migrateLegacyAdministrators();
   const firebaseSettings = replacement
     ? hostFirebaseConfig(env)
     : firebaseConfig(env);
@@ -1022,8 +1023,22 @@ export function createHandler({
             fail(403, "Unable to authorize administrator setup.");
           if (input.password !== input.confirmPassword)
             fail(400, "The passwords must match.");
-          const account = await store.setupAdmin(input.email, input.password);
-          cookie(res, store.newSession(account, origin));
+          const account = await store.setupAdmin(
+            input.email,
+            input.password,
+            input.householdName,
+          );
+          cookie(
+            res,
+            replacement
+              ? passwordHostSession(
+                  store,
+                  account,
+                  origin,
+                  hostFirebaseEnabled(env),
+                )
+              : store.newSession(account, origin),
+          );
           json(res, { ok: true }, 201);
           return;
         }
@@ -1355,9 +1370,6 @@ export function createHandler({
               role: "host",
             }),
           })),
-        legacyAdministrators: store.all(
-          "SELECT email FROM users WHERE role='admin'",
-        ),
       });
       const sessionSnapshot = (compact = false) =>
         session
@@ -1374,14 +1386,11 @@ export function createHandler({
                 "platform",
               ),
               role:
-                session.role === "admin" &&
-                adminSessionRestricted(store, session)
-                  ? "admin-pending"
-                  : !replacement && ["host", "family"].includes(session.role)
-                    ? manager(familyMember(store, session))
-                      ? "host"
-                      : "family"
-                    : session.role,
+                !replacement && ["host", "family"].includes(session.role)
+                  ? manager(familyMember(store, session))
+                    ? "host"
+                    : "family"
+                  : session.role,
               platformAdmin: platformAdministrator(store, session),
               administratorInheritance: administratorInheritance(
                 store,
@@ -1425,9 +1434,7 @@ export function createHandler({
           household: publicHousehold(ui, true),
           ...(current.role === "host"
             ? { host: hostSnapshot({ workspace: false, compact: true }) }
-            : current.role === "admin" && current.platformAdmin
-              ? { admin: adminSnapshot(true) }
-              : {}),
+            : {}),
         };
         if (current.role === "host")
           snapshot.revision = startupRevision(snapshot);
@@ -1436,10 +1443,7 @@ export function createHandler({
             store,
             familyMember(store, session),
           );
-        const data =
-          snapshot.host ||
-          snapshot.family ||
-          (current.role === "admin" ? { ui } : null);
+        const data = snapshot.host || snapshot.family;
         // A signed-in event link selects only from the authenticated household
         // projection. The URL parameter by itself never grants admission.
         const event = snapshot.host?.events.find(
@@ -1506,13 +1510,6 @@ export function createHandler({
               }
             : {}),
         };
-        if (
-          current.role === "admin" &&
-          current.platformAdmin &&
-          url.searchParams.get("view") === "home" &&
-          !url.searchParams.has("sessionOnly")
-        )
-          payload.admin = adminSnapshot(compact);
         if (compact && current.role === "host") {
           payload.revision = startupRevision(payload);
         }
@@ -2375,13 +2372,6 @@ export function createHandler({
               promote[1],
               await body(req),
             ),
-          );
-          return;
-        }
-        if (path === "/api/admin/retire-legacy" && method === "POST") {
-          json(
-            res,
-            await retireLegacyAdministrator(store, session, await body(req)),
           );
           return;
         }

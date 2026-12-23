@@ -25,11 +25,6 @@ export const roleDefaults = {
   container: "#fffdf9",
   innerContainerColor: "#fffdf9",
   innerContainerOpacity: 0,
-  outerContainerImage: "",
-  outerContainerColor: "#fffdf9",
-  outerContainerOpacity: 0,
-  outerContainerBorderColor: "#d2dbd4",
-  outerContainerBorderWidth: 0,
   titleShadowColor: "#000000",
   titleShadowSize: 0,
   titleOutlineColor: "#000000",
@@ -49,6 +44,7 @@ export const roleDefaults = {
   borderWidth: 1,
   borderStyle: "solid",
   titleColor: "#294d42",
+  sectionTitleColor: "",
   titleFont: "Georgia",
   titleSize: 34,
   eventImageSize: 180,
@@ -126,8 +122,17 @@ export const layouts = {
 // Deterministic compatibility migration. Explicit category keys win; otherwise the
 // first saved legacy role in each list supplies that category. Normalize each layer
 // before inheritance so an event's legacy override still beats household defaults.
+export const retiredOuterContainerKeys = [
+  "outerContainerImage",
+  "outerContainerColor",
+  "outerContainerOpacity",
+  "outerContainerBorderColor",
+  "outerContainerBorderWidth",
+];
+
 export function categoryDesign(value = {}) {
   const result = { ...value };
+  for (const key of retiredOuterContainerKeys) delete result[key];
   const groups = {
     textColor: [
       "toolbarColor",
@@ -217,6 +222,7 @@ export const appearanceKeys = [
   "background",
   "backgroundImage",
   "titleColor",
+  "sectionTitleColor",
   "titleFont",
   "titleSize",
   "eventImageSize",
@@ -233,11 +239,6 @@ export const appearanceKeys = [
   "container",
   "containerImage",
   "containerImageOpacity",
-  "outerContainerImage",
-  "outerContainerColor",
-  "outerContainerOpacity",
-  "outerContainerBorderColor",
-  "outerContainerBorderWidth",
   "titleShadowColor",
   "titleShadowSize",
   "titleOutlineColor",
@@ -342,7 +343,7 @@ export const viewLabels = {
   guestHome: "Guest home",
   event: "Event page",
   login: "Guest sign-in",
-  admin: "Administrator home",
+  admin: "Host Home · administrator",
   toolbar: "Bottom toolbar",
   eventButtons: "Event action buttons",
   homeButtons: "Home action buttons",

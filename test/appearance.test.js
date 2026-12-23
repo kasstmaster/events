@@ -221,44 +221,26 @@ test("category default and household saves preserve tenant overrides, event inde
     403,
   );
 });
-test("administrator password changes require the current password, reject other roles and revoke existing sessions", async (t) => {
-  const f = await application(t),
-    h = await f.host("Alpha");
+test("host-based administrator password changes use normal host authentication and revoke old sessions", async (t) => {
+  const f = await application(t, { HOST_SIGNUP_INVITATIONS_ENABLED: "true" });
+  const path = "/api/host-auth/password";
+  const next = "New-synthetic-admin-password";
   assert.equal(
     (
-      await f.request("/api/admin/password", {
-        cookie: h.cookie,
-        method: "PUT",
-        data: {
-          currentPassword: password,
-          password: "New-synthetic-admin-password",
-        },
+      await f.request(path, {
+        cookie: f.admin,
+        method: "POST",
+        data: { currentPassword: "incorrect", password: next },
       })
     ).status,
     403,
   );
   assert.equal(
     (
-      await f.request("/api/admin/password", {
+      await f.request(path, {
         cookie: f.admin,
-        method: "PUT",
-        data: {
-          currentPassword: "incorrect",
-          password: "New-synthetic-admin-password",
-        },
-      })
-    ).status,
-    403,
-  );
-  assert.equal(
-    (
-      await f.request("/api/admin/password", {
-        cookie: f.admin,
-        method: "PUT",
-        data: {
-          currentPassword: password,
-          password: "New-synthetic-admin-password",
-        },
+        method: "POST",
+        data: { currentPassword: password, password: next },
       })
     ).status,
     200,
@@ -569,7 +551,11 @@ test("event layout presets are versioned, tenant-scoped and preserve content, re
       .status,
     404,
   );
-  for (const user of [cookie, f.admin])
+  assert.equal(
+    (await write(event, { informationLayout: "invitation" }, f.admin)).status,
+    404,
+  );
+  for (const user of [cookie])
     assert.equal(
       (await write(event, { informationLayout: "invitation" }, user)).status,
       403,

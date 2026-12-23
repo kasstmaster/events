@@ -136,8 +136,8 @@ try {
         .first()
         .click();
     // Compare the approved event content at the newly requested Meyer widths.
-    const eventGutter = width <= 520 ? 18 : 32;
-    const eventPadding = width <= 650 ? 16 : 30;
+    const eventGutter = width <= 650 ? 0 : 32;
+    const eventPadding = width <= 650 ? 0 : 30;
     const panelWidth = Math.min(
       900,
       Math.min(1000 + 2 * eventGutter, width) -
@@ -161,8 +161,8 @@ try {
     assert.equal(
       await updatedHome
         .locator("#main")
-        .evaluate((main) => getComputedStyle(main, "::before").left),
-      eventGutter + "px",
+        .evaluate((main) => getComputedStyle(main, "::before").content),
+      "none",
     );
     await pairs[0].page.locator("#main").evaluate((main) => {
       const plans = main.querySelector('[data-event-section="personal"]');

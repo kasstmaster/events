@@ -77,52 +77,50 @@ test("a password-confirmed administrator can grant separate platform tools witho
   );
   assert.deepEqual(f.store.get("event", event.id, host.household.id), event);
 });
-test("retiring an old administrator requires the promoted host's fresh verified sign-in and password, revokes old sessions and keeps setup closed", async (t) => {
-  const f = await application(t),
-    host = await f.host("Alpha");
-  await f.request("/api/admin/platform-access/" + host.user, {
-    method: "POST",
-    cookie: f.admin,
-    data: { password, confirmEmail: "alpha@example.test" },
-  });
-  const retire = (cookie, data = {}) =>
-    f.request("/api/admin/retire-legacy", {
-      method: "POST",
-      cookie,
-      data: { confirmEmail: "admin@example.test", password, ...data },
-    });
-  assert.equal((await retire(f.admin)).status, 403);
-  assert.equal((await retire(host.cookie)).status, 403);
-  const fresh = (
-    await f.request("/api/login", {
-      method: "POST",
-      data: { email: "alpha@example.test", password },
-    })
-  ).cookie;
-  assert.equal((await retire(fresh, { password: "wrong" })).status, 403);
-  assert.equal(
-    (await retire(fresh, { confirmEmail: "alpha@example.test" })).status,
-    400,
+test("standalone administrators transition in place, with the same ID, password, history and origin-bound session", async (t) => {
+  const f = await application(t);
+  const id = "legacy-administrator";
+  const hash = f.store.one(
+    "SELECT password FROM users WHERE email='admin@example.test'",
+  ).password;
+  f.store.run(
+    "INSERT INTO users VALUES(?,?,?,?,NULL)",
+    id,
+    "legacy@example.test",
+    hash,
+    "admin",
   );
-  assert.equal((await retire(fresh)).status, 200);
+  f.store.put("account-admin-audit", "legacy-audit", "platform", { actor: id });
+  const origin = "http://127.0.0.1:3000";
+  const previous = f.store.newSession({ user: id, role: "admin" }, origin);
+  f.store.migrateLegacyAdministrators();
+  f.store.migrateLegacyAdministrators();
+  const user = f.store.one("SELECT * FROM users WHERE id=?", id);
+  assert.equal(user.role, "host");
+  assert.equal(user.password, hash);
   assert.equal(
-    (await f.request("/api/admin", { cookie: f.admin })).status,
-    401,
+    f.store.get("account-admin-audit", "legacy-audit", "platform").actor,
+    id,
   );
-  assert.equal((await f.request("/api/admin", { cookie: fresh })).status, 200);
-  assert.equal((await f.request("/api/host", { cookie: fresh })).status, 200);
-  assert.deepEqual((await f.request("/api/setup")).body, {
-    required: false,
-    enabled: false,
-  });
+  assert.equal(
+    f.store.session(previous.token, origin).household,
+    user.household,
+  );
+  assert.equal(f.store.session(previous.token, "https://wrong.example"), null);
+  const cookie = "events_session=" + previous.token;
+  assert.equal((await f.request("/api/admin", { cookie })).status, 200);
+  assert.equal(
+    (await f.request("/api/host", { cookie })).body.household.id,
+    user.household,
+  );
   assert.equal(
     (
       await f.request("/api/login", {
         method: "POST",
-        data: { email: "admin@example.test", password },
+        data: { email: user.email, password },
       })
     ).status,
-    401,
+    200,
   );
 });
 test("host guest preview is scoped, read-only and excludes notes, contact data and invitation credentials", async (t) => {
@@ -210,6 +208,7 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
     (await f.request("/api/session", { cookie })).body.administratorInheritance;
   const schedule = {
     successor: alpha.user,
+    confirmRetirement: true,
     confirmEmail: "alpha@example.test",
     date: "2099-12-01",
     timeZone: "America/Los_Angeles",
@@ -252,14 +251,6 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
   );
   for (const cookie of [f.admin, alpha.cookie])
     assert.equal((await f.request("/api/admin", { cookie })).status, 200);
-  assert.equal(
-    (
-      await post("/api/admin/retire-legacy", alpha.cookie, {
-        confirmEmail: "admin@example.test",
-      })
-    ).status,
-    403,
-  );
   assert.equal(
     (
       await post("/api/admin/platform-access/" + beta.user, alpha.cookie, {

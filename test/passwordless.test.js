@@ -613,7 +613,9 @@ test("legacy retirement requires separate approval and a successful migration; a
 
 test("system administrators use the shared SMS sign-in without gaining administration until a separate strong step-up", async (t) => {
   const f = await fixture(t),
-    admin = f.store.one("SELECT id FROM users WHERE role='admin'");
+    admin = f.store.one(
+      "SELECT id FROM users WHERE email='admin@example.test'",
+    );
   f.store.put("central-user-info", admin.id, "platform", {
     first: "Admin",
     last: "Owner",
@@ -637,7 +639,7 @@ test("system administrators use the shared SMS sign-in without gaining administr
   assert.equal(signed.status, 200);
   assert.equal(
     (await f.request("/api/session", { cookie: signed.cookie })).body.role,
-    "admin-pending",
+    "host",
   );
   assert.equal(
     (await f.request("/api/admin", { cookie: signed.cookie })).status,

@@ -187,7 +187,7 @@ try {
       await q.locator(".toolbar .event-summary").innerText(),
       /Attending[\s\S]*2\s+Invited/,
     );
-    await q.locator('main [data-action="rsvp"]').click();
+    await q.locator('.guest-event-choices [data-action="rsvp"]').click();
     const guestForm = q.locator('main form[data-form="rsvp"]');
     await guestForm.waitFor();
     assert.equal(await q.locator("#editor[open]").count(), 0);
@@ -214,7 +214,7 @@ try {
       await q.locator(".toolbar .event-summary").innerText(),
       /4\s+Attending[\s\S]*2\s+Invited/,
     );
-    await q.locator('main [data-action="rsvp"]').click();
+    await q.locator('.guest-event-choices [data-action="rsvp"]').click();
     await q.locator('form[data-form="rsvp"]').waitFor();
     await q.getByRole("button", { name: "Cancel", exact: true }).click();
     await q.locator(".event-hero").waitFor();

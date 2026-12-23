@@ -5,8 +5,6 @@ import {
   requestRecipientAccess,
 } from "/early-interactions.js";
 import {
-  adminHomeContent,
-  adminTopbar,
   button,
   eventActions,
   eventContainerTitle,
@@ -644,16 +642,7 @@ async function load({ background = false, routeHome = false } = {}) {
       return;
     if (session.role) {
       const [accountData, adminData] = await Promise.all([
-        boot.host ||
-          boot.family ||
-          boot.admin ||
-          api(
-            session.role === "admin-pending"
-              ? "/api/passwordless/security"
-              : session.role === "admin"
-                ? "/api/admin"
-                : `/api/${session.role}`,
-          ),
+        boot.host || boot.family || api(`/api/${session.role}`),
         session.role === "host" &&
         session.platformAdmin &&
         (state.adminMode ||
@@ -668,7 +657,6 @@ async function load({ background = false, routeHome = false } = {}) {
           approvals: admin.approvals,
           hosts: admin.hosts,
           deletions: admin.deletions,
-          legacyAdministrators: admin.legacyAdministrators,
         });
       }
       if (session.role === "host") templates = data.templates || [];
@@ -846,7 +834,7 @@ function setupPage() {
     return ui`<section class="auth panel"><h1>Setup is complete</h1><p>This site already has an administrator. Setup cannot replace the account.</p>${button("host-login", H("Host Login"), "", "")}</section>`;
   if (!setup.enabled)
     return ui`<section class="auth panel"><h1>Administrator setup</h1><p>The site owner must first add an encrypted <strong>ADMIN_SETUP_TOKEN</strong> secret to the <strong>events</strong> Worker in Cloudflare, then refresh this page.</p><p>Use a unique random token of 32–256 characters from a password manager. No installation or local server is needed.</p>${button("reload", H("Check again"), "", "")}</section>`;
-  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
+  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Household name"), "householdName", "", "text", 'required maxlength="100" autocomplete="organization"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
 }
 function subdomainField() {
   return (
@@ -921,10 +909,7 @@ function topActions(event) {
   if (["card-editor", "card-preview"].includes(state.view))
     return tools.cardTopbar();
   const role = state.session?.role;
-  if (role === "admin" || (role === "host" && state.adminMode))
-    return adminTopbar(
-      state.view === "management" && state.managementKind === "cards",
-    );
+  if (role === "host" && state.adminMode) return topbar({ back: "page-back" });
   if (event)
     return eventTopbar(
       state.session,
@@ -933,7 +918,7 @@ function topActions(event) {
   return "";
 }
 function settingsPage() {
-  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}${formError}${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
+  return ui`<section class="panel"><h1>Settings</h1>${button("logout", H("Sign Out"))}</section>`;
 }
 function patchHomeCollections() {
   const main = $("#main");
@@ -1376,7 +1361,7 @@ function render(target = $("#app"), example = false) {
   )
     content = personal.page();
   else if (state.view === "firebase-enrollment") content = passwordless.page();
-  else if (role === "admin-pending" || state.view === "passwordless-security")
+  else if (state.view === "passwordless-security")
     content = passwordless.securityPage();
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
@@ -1414,15 +1399,15 @@ function render(target = $("#app"), example = false) {
         ? family.renderExample(state.exampleRecord)
         : family.render() +
           (role === "family" ? button("my-account", H("My account")) : "");
-  } else if (role === "admin" || (role === "host" && state.adminMode)) {
-    content = ["admin-approvals", "admin-hosts"].includes(state.view)
-      ? ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
-        hostAdmin.transitionPage() +
-        tools.cleanupPanel() +
-        (role === "host"
-          ? ui`<section class="panel"><h2>Old administrator accounts</h2>${(state.data.legacyAdministrators || []).map((a) => ui`<p>${escape(a.email)} ${button("retire-legacy-admin", H("Remove old administrator"), `data-email="${escape(a.email)}"`, "danger")}</p>`).join("") || M("<p>No old administrator accounts remain.</p>")}</section>`
-          : "")
-      : adminHomeContent(active.layouts?.introText);
+  } else if (
+    role === "host" &&
+    state.session.platformAdmin &&
+    ["admin-approvals", "admin-hosts"].includes(state.view)
+  ) {
+    content =
+      ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
+      hostAdmin.transitionPage() +
+      tools.cleanupPanel();
   } else {
     event = [...state.data.events, ...(state.data.receivedEvents || [])].find(
       (e) => (e.invitationKey || e.id) === state.event,
@@ -1471,8 +1456,6 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
-  if (role === "admin" && state.session.platformAdmin && state.view === "home")
-    content += variableReferences();
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
@@ -1526,6 +1509,7 @@ function render(target = $("#app"), example = false) {
           guestNeedsUsername,
           home: standardHome,
           eventPage: standardEvent,
+          hostOnly: state.hostOnly,
         })
       : "");
   if (!example && !rolePreview && target === $("#app"))
@@ -3583,25 +3567,9 @@ async function submit(form) {
     if (state.hostOnly) await hostAdmin.open();
     await saved(
       C(
-        "Administrator tools enabled. Sign in to that host account again before removing the old administrator.",
+        "Administrator tools enabled. Sign in to that host account again to use them.",
       ),
     );
-    return;
-  }
-  if (kind === "retire-legacy-admin") {
-    if (value.confirmEmail !== state.retiringAdmin)
-      throw new Error(C("Confirm the old administrator email."));
-    if (
-      !confirm(String(C("Permanently remove this old administrator sign-in?")))
-    )
-      return;
-    await api("/api/admin/retire-legacy", { method: "POST", data: value });
-    await saved(C("Old administrator removed. Setup remains closed."));
-    return;
-  }
-  if (kind === "admin-password") {
-    await api("/api/admin/password", { method: "PUT", data: value });
-    await saved(C("Password changed. Sign in again."));
     return;
   }
   if (kind === "household") {
@@ -4231,7 +4199,6 @@ async function runAction(target) {
           approvals: admin.approvals,
           hosts: admin.hosts,
           deletions: admin.deletions,
-          legacyAdministrators: admin.legacyAdministrators,
         });
       }
       state.adminMode = true;
@@ -4341,16 +4308,6 @@ async function runAction(target) {
         C("Make host administrator"),
         ui`<p>The host keeps their household, events and normal pages. Administrator tools appear in their Home page three-dot menu.</p>${field(H("Confirm host email"), "confirmEmail", "", "email", "required")}${field(H("Your administrator password"), "password", "", "password", "required")}`,
         "grant-platform-access",
-      );
-      return;
-    }
-    if (action === "retire-legacy-admin") {
-      state.retiringAdmin = target.dataset.email;
-      modal(
-        C("Remove old administrator"),
-        ui`<p>Continue only after signing in to the promoted host and checking administrator tools. This removes the old sign-in and revokes its sessions. Household data is preserved.</p>${field(H("Confirm old administrator email"), "confirmEmail", "", "email", "required")}${field(H("Your current host password"), "password", "", "password", "required")}`,
-        "retire-legacy-admin",
-        C("Remove old administrator"),
       );
       return;
     }
@@ -6493,24 +6450,6 @@ function applyLayoutDOM(event, role, target = $("#app")) {
           panel.append(el);
     }
   }
-  if (role === "admin") {
-    const grid = main.querySelector(".grid");
-    if (grid) {
-      const panels = [...grid.children];
-      move(
-        grid,
-        [
-          { id: "intro", element: main.querySelector(".hero") },
-          { id: "defaults", element: panels[0] },
-          { id: "approvals", element: panels[1] },
-          { id: "templates", element: panels[2] },
-          { id: "hosts", element: panels[3] },
-        ],
-        config.layouts.admin,
-        "admin",
-      );
-    }
-  }
 }
 
 // Render synthetic examples through exactly the same page functions and DOM layout pass.
@@ -6521,7 +6460,11 @@ function renderDefaultExample(view, config) {
   const root = document.createElement("div");
   root.id = "app";
   try {
-    Object.assign(state, { adminMode: false }, exampleState(view, config));
+    Object.assign(
+      state,
+      { adminMode: view === "adminHosts" },
+      exampleState(view, config),
+    );
     render(root, true);
     annotateExample(root, config);
     return { markup: root.innerHTML, style: root.getAttribute("style") || "" };

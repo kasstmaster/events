@@ -522,7 +522,7 @@ test(
           cookie: admin.cookie,
         })
       ).body.role,
-      "admin",
+      "host",
     );
     assert.equal(
       (

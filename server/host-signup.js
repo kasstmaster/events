@@ -87,6 +87,35 @@ export function persistentHostSession(
     return auth;
   });
 }
+export function passwordHostSession(store, account, origin, firebase = false) {
+  const administrator = platformAdministrator(store, account);
+  return store.transaction(() => {
+    const auth = persistentHostSession(
+      store,
+      account,
+      origin,
+      undefined,
+      undefined,
+      firebase && administrator,
+    );
+    if (administrator) {
+      const key = hash(auth.token);
+      const proof = store.get("passwordless-session", key, P);
+      store.put(
+        "passwordless-session",
+        key,
+        P,
+        {
+          ...proof,
+          adminRestricted: false,
+          adminUntil: Date.now() + 15 * 60000,
+        },
+        proof.version,
+      );
+    }
+    return auth;
+  });
+}
 export function invitation(store, raw, address) {
   if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(raw))
     fail(403, "Signup invitation unavailable.");

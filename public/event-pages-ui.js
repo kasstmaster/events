@@ -311,20 +311,16 @@ export function eventPagesUI({
         const { roles } = await api(rolePreviewPath(id));
         if (state.event !== id || state.view !== "home" || !target.isConnected)
           return true;
-        if (!roles.length) {
-          modal(
-            C("View as Role"),
-            ui`<p>Create an event role in Event Pages & Roles to preview it here.</p>`,
-          );
-          return true;
-        }
         modal(
           C("View as Role"),
           select(
             H("Event role"),
             "eventRole",
-            roles.map(({ id, name }) => [id, name]),
-            roles[0].id,
+            [
+              ["guests", C("Guests")],
+              ...roles.map(({ id, name }) => [id, name]),
+            ],
+            "guests",
           ),
           "event-role-preview",
           C("View"),

@@ -1470,7 +1470,7 @@ try {
     /Not attending|No response/,
   );
   await g.locator(".event-hero").getByText("Where", { exact: true }).waitFor();
-  await g.locator("main [data-action=rsvp]").click();
+  await g.locator(".guest-event-choices [data-action=rsvp]").click();
   await g.getByLabel("Casey Example", { exact: true }).selectOption("yes");
   await g.getByLabel("Quantity for Salad").fill("1");
   await g

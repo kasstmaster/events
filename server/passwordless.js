@@ -157,19 +157,24 @@ export function subjects(store) {
   }
   for (const info of store.list("central-user-info", P)) {
     const administrator = store.one(
-      "SELECT id FROM users WHERE id=? AND role='admin'",
+      "SELECT id, household, role FROM users WHERE id=? AND role='host'",
       info.id,
     );
-    if (administrator) {
+    if (
+      platformAdministrator(store, {
+        ...administrator,
+        user: administrator?.id,
+      })
+    ) {
       results.set("user:" + info.id, {
         key: "user:" + info.id,
         first: info.first,
         last: info.last || "",
         phone: info.phone || "",
         stamp: "",
-        role: "admin",
+        role: "host",
         user: info.id,
-        household: null,
+        household: administrator.household,
         identity: null,
         guest: null,
       });
@@ -589,7 +594,10 @@ export async function passwordlessAPI(ctx) {
     const record =
         session && store.get("passwordless-session", session.token, P),
       subject = record && subjectByKey(store, record.subject);
-    if (!subject || subject.role !== "admin")
+    if (
+      !subject ||
+      !platformAdministrator(store, { ...subject, token: undefined })
+    )
       fail(403, "Administrator authentication is required.");
     json(res, {
       first: subject.first,

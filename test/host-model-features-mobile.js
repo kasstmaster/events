@@ -1,6 +1,9 @@
 // Synthetic isolated data only; network denied outside loopback.
 import assert from "node:assert/strict";
-import { selectAppearanceCategory } from "./helpers/navigation.js";
+import {
+  selectAppearanceCategory,
+  clickNavigation,
+} from "./helpers/navigation.js";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -1185,28 +1188,13 @@ try {
       await categories
         .getByRole("button", { name: "Containers", exact: true })
         .click();
-      await actions
-        .getByRole("button", { name: "Outer container", exact: true })
-        .click();
-      await page
-        .getByLabel("Outer container color", { exact: true })
-        .fill("#b1c2d3");
-      await page
-        .getByLabel("Outer container border width", { exact: true })
-        .fill("2");
-      await page
-        .getByLabel("Outer container image (up to 2 MB)", { exact: true })
-        .setInputFiles({
-          name: "outer.png",
-          mimeType: "image/png",
-          buffer: readFileSync(
-            new URL("../public/gather-192.png", import.meta.url),
-          ),
-        });
-      await page
-        .getByRole("button", { name: "Remove container image", exact: true })
-        .waitFor();
+      assert.equal(
+        await actions.getByRole("button", { name: "Outer container" }).count(),
+        0,
+      );
       await selectAppearanceCategory(page, "Text");
+      await actions.getByRole("button", { name: "Size", exact: true }).click();
+      await page.getByLabel("Text size", { exact: true }).fill("32");
       await actions
         .getByRole("button", { name: "Shadow", exact: true })
         .click();
@@ -1225,6 +1213,10 @@ try {
       const image = page.locator(".event-hero .event-icon");
       assert.equal((await image.boundingBox()).width, 110);
       await selectAppearanceCategory(page, "Titles");
+      await actions.getByRole("button", { name: "Color", exact: true }).click();
+      await page
+        .getByLabel("Section title color", { exact: true })
+        .fill("#aa4466");
       await actions
         .getByRole("button", { name: "Visibility", exact: true })
         .click();
@@ -1242,22 +1234,12 @@ try {
       const saved = store.get("event", event.id, host.household).design;
       assert.equal(saved.eventImageSize, 110);
       assert.equal((await image.boundingBox()).width, 110);
-      assert.equal(saved.outerContainerColor, "#b1c2d3");
-      assert.equal(saved.outerContainerOpacity, 100);
-      assert.equal(saved.outerContainerBorderWidth, 2);
-      assert.match(saved.outerContainerImage, /^data:image\/png;base64,/);
-      const photo = await page
-        .locator('#main[data-layout="event"]')
-        .evaluate(
-          (element) => getComputedStyle(element, "::after").backgroundImage,
-        );
-      const url = photo.match(/^url\("(.+)"\)$/)?.[1];
-      assert.match(url, /\/api\/display-media\/host\/.*\/outer-container\//);
       assert.equal(
-        (await context.request.get(new URL(url, origin).href)).status(),
-        200,
+        Object.keys(saved).some((key) => key.startsWith("outerContainer")),
+        false,
       );
-
+      assert.equal(saved.textSize, 32);
+      assert.equal(saved.sectionTitleColor, "#aa4466");
       assert.equal(saved.textShadowSize, 2);
       assert.equal(saved.textOutlineSize, 1);
       assert.equal(
@@ -1266,13 +1248,14 @@ try {
         ),
         innerBackground,
       );
-      assert.match(
+      assert.equal(
         await page
-          .locator('#main[data-layout="event"]')
-          .evaluate(
-            (element) => getComputedStyle(element, "::before").backgroundColor,
+          .locator(".event-hero")
+          .first()
+          .evaluate((element) =>
+            Math.round(element.getBoundingClientRect().width),
           ),
-        /color\(srgb 0\.694/,
+        width,
       );
     }
     await assertRSVPActionWidths(page);
@@ -1602,6 +1585,17 @@ try {
         .waitFor();
       await preview.getByRole("button", { name: "Cancel" }).click();
       await preview.getByRole("button", { name: "View as Role" }).waitFor();
+      await preview.getByRole("button", { name: "View as Role" }).click();
+      await chooser.getByLabel("Event role").selectOption({ label: "Guests" });
+      await chooser.getByRole("button", { name: "View", exact: true }).click();
+      await preview.getByText("Viewing as Guests").waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: /Private instructions/ })
+          .count(),
+        0,
+      );
+      await preview.getByRole("button", { name: "Cancel" }).click();
       await page.setViewportSize({ width, height: 1000 });
     }
     const visitor = await browser.newContext({
@@ -1629,7 +1623,10 @@ try {
       .locator(".event-hero")
       .getByText("Santa Rosa, CA", { exact: true })
       .waitFor();
-    await assertRSVPActionWidths(q);
+    await q
+      .locator(".guest-event-choices")
+      .getByRole("button", { name: "RSVP", exact: true })
+      .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
       origin + "/api/public/events/" + reference,
@@ -1737,7 +1734,10 @@ try {
       .locator(".event-hero")
       .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
       .waitFor();
-    await assertRSVPActionWidths(q);
+    await q
+      .locator(".guest-event-choices")
+      .getByRole("button", { name: "RSVP", exact: true })
+      .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q
       .getByRole("button", { name: "Public details " + width, exact: true })
@@ -1953,7 +1953,7 @@ try {
   await adminPage.locator('[name="email"]').fill("admin@example.test");
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
-  await adminPage.locator('[data-action="admin-hosts"]').first().click();
+  await clickNavigation(adminPage, "Hosts");
   const addHost = adminPage.getByRole("button", { name: "Add a new host" });
   const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
   await addHost.waitFor();
@@ -1974,7 +1974,7 @@ try {
     .getByRole("button", { name: "Close registration form" })
     .click();
   await addHost.waitFor();
-  await adminPage.locator('[data-action="host-admin-edit"]').first().click();
+  await adminPage.getByRole("button", { name: /host@example\.test/ }).click();
   await adminPage.locator('form[data-form="host-admin-identity"]').waitFor();
   assert.equal(await adminPage.locator("dialog[open]").count(), 0);
   assert.equal(
@@ -1996,6 +1996,7 @@ try {
   await handoff.getByLabel("Confirm successor email").fill("host@example.test");
   await handoff.getByLabel("Predecessor expiration date").fill("2099-12-01");
   await handoff.getByLabel("Current password").fill(password);
+  await handoff.locator('[name="confirmRetirement"]').check();
   await handoff
     .getByRole("button", {
       name: "Schedule succession",

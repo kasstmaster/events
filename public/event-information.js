@@ -958,9 +958,13 @@ export function bindInformationEditor(
     const editor = selection?.anchorNode?.parentElement?.closest(
       "[data-rich-text-input]",
     );
-    if (editor) rememberSelection(editor);
+    if (editor && !toolbar?.contains(doc.activeElement))
+      rememberSelection(editor);
   });
   doc.addEventListener("pointerdown", (event) => {
+    const format = event.target.closest("[data-information-format]");
+    const field = format && fieldFor(format);
+    if (field) rememberSelection(editorFor(field));
     if (
       event.target.closest(
         "[data-information-action], [data-information-layout-action], [data-information-group]",
@@ -1149,9 +1153,8 @@ export function bindInformationEditor(
     const field = fieldFor(control);
     if (!field) return;
     const editor = editorFor(field);
-    restoreSelection(editor);
+    const active = restoreSelection(editor) || selectedRange(editor);
     if (control.dataset.informationFormat === "fontSize") {
-      const active = selectedRange(editor);
       const size = Number(control.value);
       if (active && informationSizes.includes(size))
         applyTextSize(editor, active, size);
