@@ -1963,9 +1963,10 @@ try {
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
   await clickNavigation(adminPage, "Hosts");
+  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
+  await addHost.waitFor();
   await adminPage
-    .locator('[data-action="family-history-open"]')
-    .first()
+    .getByRole("button", { name: "Family History", exact: true })
     .click();
   const history = adminPage.locator("#editor");
   await history
@@ -1998,7 +1999,6 @@ try {
   await history
     .getByRole("button", { name: "Close editor", exact: true })
     .click();
-  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
   const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
   await addHost.waitFor();
   assert.equal(await inviteForm.count(), 0);
