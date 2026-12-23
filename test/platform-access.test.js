@@ -408,18 +408,22 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
   );
   const archived = await f.request(archive, { cookie: beta.cookie });
   assert.equal(archived.status, 200);
-  assert.deepEqual(archived.body[0].events, [
+  const familyArchive = archived.body.find(({ events }) =>
+    events.some(({ title }) => title === event.title),
+  );
+  assert.ok(familyArchive);
+  assert.deepEqual(familyArchive.events, [
     { title: event.title, date: event.date, address: event.address },
   ]);
-  assert.deepEqual(archived.body[0].addresses, [
+  assert.deepEqual(familyArchive.addresses, [
     { address: "123 Main Street", movedIn: "2004-05-01" },
     { address: "456 Oak Street", movedIn: "" },
   ]);
   assert.deepEqual(
-    archived.body[0].members.map((member) => member.relationship),
+    familyArchive.members.map((member) => member.relationship),
     ["Father", "Adopted daughter"],
   );
-  assert.match(JSON.stringify(archived.body[0].content), /Family photo/);
+  assert.match(JSON.stringify(familyArchive.content), /Family photo/);
   assert.equal(queued().phase, "complete");
   assert.equal(
     f.store.one("SELECT id FROM users WHERE id=?", alpha.user),

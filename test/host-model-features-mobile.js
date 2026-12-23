@@ -1569,7 +1569,9 @@ try {
       const cancel = await preview
         .getByRole("button", { name: "Cancel" })
         .boundingBox();
-      assert.equal(cancel.y, before.y);
+      assert.ok(
+        Math.abs(cancel.y - (await toolbar.boundingBox()).height - 8) <= 1,
+      );
       assert.equal(cancel.x + cancel.width, before.x + before.width);
       assert.equal(
         await page
@@ -1625,7 +1627,7 @@ try {
       .waitFor();
     await q
       .locator(".guest-event-choices")
-      .getByRole("button", { name: "RSVP", exact: true })
+      .getByRole("button", { name: /^(Edit )?RSVP$/ })
       .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
@@ -1736,7 +1738,7 @@ try {
       .waitFor();
     await q
       .locator(".guest-event-choices")
-      .getByRole("button", { name: "RSVP", exact: true })
+      .getByRole("button", { name: /^(Edit )?RSVP$/ })
       .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q

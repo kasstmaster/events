@@ -253,7 +253,7 @@ try {
         await example.locator("[data-action=event-details]").count(),
         0,
       );
-      await example.locator(".rsvp-stack .registry-buttons").waitFor();
+      await example.locator(".guest-event-choices .registry-buttons").waitFor();
       await example
         .getByRole("link", { name: "Upload Photos & Videos", exact: true })
         .waitFor();

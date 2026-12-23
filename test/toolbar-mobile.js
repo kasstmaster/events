@@ -912,13 +912,13 @@ try {
     .fill("approved@example.test");
   await click(admin, "Approve host");
   await admin.getByText("approved@example.test", { exact: true }).waitFor();
-  await option(admin, "Hosts");
   await admin
     .getByRole("button", { name: "Recover owner sign-in", exact: true })
     .first()
     .click();
   assert.ok(await admin.locator("#editor.inline-management[open]").count());
   await admin.getByRole("button", { name: "Cancel", exact: true }).click();
+  await home(admin);
   await option(admin, "Defaults");
   await admin.getByLabel("Example page", { exact: true }).waitFor();
   const existing = structuredClone(store.household(host.household).design);

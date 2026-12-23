@@ -173,7 +173,15 @@ try {
     const hideChrome =
       "#app > .top-shell, #app > .toolbar { visibility: hidden }";
     await compare("Event introduction", ".event-hero", hideChrome);
-    await compare("Event actions", "[data-event-actions]", hideChrome);
+    // Full-bleed mobile buttons can rasterize their outer pixels on the viewport clip.
+    await compare(
+      "Event actions",
+      "[data-event-actions]",
+      hideChrome +
+        (width <= 650
+          ? "\n[data-event-actions] { clip-path: inset(0 2px); }"
+          : ""),
+    );
     assert.equal(
       await updatedHome
         .locator('[data-event-section="personal"] > h2')

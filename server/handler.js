@@ -602,6 +602,8 @@ function eventConfirmation(value) {
   }
 }
 
+const initializedAdministratorStores = new WeakSet();
+
 export function createHandler({
   store,
   readAsset,
@@ -620,7 +622,10 @@ export function createHandler({
   hostGoogleFetcher,
 } = {}) {
   const replacement = hostOnlyMode(env);
-  store?.migrateLegacyAdministrators();
+  if (store && !initializedAdministratorStores.has(store)) {
+    store.migrateLegacyAdministrators();
+    initializedAdministratorStores.add(store);
+  }
   const firebaseSettings = replacement
     ? hostFirebaseConfig(env)
     : firebaseConfig(env);
@@ -702,12 +707,10 @@ export function createHandler({
             "container",
             "ui-background",
             "ui-container",
-            "outer-container",
-            "ui-outer-container",
             "logo",
           ].includes(slot) ||
           (scope === "platform" &&
-            !["background", "container", "outer-container"].includes(slot)) ||
+            !["background", "container"].includes(slot)) ||
           (scope === "entry" && !selected)
         )
           fail(404, "Image not found.");
