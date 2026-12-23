@@ -3442,6 +3442,7 @@ async function submit(form) {
     await saved("Owner password reset. Share the new password privately.");
     return;
   }
+  if (await familyHistory.submit(form)) return;
   if (await family.submit(form, kind)) return;
   if (await personal.submit(form, kind)) return;
   if (kind === "unified-login") {
@@ -3463,7 +3464,6 @@ async function submit(form) {
     return;
   }
   if (await tools.submit(form, kind)) return;
-  if (await familyHistory.submit(form)) return;
   if (kind === "setup") {
     await api("/api/setup", { method: "POST", data: value });
     form.reset();
