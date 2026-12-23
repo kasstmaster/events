@@ -54,6 +54,7 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
         footer: controls(".toolbar > [data-action]"),
         header: controls("#top-navigation [data-action]"),
         actions: controls("[data-event-actions] :is(button, a)"),
+        guestActions: controls(".guest-event-choices :is(button, a)"),
         theme: [
           "--bg",
           "--panel-solid",
@@ -694,17 +695,15 @@ test(
         );
         assert.deepEqual(
           direct.before.actions.map(([id]) => id),
-          [
-            "rsvp",
-            event.uploadURL,
-            "https://example.test/registry",
-            event.viewURL,
-          ],
+          [event.uploadURL, event.viewURL],
+        );
+        assert.deepEqual(
+          direct.before.guestActions.map(([id]) => id),
+          ["rsvp", "https://example.test/registry"],
         );
         assert.deepEqual(direct.before.theme, [
           eventTheme.background,
           eventTheme.container,
-          `url("${image}")`,
           `url("${image}")`,
           eventTheme.titleFont,
           eventTheme.textColor,
