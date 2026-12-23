@@ -1,6 +1,6 @@
-import { C, H, ui } from "./ui-runtime.js";
-import { row, tool } from "./browse-ui.js";
-import { renderInformation } from "./event-information.js";
+import { C, H, ui } from "/ui-runtime.js";
+import { row, tool } from "/browse-ui.js";
+import { renderInformation } from "/event-information.js";
 
 export function familyHistoryUI({
   state,

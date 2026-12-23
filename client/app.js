@@ -1,4 +1,4 @@
-import { familyHistoryUI } from "/family-history-ui.js";
+import { familyHistoryUI } from "./family-history-ui.js";
 import { cardFields, cardFieldLabels } from "/card-system.js";
 import { ingredientAllergens } from "./allergen-matching.js";
 import {
