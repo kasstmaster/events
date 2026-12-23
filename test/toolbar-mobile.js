@@ -1030,6 +1030,7 @@ try {
   stage(
     "promoted host keeps normal pages and receives Home-only administrator tools",
   );
+  await home(admin);
   await option(admin, "Hosts");
   await admin
     .locator("li")
@@ -1124,6 +1125,9 @@ try {
     0,
   );
   await option(promoted, "Preview guest experience");
+  await promoted
+    .getByLabel("Household", { exact: true })
+    .selectOption(host.household);
   await promoted
     .getByLabel("Event (optional)", { exact: true })
     .selectOption(e1.id);

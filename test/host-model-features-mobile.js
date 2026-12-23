@@ -1976,7 +1976,10 @@ try {
     .getByRole("button", { name: "Close registration form" })
     .click();
   await addHost.waitFor();
-  await adminPage.getByRole("button", { name: /host@example\.test/ }).click();
+  await adminPage
+    .locator('[data-action="host-admin-edit"]')
+    .filter({ hasText: / · host@example\.test$/ })
+    .click();
   await adminPage.locator('form[data-form="host-admin-identity"]').waitFor();
   assert.equal(await adminPage.locator("dialog[open]").count(), 0);
   assert.equal(
@@ -2021,7 +2024,7 @@ try {
     .waitFor();
   await adminPage
     .locator(".browse-row")
-    .filter({ hasText: /host@example\.test/ })
+    .filter({ hasText: / · host@example\.test/ })
     .getByRole("button", { name: "Make administrator", exact: true })
     .click();
   const makeAdmin = adminPage.locator(

@@ -1335,13 +1335,23 @@ try {
     .locator('[data-event-section="personal"]')
     .getByText(guestPrompt, { exact: true })
     .waitFor();
+  const bodyWithoutRSVPControls = (page) =>
+    page.locator("#main").evaluate((main) => {
+      const body = main.cloneNode(true);
+      body.querySelector("[data-layout-action=rsvp]")?.remove();
+      return body.innerHTML;
+    });
   assert.equal(
-    (await p.locator("#main").innerHTML()).replace(
+    (await bodyWithoutRSVPControls(p)).replace(
       `<p class="muted">${hostPrompt}</p>`,
       `<p class="muted">${guestPrompt}</p>`,
     ),
-    await g.locator("#main").innerHTML(),
-    "Host and unanswered guest event bodies differ only in the RSVP prompt",
+    await bodyWithoutRSVPControls(g),
+    "Shared content stays equivalent when guest RSVP moves to the toolbar",
+  );
+  assert.equal(
+    await g.locator(".guest-event-choices [data-action=rsvp]").count(),
+    1,
   );
   assert.doesNotMatch(
     await p.locator("#main").innerText(),

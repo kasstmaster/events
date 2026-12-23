@@ -414,19 +414,18 @@ export function featureTools(ctx) {
   }
 
   async function chooseScope(preview = false) {
-    const data =
-      role() === "admin"
-        ? await api("/api/admin/households")
-        : [
-            {
-              id: state.data.household.id,
-              name: state.data.household.name,
-              events: state.data.events.map((e) => ({
-                id: e.id,
-                title: e.title,
-              })),
-            },
-          ];
+    const data = state.session.platformAdmin
+      ? await api("/api/admin/households")
+      : [
+          {
+            id: state.data.household.id,
+            name: state.data.household.name,
+            events: state.data.events.map((e) => ({
+              id: e.id,
+              title: e.title,
+            })),
+          },
+        ];
     state.previewHouseholds = data;
     modal(
       preview ? C("Preview guest pages") : C("Choose an editing scope"),
@@ -1431,8 +1430,9 @@ export function featureTools(ctx) {
       }
       if (kind === "admin-preview") {
         state.preview = {
-          endpoint:
-            role() === "admin" ? "/api/admin/preview" : "/api/host/preview",
+          endpoint: state.session.platformAdmin
+            ? "/api/admin/preview"
+            : "/api/host/preview",
           household: fd.get("previewHousehold"),
           event:
             fd.get("previewEvent") === "__login__"
