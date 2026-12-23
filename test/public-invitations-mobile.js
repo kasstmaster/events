@@ -283,15 +283,17 @@ try {
       );
       // Also open the popup with long content already present. Focusing the
       // footer on open must not leave the beginning above the viewport.
-      await confirmation.evaluate((dialog) => {
-        dialog.addEventListener(
-          "beforetoggle",
-          () => {
-            dialog.dataset.testOpeningScroll = String(window.scrollY);
-          },
-          { once: true },
-        );
-      });
+      await page
+        .locator('dialog[data-event-confirmation][aria-label="RSVP"]')
+        .evaluate((dialog) => {
+          dialog.addEventListener(
+            "beforetoggle",
+            () => {
+              dialog.dataset.testOpeningScroll = String(window.scrollY);
+            },
+            { once: true },
+          );
+        });
       await launch.click();
       await page.locator("dialog.event-popup-page-scroll[open]").waitFor();
       await page.waitForFunction(() => window.scrollY === 0);
