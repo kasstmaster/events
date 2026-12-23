@@ -441,3 +441,84 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
   );
   assert.equal((await f.request(sharedArchive)).status, 401);
 });
+
+test("Family History shows active households immediately and derives cousins from explicitly connected adults", async (t) => {
+  const f = await application(t);
+  const a = await f.host("Alpha"),
+    b = await f.host("Beta"),
+    viewer = await f.host("Viewer");
+  const historyPath = "/api/host/family-biography-archive";
+  const editPath = "/api/admin/family-relationships";
+  const view = () => f.request(historyPath, { cookie: viewer.cookie });
+  const fresh = await view();
+  assert.equal(fresh.status, 200);
+  assert.ok(fresh.body.some(({ name, live }) => name === "Beta" && live));
+  for (const [host, first, child, relation, address] of [
+    [a, "Alex", "Avery", "Father", "123 Main Street"],
+    [b, "Jordan", "Blake", "Mother", "456 Oak Street"],
+  ]) {
+    const household = host.household.id;
+    f.store.put("host-family-roster", "family:" + household, household, {
+      physical: { lines: address },
+      members: [
+        { id: host.user, first, owner: true, relationship: relation },
+        {
+          id: child,
+          first: child,
+          parent: host.user,
+          relationship: "Child",
+          phone: "private-phone",
+        },
+      ],
+    });
+  }
+  assert.equal(
+    (await f.request(editPath, { cookie: viewer.cookie })).status,
+    403,
+  );
+  assert.equal((await f.request(historyPath)).status, 401);
+  const directory = await f.request(editPath, { cookie: f.admin });
+  const first = directory.body.adults.find(({ name }) => name === "Alex");
+  const second = directory.body.adults.find(({ name }) => name === "Jordan");
+  const relationship = {
+    first: first.key,
+    relation: "Brother",
+    second: second.key,
+    reciprocal: "Sister",
+  };
+  const post = (data, cookie = f.admin) =>
+    f.request(editPath, { method: "POST", cookie, data });
+  assert.equal((await post(relationship, viewer.cookie)).status, 403);
+  assert.equal(
+    (await post({ ...relationship, reciprocal: "Mother" })).status,
+    400,
+  );
+  const saved = await post(relationship);
+  assert.equal(saved.status, 200);
+  assert.equal((await post(relationship)).status, 409);
+  const alpha = (await view()).body.find(({ name }) => name === "Alpha");
+  assert.deepEqual(alpha.addresses, [
+    { address: "123 Main Street", movedIn: "" },
+  ]);
+  assert.ok(
+    alpha.connections.some(
+      ({ name, relationship, relative }) =>
+        name === "Avery" && relationship === "Cousin" && relative === "Blake",
+    ),
+  );
+  assert.ok(
+    alpha.connections.some(
+      ({ name, relationship, relative }) =>
+        name === "Alex" && relationship === "Uncle" && relative === "Blake",
+    ),
+  );
+  assert.doesNotMatch(JSON.stringify(alpha), /private-phone|example\.test/);
+  const [{ id, version }] = saved.body.connections;
+  assert.equal((await post({ id, version, remove: true })).status, 200);
+  assert.deepEqual(
+    (await view()).body
+      .find(({ name }) => name === "Alpha")
+      .connections.filter(({ household }) => household !== "Alpha"),
+    [],
+  );
+});

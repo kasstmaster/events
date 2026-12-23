@@ -22,7 +22,11 @@ import { earlyInteractionScript } from "./early-interaction-script.js";
 import { validFirebaseHostSession } from "./firebase-host-admin.js";
 import { hostFirebaseEnabled, hostFirebaseConfig } from "./firebase-host.js";
 import { weddingImportAPI } from "./wedding-import.js";
-import { familyMoveDate } from "./family-history.js";
+import {
+  familyHistory,
+  familyRelationshipDirectory,
+  familyMoveDate,
+} from "./family-history.js";
 import { eventPagesAPI, eventPages, pageMetadata } from "./event-pages.js";
 import { recipientManagementAPI } from "./recipient-management-api.js";
 import { hostManagementAPI } from "./host-management-api.js";
@@ -103,7 +107,6 @@ import {
   acceptAdministratorInheritance,
   assertInheritanceTarget,
   settleAdministratorInheritance,
-  archivedFamilyHistory,
 } from "./platform-access.js";
 import {
   integrationCapabilities,
@@ -2336,10 +2339,23 @@ export function createHandler({
           settleAdministratorInheritance(store);
         requireRole("admin");
         if (
+          path === "/api/admin/family-relationships" &&
+          ["GET", "POST"].includes(method)
+        ) {
+          json(
+            res,
+            familyRelationshipDirectory(
+              store,
+              method === "POST" ? await body(req) : null,
+            ),
+          );
+          return;
+        }
+        if (
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(res, archivedFamilyHistory(store));
+          json(res, familyHistory(store));
           return;
         }
         if (
@@ -2452,7 +2468,7 @@ export function createHandler({
         const household = session.household;
         if (path === "/api/host/family-biography-archive" && method === "GET") {
           if (session.role !== "host") fail(403, "Host access is required.");
-          json(res, archivedFamilyHistory(store));
+          json(res, familyHistory(store));
           return;
         }
         if (

@@ -12,6 +12,12 @@ The first administrator is a host with a household and a platform grant. Existin
 
 Administrator tools live in the regular host Home menu. Granting administrator permissions and accepting succession enable platform access on an existing host account. Origin, provider, password confirmation and household scope checks still apply.
 
+## Family History and connections
+
+Signed-in hosts can see the same family-history fields for active and archived households, including biographies, household street addresses and dates, family names and relationships, and past event names, dates and venues. The live entry is assembled from the existing household, biography and roster records, so registration and later changes appear without a separate archival step. Notification details, credentials and contact notes are excluded.
+
+Platform administrators can connect two adults by an explicit relationship and optionally choose its reciprocal label. Family History derives sibling, cousin, aunt/uncle and other links from those connections and recorded parent links. It never guesses identity from names or changes household membership. Removed connections stop contributing to derived relationships.
+
 ## Restricted administrator controls
 
 **Administrator → Hosts → Registered accounts** opens a dedicated management page using existing controls. It does not replace or redesign Address Book pages or shared toolbars. Each registry/audit query, update, private-link disclosure/reset, send request, session revocation or assigned-password recovery requires the current system-administrator password. Confirmation uses the existing password KDF and rate limits and rechecks current system permission/session state. Ordinary hosts, household administrators, regular family members and guests cannot invoke these APIs. System access is the existing platform-administrator permission, not a household role.

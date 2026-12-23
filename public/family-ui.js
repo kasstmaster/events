@@ -184,7 +184,7 @@ export function familyTools(ctx) {
         }) +
           row({
             title: C("Family History"),
-            action: "family-biography-archive",
+            action: "family-history-open",
             symbol: "pages",
           })
       : "";

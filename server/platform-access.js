@@ -465,15 +465,3 @@ export function settleAdministratorInheritance(store) {
     });
   }
 }
-
-export function archivedFamilyHistory(store) {
-  return store
-    .list("family-biography-archive", platform)
-    .map(({ name, content, addresses, members, events }) => ({
-      name,
-      content,
-      addresses,
-      members,
-      events,
-    }));
-}

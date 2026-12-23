@@ -1956,6 +1956,41 @@ try {
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
   await clickNavigation(adminPage, "Hosts");
+  await adminPage
+    .locator('[data-action="family-history-open"]')
+    .first()
+    .click();
+  const history = adminPage.locator("#editor");
+  await history
+    .getByRole("heading", { name: "Synthetic Household", exact: true })
+    .waitFor();
+  await history
+    .getByRole("button", { name: "Connect family members", exact: true })
+    .click();
+  const linkForm = history.locator('form[data-form="family-relationship"]');
+  const pickAdult = async (name, household) => {
+    const control = linkForm.getByLabel(name, { exact: true });
+    const option = (await control.locator("option").allTextContents()).find(
+      (text) => text.endsWith(" · " + household),
+    );
+    assert.ok(option);
+    await control.selectOption({ label: option });
+  };
+  await pickAdult("First adult", "My Household");
+  await pickAdult("Second adult", "Synthetic Household");
+  await linkForm
+    .getByLabel("Relationship to second adult", { exact: true })
+    .selectOption("Sister");
+  await linkForm
+    .getByLabel("Second adult’s relationship to first · optional")
+    .selectOption("Brother");
+  await linkForm
+    .getByRole("button", { name: "Save relationship", exact: true })
+    .click();
+  await history.getByText(/Sister of/).waitFor();
+  await history
+    .getByRole("button", { name: "Close editor", exact: true })
+    .click();
   const addHost = adminPage.getByRole("button", { name: "Add a new host" });
   const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
   await addHost.waitFor();

@@ -1,3 +1,4 @@
+import { familyHistoryUI } from "/family-history-ui.js";
 import { cardFields, cardFieldLabels } from "/card-system.js";
 import { ingredientAllergens } from "./allergen-matching.js";
 import {
@@ -1459,7 +1460,7 @@ function render(target = $("#app"), example = false) {
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
-    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-biography-archive", H("Family History"))}</section>`;
+    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-history-open", H("Family History"))}</section>`;
   }
   if (standardHome) {
     const incoming = handoffs.filter((handoff) => !handoff.successor);
@@ -2042,7 +2043,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-history-open", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -3462,6 +3463,7 @@ async function submit(form) {
     return;
   }
   if (await tools.submit(form, kind)) return;
+  if (await familyHistory.submit(form)) return;
   if (kind === "setup") {
     await api("/api/setup", { method: "POST", data: value });
     form.reset();
@@ -4270,23 +4272,7 @@ async function runAction(target) {
       );
       return;
     }
-    if (action === "family-biography-archive") {
-      const biographies = await api(
-        `/api/${state.session.role === "admin" ? "admin" : "host"}/family-biography-archive`,
-      );
-      if (!target.isConnected) return;
-      modal(
-        C("Family History"),
-        biographies
-          .map(
-            ({ name, content, addresses, members, events }) =>
-              ui`<section><h3>${escape(name)}</h3><div class="event-additional-content">${renderInformation(content)}</div>${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}</section>`,
-          )
-          .join("") ||
-          ui`<p>${C("No family biographies have been archived yet.")}</p>`,
-      );
-      return;
-    }
+    if (await familyHistory.action(action, key)) return;
     if (action === "family-biography-edit") {
       const biography = await api("/api/host/family-biography");
       if (!target.isConnected) return;
@@ -6141,6 +6127,16 @@ const recipients = recipientManagementUI({
   escape,
   render,
   load,
+  notify,
+});
+const familyHistory = familyHistoryUI({
+  state,
+  api,
+  escape,
+  modal,
+  closeModal,
+  button,
+  select,
   notify,
 });
 const hostAdmin = hostAdminUI({
