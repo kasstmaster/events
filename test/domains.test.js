@@ -289,7 +289,7 @@ test(
           method: "PUT",
           version: defaults.body.version,
           data: {
-            design: { backgroundImage: wallpaper },
+            design: { containerImage: wallpaper },
             copy: {},
             layouts: {},
           },
@@ -298,7 +298,7 @@ test(
       200,
     );
     const hash = createHash("sha256").update(wallpaper).digest("base64url");
-    const media = "/api/display-media/platform/background/" + hash;
+    const media = "/api/display-media/platform/container/" + hash;
     const asset = await request(media, { origin: alphaOrigin });
     assert.equal(asset.status, 200);
     assert.equal(asset.headers.get("cache-control"), "private, no-cache");

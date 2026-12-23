@@ -57,7 +57,6 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
         theme: [
           "--bg",
           "--panel-solid",
-          "--background-image",
           "--container-image",
           "--title-font",
           "--ink",
@@ -245,7 +244,7 @@ test(
     const eventTheme = {
       background: "#35482c",
       container: "#f6eed9",
-      backgroundImage: image,
+      backgroundImage: image, // Legacy input is ignored.
       containerImage: image,
       titleFont: "Arial",
       textColor: "#3a4858",

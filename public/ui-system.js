@@ -19,7 +19,6 @@ export const roleDefaults = {
   buttonLabelSize: 17,
   buttonLabelStyle: "normal",
   background: "#f3eee8",
-  backgroundImage: "",
   containerImage: "",
   containerImageOpacity: 100,
   container: "#fffdf9",
@@ -122,7 +121,8 @@ export const layouts = {
 // Deterministic compatibility migration. Explicit category keys win; otherwise the
 // first saved legacy role in each list supplies that category. Normalize each layer
 // before inheritance so an event's legacy override still beats household defaults.
-export const retiredOuterContainerKeys = [
+export const retiredAppearanceKeys = [
+  "backgroundImage",
   "outerContainerImage",
   "outerContainerColor",
   "outerContainerOpacity",
@@ -132,7 +132,7 @@ export const retiredOuterContainerKeys = [
 
 export function categoryDesign(value = {}) {
   const result = { ...value };
-  for (const key of retiredOuterContainerKeys) delete result[key];
+  for (const key of retiredAppearanceKeys) delete result[key];
   const groups = {
     textColor: [
       "toolbarColor",
@@ -220,7 +220,6 @@ export const independentAppearanceKeys = ["toolbar", "button"].flatMap(
 export const appearanceKeys = [
   ...independentAppearanceKeys,
   "background",
-  "backgroundImage",
   "titleColor",
   "sectionTitleColor",
   "titleFont",
@@ -369,7 +368,6 @@ export function appearancePreset(mode, defaults = roleDefaults) {
         ]),
       ),
       background: "#151719",
-      backgroundImage: "",
       container: "#25282b",
       containerImage: "",
       containerImageOpacity: 100,

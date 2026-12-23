@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
-import { retiredOuterContainerKeys } from "../public/ui-system.js";
+import { retiredAppearanceKeys } from "../public/ui-system.js";
 
 export const mediaPath = "/api/display-media/";
 const slots = {
   logo: ["logo"],
   "card-artwork": ["background"],
   icon: ["icon"],
-  background: ["design", "backgroundImage"],
   container: ["design", "containerImage"],
-  "ui-background": ["ui", "design", "backgroundImage"],
   "ui-container": ["ui", "design", "containerImage"],
 };
 const image = /^data:(image\/(?:png|jpeg|webp));base64,/;
@@ -22,19 +20,17 @@ export function displayMedia(record, base) {
   const omitRetired = (design) =>
     Object.fromEntries(
       Object.entries(design).filter(
-        ([key]) => !retiredOuterContainerKeys.includes(key),
+        ([key]) => !retiredAppearanceKeys.includes(key),
       ),
     );
   if (
     record.design &&
-    retiredOuterContainerKeys.some((key) => Object.hasOwn(record.design, key))
+    retiredAppearanceKeys.some((key) => Object.hasOwn(record.design, key))
   )
     result.design = omitRetired(record.design);
   if (
     record.ui?.design &&
-    retiredOuterContainerKeys.some((key) =>
-      Object.hasOwn(record.ui.design, key),
-    )
+    retiredAppearanceKeys.some((key) => Object.hasOwn(record.ui.design, key))
   )
     result.ui = { ...record.ui, design: omitRetired(record.ui.design) };
   for (const [slot, keys] of Object.entries(slots)) {

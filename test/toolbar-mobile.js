@@ -451,26 +451,17 @@ try {
     .getByLabel("Appearance categories", { exact: true })
     .getByRole("button", { name: "Background", exact: true })
     .click();
-  await p
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Image", exact: true })
-    .click();
-  await p
-    .getByLabel("Background image (up to 2 MB)", { exact: true })
-    .setInputFiles({
-      name: "sample.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
-        "base64",
-      ),
-    });
-  await p.waitForFunction(() =>
-    getComputedStyle(document.body).backgroundImage.includes("data:image/png"),
+  assert.deepEqual(
+    await p
+      .getByLabel("Appearance actions", { exact: true })
+      .getByRole("button")
+      .allTextContents(),
+    ["Color"],
   );
-  await p
-    .getByRole("button", { name: "Remove background image", exact: true })
-    .click();
+  assert.equal(
+    await p.evaluate(() => getComputedStyle(document.body).backgroundImage),
+    "none",
+  );
 
   await p
     .getByLabel("Appearance categories", { exact: true })
@@ -1045,6 +1036,8 @@ try {
     .fill(password);
   await admin.getByRole("button", { name: "Save", exact: true }).click();
   await admin
+    .locator("li")
+    .filter({ hasText: "alpha@example.test" })
     .getByText("Administrator tools enabled", { exact: true })
     .waitFor();
   const promotedCookie = (

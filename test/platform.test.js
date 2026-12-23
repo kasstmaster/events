@@ -979,7 +979,7 @@ test("malformed menus, dates, styles and registry IDs fail validation without st
         { id: '"><script>', title: "Bad", url: "https://example.test" },
       ],
     },
-    { design: { backgroundImage: "https://outside.test/tracking.png" } },
+    { design: { containerImage: "https://outside.test/tracking.png" } },
   ]) {
     const result = await f.request("/api/host/events/" + event.id, {
       method: "PUT",
@@ -1038,10 +1038,10 @@ test("large records round-trip atomically and retain indexed household/template 
   let record = store.put("household", household, household, {
     name: "Large design",
     slug: "stable-test-slug",
-    design: { backgroundImage: large },
+    design: { containerImage: large },
   });
   assert.equal(
-    store.publicHousehold("stable-test-slug").design.backgroundImage,
+    store.publicHousehold("stable-test-slug").design.containerImage,
     large,
   );
   assert.ok(store.one("SELECT count(*) AS total FROM record_chunks").total > 1);
@@ -1050,7 +1050,7 @@ test("large records round-trip atomically and retain indexed household/template 
     { status: 409 },
   );
   assert.equal(
-    store.get("household", household, household).design.backgroundImage,
+    store.get("household", household, household).design.containerImage,
     large,
   );
   record = store.put(

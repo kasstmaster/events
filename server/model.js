@@ -15,7 +15,7 @@ import {
   roleDefaults,
   resolveUI,
   categoryDesign,
-  retiredOuterContainerKeys,
+  retiredAppearanceKeys,
   appearanceKeys,
   appearancePreset,
 } from "../public/ui-system.js";
@@ -102,10 +102,9 @@ export function design(value = {}) {
     fail(400, "Invalid appearance.");
   const result = {};
   for (const [key, val] of Object.entries(value)) {
-    if (retiredOuterContainerKeys.includes(key)) continue;
+    if (retiredAppearanceKeys.includes(key)) continue;
     if (!(key in defaults)) fail(400, "Unknown appearance setting.");
-    if (["backgroundImage", "containerImage"].includes(key))
-      result[key] = image(val);
+    if (key === "containerImage") result[key] = image(val);
     else if (
       key.endsWith("Color") ||
       key.endsWith("Background") ||

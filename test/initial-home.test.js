@@ -92,7 +92,7 @@ test("appearance data cannot escape its initial inline style", () => {
     backgroundImage: "javascript:alert(1)",
   });
   assert.doesNotMatch(markup, /<script>|<\/style><script>/);
-  assert.match(markup, /--background-image:none/);
+  assert.doesNotMatch(markup, /--background-image/);
 });
 
 test("image-based household themes retain data URL MIME separators", () => {
@@ -100,10 +100,7 @@ test("image-based household themes retain data URL MIME separators", () => {
     backgroundImage: "data:image/png;base64,AAAA",
     containerImage: "data:image/png;base64,BBBB",
   });
-  assert.match(
-    markup,
-    /--background-image:url\("data:image\/png;base64,AAAA"\)/,
-  );
+  assert.doesNotMatch(markup, /--background-image|AAAA/);
   assert.match(
     markup,
     /--container-image:url\("data:image\/png;base64,BBBB"\)/,
@@ -156,7 +153,7 @@ test("artwork-heavy snapshots use scoped display URLs and unchanged startup resp
       {
         ...record,
         icon: artwork(4 + i),
-        design: { backgroundImage: artwork(9) },
+        design: { containerImage: artwork(9) },
       },
       record.version,
     );

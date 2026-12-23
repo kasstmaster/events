@@ -145,7 +145,6 @@ export function designProperties(design = {}, defaults = {}) {
   set("--container-image-opacity", String(d.containerImageOpacity / 100));
   set("--border-width", d.borderWidth + "px");
   set("--border-style", d.borderStyle);
-  props["--background-image"] = image(d.backgroundImage);
   return props;
 }
 

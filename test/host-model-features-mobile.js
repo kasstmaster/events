@@ -2034,6 +2034,8 @@ try {
   await makeAdmin.getByLabel("Your administrator password").fill(password);
   await makeAdmin.getByRole("button", { name: "Save", exact: true }).click();
   await adminPage
+    .locator(".browse-row")
+    .filter({ hasText: / · host@example\.test/ })
     .getByText("Administrator tools enabled", { exact: true })
     .waitFor();
   await adminContext.close();

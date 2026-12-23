@@ -702,15 +702,8 @@ export function createHandler({
         if (
           method !== "GET" ||
           displayAsset.length !== 3 ||
-          ![
-            "background",
-            "container",
-            "ui-background",
-            "ui-container",
-            "logo",
-          ].includes(slot) ||
-          (scope === "platform" &&
-            !["background", "container"].includes(slot)) ||
+          !["container", "ui-container", "logo"].includes(slot) ||
+          (scope === "platform" && slot !== "container") ||
           (scope === "entry" && !selected)
         )
           fail(404, "Image not found.");

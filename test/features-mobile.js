@@ -664,7 +664,7 @@ try {
     await guest.page.setViewportSize({ width, height: 900 });
     const controls = guest.page.locator(".guest-event-choices");
     await controls.getByRole("button", { name: "RSVP", exact: true }).waitFor();
-    assert.ok((await controls.locator(".registry-button").count()) > 0);
+    assert.equal(await controls.locator(".registry-button").count(), 0);
   }
   assert.equal(
     await guest.page

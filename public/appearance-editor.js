@@ -160,25 +160,8 @@ export function appearanceEditor({
           )
         );
     }
-    if (category === "Background") {
-      if (action === "Color")
-        return field(
-          H("Background color"),
-          "background",
-          d.background,
-          "color",
-        );
-      if (action === "Image")
-        return (
-          field(
-            H("Background image (up to 2 MB)"),
-            "appearanceImage",
-            "",
-            "file",
-            'accept="image/png,image/jpeg,image/webp"',
-          ) + button("remove-image", "Remove background image")
-        );
-    }
+    if (category === "Background" && action === "Color")
+      return field(H("Background color"), "background", d.background, "color");
     if (category === "Containers")
       return (
         field(
@@ -229,7 +212,7 @@ export function appearanceEditor({
       category === "Event image"
         ? ["Size"]
         : category === "Background"
-          ? ["Color", "Image"]
+          ? ["Color"]
           : category === "Containers"
             ? ["Inner containers"]
             : ["Toolbars", "Buttons"].includes(category)
@@ -368,9 +351,8 @@ export function appearanceEditor({
       } else if (kind === "remove-image") {
         revision++;
         pendingImage = Promise.resolve();
-        const key = target.dataset.id || "backgroundImage";
-        if (["backgroundImage", "containerImage"].includes(key)) {
-          editing.draft[key] = "";
+        if (target.dataset.id === "containerImage") {
+          editing.draft.containerImage = "";
           preview();
           chrome();
         }
@@ -383,12 +365,11 @@ export function appearanceEditor({
       const input = event.target,
         name = input.name,
         current = revision;
-      if (input.type === "file") {
+      if (input.type === "file" && name === "containerImage") {
         try {
           pendingImage = fileData(input).then((data) => {
             if (editing && current === revision && data) {
-              const key = name === "appearanceImage" ? "backgroundImage" : name;
-              editing.draft[key] = data;
+              editing.draft.containerImage = data;
               preview();
               if (!busy) chrome();
             }
