@@ -253,7 +253,7 @@ try {
         await example.locator("[data-action=event-details]").count(),
         0,
       );
-      await example.locator(".rsvp-stack .registry-buttons").waitFor();
+      await example.locator(".guest-event-choices .registry-buttons").waitFor();
       await example
         .getByRole("link", { name: "Upload Photos & Videos", exact: true })
         .waitFor();
@@ -662,22 +662,9 @@ try {
   );
   for (const width of [390, 768, 1440]) {
     await guest.page.setViewportSize({ width, height: 900 });
-    const styles = await guest.page.locator(".rsvp-stack").evaluate((stack) =>
-      [...stack.querySelectorAll("button, a.button")].map((el) => {
-        const s = getComputedStyle(el);
-        return {
-          width: el.getBoundingClientRect().width,
-          height: el.getBoundingClientRect().height,
-          color: s.color,
-          background: s.backgroundColor,
-          font: s.font,
-          padding: s.padding,
-          border: s.border,
-        };
-      }),
-    );
-    assert.ok(styles.length >= 3);
-    for (const style of styles.slice(1)) assert.deepEqual(style, styles[0]);
+    const controls = guest.page.locator(".guest-event-choices");
+    await controls.getByRole("button", { name: "RSVP", exact: true }).waitFor();
+    assert.equal(await controls.locator(".registry-button").count(), 0);
   }
   assert.equal(
     await guest.page

@@ -270,17 +270,16 @@ export function exampleState(view, ui) {
     activeUI: ui,
     templates: [],
     session: {
+      platformAdmin: view.startsWith("admin"),
       role: anonymous
         ? null
         : ["hostSettings", "eventSettings"].includes(view)
           ? "host"
           : familyView
             ? "family"
-            : view.startsWith("admin")
-              ? "admin"
-              : guestView
-                ? "guest"
-                : "host",
+            : guestView
+              ? "guest"
+              : "host",
     },
     publicHousehold: ["login", "guestLoginSuffix", "familyLogin"].includes(view)
       ? household
@@ -292,7 +291,7 @@ export function exampleState(view, ui) {
         ? "personal-account"
         : view === "personalContacts"
           ? "personal-contacts"
-          : ["adminApprovals", "adminHosts"].includes(view)
+          : view === "adminHosts"
             ? "admin-hosts"
             : ["adminSettings", "guestSettings"].includes(view)
               ? "settings"

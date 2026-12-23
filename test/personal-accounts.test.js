@@ -28,9 +28,11 @@ test("personal family bootstraps once, keeps host notes private and requires ver
     (await f.request("/api/host", { cookie: login.cookie })).status,
     403,
   );
-  assert.equal(
-    (await f.request("/api/personal", { cookie: f.admin })).status,
-    403,
+  const administrator = await f.request("/api/personal", { cookie: f.admin });
+  assert.equal(administrator.status, 200);
+  assert.doesNotMatch(
+    JSON.stringify(administrator.body),
+    /Never shared private note/,
   );
   const extra = await f.guest(host, { first: "Later", address: adult.address });
   const reread = await f.request("/api/personal", { cookie: login.cookie });

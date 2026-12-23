@@ -290,7 +290,10 @@ export async function eventPagesAPI(ctx) {
       json(res, { roles });
       return true;
     }
-    const role = roles.find(({ id }) => id === selectedRole);
+    const role =
+      selectedRole === "guests"
+        ? { id: "guests", name: "Guests" }
+        : roles.find(({ id }) => id === selectedRole);
     if (!role) unavailable();
     json(res, {
       role,

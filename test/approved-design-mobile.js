@@ -136,8 +136,8 @@ try {
         .first()
         .click();
     // Compare the approved event content at the newly requested Meyer widths.
-    const eventGutter = width <= 520 ? 18 : 32;
-    const eventPadding = width <= 650 ? 16 : 30;
+    const eventGutter = width <= 650 ? 0 : 32;
+    const eventPadding = width <= 650 ? 0 : 30;
     const panelWidth = Math.min(
       900,
       Math.min(1000 + 2 * eventGutter, width) -
@@ -161,8 +161,8 @@ try {
     assert.equal(
       await updatedHome
         .locator("#main")
-        .evaluate((main) => getComputedStyle(main, "::before").left),
-      eventGutter + "px",
+        .evaluate((main) => getComputedStyle(main, "::before").content),
+      "none",
     );
     await pairs[0].page.locator("#main").evaluate((main) => {
       const plans = main.querySelector('[data-event-section="personal"]');
@@ -173,7 +173,15 @@ try {
     const hideChrome =
       "#app > .top-shell, #app > .toolbar { visibility: hidden }";
     await compare("Event introduction", ".event-hero", hideChrome);
-    await compare("Event actions", "[data-event-actions]", hideChrome);
+    // Full-bleed mobile buttons can rasterize their outer pixels on the viewport clip.
+    await compare(
+      "Event actions",
+      "[data-event-actions]",
+      hideChrome +
+        (width <= 650
+          ? "\n[data-event-actions] { clip-path: inset(0 2px); }"
+          : ""),
+    );
     assert.equal(
       await updatedHome
         .locator('[data-event-section="personal"] > h2')

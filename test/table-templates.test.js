@@ -23,14 +23,16 @@ test("table templates share event menu validation, tenant scoping and optimistic
       .body,
     [],
   );
-  for (const cookie of [
-    f.admin,
-    (await f.member(host, "member", "Avery")).cookie,
-  ])
-    assert.equal(
-      (await f.request("/api/host/table-templates", { cookie })).status,
-      403,
-    );
+  assert.deepEqual(
+    (await f.request("/api/host/table-templates", { cookie: f.admin })).body,
+    [],
+  );
+  const family = await f.member(host, "member", "Avery");
+  assert.equal(
+    (await f.request("/api/host/table-templates", { cookie: family.cookie }))
+      .status,
+    403,
+  );
   assert.equal(
     (
       await f.request("/api/host/table-templates/" + template.id, {

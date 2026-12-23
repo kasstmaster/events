@@ -94,8 +94,9 @@ export function bottom(
   label = "Main navigation",
   summary = "",
   className = "",
+  actions = "",
 ) {
-  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${summary}${items.map((i) => tool(i.action, i.label, i.id || "", i.icon || i.action, i.current ? 'aria-current="page"' : "")).join("")}</nav>`;
+  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${actions}${summary}${items.map((i) => tool(i.action, i.label, i.id || "", i.icon || i.action, i.current ? 'aria-current="page"' : "")).join("")}</nav>`;
 }
 export function row({
   title,

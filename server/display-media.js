@@ -1,17 +1,14 @@
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
+import { retiredAppearanceKeys } from "../public/ui-system.js";
 
 export const mediaPath = "/api/display-media/";
 const slots = {
   logo: ["logo"],
   "card-artwork": ["background"],
   icon: ["icon"],
-  background: ["design", "backgroundImage"],
   container: ["design", "containerImage"],
-  "outer-container": ["design", "outerContainerImage"],
-  "ui-background": ["ui", "design", "backgroundImage"],
   "ui-container": ["ui", "design", "containerImage"],
-  "ui-outer-container": ["ui", "design", "outerContainerImage"],
 };
 const image = /^data:(image\/(?:png|jpeg|webp));base64,/;
 const digest = (value) =>
@@ -20,6 +17,22 @@ const digest = (value) =>
 export function displayMedia(record, base) {
   if (!record) return record;
   const result = { ...record };
+  const omitRetired = (design) =>
+    Object.fromEntries(
+      Object.entries(design).filter(
+        ([key]) => !retiredAppearanceKeys.includes(key),
+      ),
+    );
+  if (
+    record.design &&
+    retiredAppearanceKeys.some((key) => Object.hasOwn(record.design, key))
+  )
+    result.design = omitRetired(record.design);
+  if (
+    record.ui?.design &&
+    retiredAppearanceKeys.some((key) => Object.hasOwn(record.ui.design, key))
+  )
+    result.ui = { ...record.ui, design: omitRetired(record.ui.design) };
   for (const [slot, keys] of Object.entries(slots)) {
     const value = keys.reduce((source, key) => source?.[key], record);
     // Small icons are cheaper to inline than to request separately.

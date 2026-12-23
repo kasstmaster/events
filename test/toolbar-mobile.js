@@ -451,26 +451,17 @@ try {
     .getByLabel("Appearance categories", { exact: true })
     .getByRole("button", { name: "Background", exact: true })
     .click();
-  await p
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Image", exact: true })
-    .click();
-  await p
-    .getByLabel("Background image (up to 2 MB)", { exact: true })
-    .setInputFiles({
-      name: "sample.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
-        "base64",
-      ),
-    });
-  await p.waitForFunction(() =>
-    getComputedStyle(document.body).backgroundImage.includes("data:image/png"),
+  assert.deepEqual(
+    await p
+      .getByLabel("Appearance actions", { exact: true })
+      .getByRole("button")
+      .allTextContents(),
+    ["Color"],
   );
-  await p
-    .getByRole("button", { name: "Remove background image", exact: true })
-    .click();
+  assert.equal(
+    await p.evaluate(() => getComputedStyle(document.body).backgroundImage),
+    "none",
+  );
 
   await p
     .getByLabel("Appearance categories", { exact: true })
@@ -895,28 +886,37 @@ try {
     await api(null, "/api/login", { email: "admin@example.test", password })
   ).cookie;
   const admin = await page(adminCookie, 390);
-  await admin.getByRole("heading", { name: /Open the door/ }).waitFor();
-  await footer(admin, ["Home", "Hosts", "Defaults", "Templates", "Settings"]);
-  await click(admin, "Hosts");
+  await admin
+    .getByRole("heading", { name: "My Household", exact: true })
+    .waitFor();
+  await footer(admin, [
+    "Home",
+    "Family",
+    "Contacts",
+    "Edit House",
+    "Share",
+    "Settings",
+  ]);
+  await option(admin, "Hosts");
   await admin
     .getByLabel("Email address", { exact: true })
     .fill("approved@example.test");
   await click(admin, "Approve host");
   await admin.getByText("approved@example.test", { exact: true }).waitFor();
-  await click(admin, "Hosts");
   await admin
     .getByRole("button", { name: "Recover owner sign-in", exact: true })
     .first()
     .click();
   assert.ok(await admin.locator("#editor.inline-management[open]").count());
   await admin.getByRole("button", { name: "Cancel", exact: true }).click();
-  await click(admin, "Defaults");
+  await home(admin);
+  await option(admin, "Defaults");
   await admin.getByLabel("Example page", { exact: true }).waitFor();
   const existing = structuredClone(store.household(host.household).design);
   await editValue(admin, "Text", "Color", "Text color", "#778899");
   await click(admin, "Cancel");
   assert.equal(store.get("ui", "defaults", "platform"), null);
-  await click(admin, "Defaults");
+  await option(admin, "Defaults");
   await admin.getByLabel("Example page", { exact: true }).waitFor();
   await editValue(admin, "Text", "Color", "Text color", "#778899");
   for (const width of [390, 1440]) {
@@ -1021,7 +1021,8 @@ try {
   stage(
     "promoted host keeps normal pages and receives Home-only administrator tools",
   );
-  await click(admin, "Hosts");
+  await home(admin);
+  await option(admin, "Hosts");
   await admin
     .locator("li")
     .filter({ hasText: "alpha@example.test" })
@@ -1035,6 +1036,8 @@ try {
     .fill(password);
   await admin.getByRole("button", { name: "Save", exact: true }).click();
   await admin
+    .locator("li")
+    .filter({ hasText: "alpha@example.test" })
     .getByText("Administrator tools enabled", { exact: true })
     .waitFor();
   const promotedCookie = (
@@ -1116,6 +1119,9 @@ try {
   );
   await option(promoted, "Preview guest experience");
   await promoted
+    .getByLabel("Household", { exact: true })
+    .selectOption(host.household);
+  await promoted
     .getByLabel("Event (optional)", { exact: true })
     .selectOption(e1.id);
   await promoted.getByRole("button", { name: "Preview", exact: true }).click();
@@ -1123,7 +1129,7 @@ try {
     .getByRole("button", { name: "Exit read-only preview", exact: true })
     .waitFor();
   const responseCount = store.list("response", host.household).length;
-  await promoted.locator("main [data-action=rsvp]").click();
+  await promoted.locator(".guest-event-choices [data-action=rsvp]").click();
   assert.equal(store.list("response", host.household).length, responseCount);
   await click(promoted, "Exit read-only preview");
   await promoted.getByLabel("Sorting and options", { exact: true }).waitFor();

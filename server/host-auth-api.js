@@ -26,6 +26,7 @@ import {
   registrationInput,
   completeHostRegistration,
   persistentHostSession,
+  passwordHostSession,
   hostAccountStamp,
 } from "./host-signup.js";
 import { revokeUserSessions, refreshDeviceSession } from "./device-sessions.js";
@@ -74,7 +75,6 @@ export async function hostAuthAPI(ctx) {
     origin,
     selected,
     cookie,
-    newSession,
     hostVerificationSender,
     hostGoogleFetcher,
   } = ctx;
@@ -426,7 +426,7 @@ export async function hostAuthAPI(ctx) {
           household: user.household,
           role: user.role,
         })) ||
-      (user.role !== "admin" && !availableHost(store, user)) ||
+      !availableHost(store, user) ||
       (selected && user.household !== selected.id) ||
       store.get("host-auth-account", user.id, P)?.passwordAllowed === false
     )
@@ -437,26 +437,12 @@ export async function hostAuthAPI(ctx) {
       household: user.household,
       role: user.role,
     };
-    const auth =
-      user.role === "admin"
-        ? newSession(account)
-        : persistentHostSession(store, account, origin);
-    if (user.role === "host" && platformAdministrator(store, account)) {
-      const key = hash(auth.token),
-        proof = store.get("passwordless-session", key, P);
-      store.put(
-        "passwordless-session",
-        key,
-        P,
-        {
-          ...proof,
-          ...(hostFirebaseEnabled(env) ? { adminFallback: true } : {}),
-          adminRestricted: false,
-          adminUntil: Date.now() + 15 * 60000,
-        },
-        proof.version,
-      );
-    }
+    const auth = passwordHostSession(
+      store,
+      account,
+      origin,
+      hostFirebaseEnabled(env),
+    );
     cookie(res, auth);
     json(res, { ok: true, role: account.role });
     return true;

@@ -110,8 +110,9 @@ test(
     assert.equal(typeof window.gatherEarly.claim, "function");
     assert.ok(listeners.includes("click") && listeners.includes("submit"));
     const startup = await (await call("/api/startup", null, cookie)).json();
-    assert.equal(startup.session.role, "admin");
-    assert.equal(startup.host, undefined);
+    assert.equal(startup.session.role, "host");
+    assert.equal(startup.session.platformAdmin, true);
+    assert.ok(startup.host.household.id);
     const anonymous = await (await call("/api/startup")).json();
     assert.deepEqual(anonymous.session, { role: null });
     assert.equal(anonymous.host, undefined);
@@ -156,6 +157,6 @@ test(
       cookie,
     );
     assert.equal(hosts.status, 200);
-    assert.deepEqual((await hosts.json()).hosts, []);
+    assert.equal((await hosts.json()).hosts[0].platformAdmin, true);
   },
 );

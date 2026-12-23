@@ -218,7 +218,7 @@ export async function clickNavigation(page, label) {
   const scope = inDialog
     ? dialog
     : name === "RSVP"
-      ? page.locator("#main")
+      ? page.locator("#main, .guest-event-choices")
       : page;
   let button = scope.getByRole("button", {
     name: name === "✕" ? "Close editor" : name,
@@ -247,6 +247,9 @@ export async function clickNavigation(page, label) {
     "Edit event details",
     "Household details",
     "Preview guest experience",
+    "Hosts",
+    "Defaults",
+    "Templates",
     "Cards & Templates",
     "Household Link and QR",
     "Create list",

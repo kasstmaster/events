@@ -378,11 +378,12 @@ const { existsSync, mkdirSync } = require("node:fs");
       ["Wedding Registry", "Amazon Registry"],
     );
     const order = await guest.page.evaluate(() => {
-      const r = document.querySelector("[data-action=rsvp]"),
-        b = document.querySelector(".registry-buttons");
-      return b.previousElementSibling === r;
+      const toolbar = document.querySelector(".guest-event-choices");
+      const rsvp = toolbar.querySelector("[data-action=rsvp]");
+      const registries = toolbar.querySelector(".registry-buttons");
+      return registries.previousElementSibling === rsvp;
     });
-    assert.ok(order, "registries are directly below RSVP");
+    assert.ok(order, "registries follow RSVP in the guest bottom toolbar");
     mkdirSync("test-results", { recursive: true });
     await guest.page.screenshot({
       path: "test-results/guest-mobile.png",

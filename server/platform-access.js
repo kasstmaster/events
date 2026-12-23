@@ -12,18 +12,17 @@ import {
 import { fail, checkPassword, text, id } from "./model.js";
 export function platformAdministrator(store, session) {
   if (!session || adminSessionRestricted(store, session)) return false;
-  if (!["admin", "host", "family"].includes(session.role)) return false;
+  if (!["host", "family"].includes(session.role)) return false;
   const inheritance = store.get(inheritanceKind, session.user, platform);
   if (inheritance?.expired || inheritanceExpired(store, inheritance))
     return false;
-  if (session.role === "admin") return true;
-  if (!["host", "family"].includes(session.role)) return false;
   const user = store.one(
-    "SELECT id,email,household FROM users WHERE id=? AND role='host'",
+    "SELECT id,email,household,role FROM users WHERE id=? AND role='host'",
     session.user,
   );
   const permission = user && store.get("platform-access", user.id, "platform");
   return !!(
+    activeHost(store, user) &&
     permission &&
     permission.email === user.email &&
     user.household === session.household &&
@@ -82,45 +81,6 @@ export async function grantPlatformAccess(store, session, target, input) {
     return { ok: true, signInAgain: true };
   });
 }
-export async function retireLegacyAdministrator(store, session, input) {
-  store.limit("platform-retire-confirm:" + session.user, 10);
-  const permission = store.get("platform-access", session.user, "platform"),
-    actor = passwordRecord(store, session.user);
-  if (
-    !platformAdministrator(store, session) ||
-    session.role === "admin" ||
-    !permission?.verifiedAt ||
-    !(await checkPassword(input.password, actor?.password))
-  )
-    fail(
-      403,
-      "Sign in to the promoted host account and confirm its password first.",
-    );
-  return store.transaction(() => {
-    const user = store.one(
-      "SELECT id,email FROM users WHERE role='admin' AND email=?",
-      text(input.confirmEmail, 254, true),
-    );
-    if (!user || user.id === session.user)
-      fail(400, "Confirm the old administrator email.");
-    assertInheritanceTarget(store, session, user.id);
-    retireLegacyAccount(store, user.id);
-    return { ok: true };
-  });
-}
-
-function retireLegacyAccount(store, user) {
-  store.run(
-    "INSERT INTO setup_state VALUES(1,1) ON CONFLICT(id) DO UPDATE SET completed=1",
-  );
-  store.run(
-    "DELETE FROM session_origins WHERE token IN (SELECT token FROM sessions WHERE user=?)",
-    user,
-  );
-  revokeUserSessions(store, user);
-  store.run("DELETE FROM users WHERE id=? AND role='admin'", user);
-}
-
 const inheritanceKind = "administrator-inheritance";
 const platform = "platform";
 
@@ -141,7 +101,7 @@ function activeHost(store, user) {
 }
 function authority(store, user) {
   return (
-    (user?.role === "admin" || activeHost(store, user)) &&
+    activeHost(store, user) &&
     platformAdministrator(store, {
       user: user.id,
       household: user.household,
@@ -246,7 +206,7 @@ function removeScheduledRetirement(store, record) {
   );
 }
 export function administratorInheritance(store, session) {
-  if (!["host", "admin"].includes(session.role)) return [];
+  if (session.role !== "host") return [];
   const current = account(store, session.user);
   if (!current) return [];
   const records =
@@ -454,7 +414,7 @@ export function settleAdministratorInheritance(store) {
         return;
       const predecessor = account(store, current.id);
       if (!predecessor || predecessor.household === current.household) return;
-      if (predecessor.role === "host") {
+      if (!current.preservePredecessorHousehold) {
         const owner = familyOwner(store, predecessor.household);
         if (owner && owner !== predecessor.id) return;
         const archive = store.get(
@@ -482,20 +442,15 @@ export function settleAdministratorInheritance(store) {
         });
       } else {
         removeScheduledRetirement(store, current);
-        retireLegacyAccount(store, current.id);
-        for (const audit of store
-          .list("account-admin-audit", platform)
-          .filter(
-            (entry) =>
-              entry.actor === current.id ||
-              entry.subject === "user:" + current.id,
-          ))
+        const permission = store.get("platform-access", current.id, platform);
+        if (permission)
           store.remove(
-            "account-admin-audit",
-            audit.id,
+            "platform-access",
+            current.id,
             platform,
-            audit.version,
+            permission.version,
           );
+        revokeUserSessions(store, current.id);
       }
       store.put(
         inheritanceKind,
@@ -509,16 +464,4 @@ export function settleAdministratorInheritance(store) {
       );
     });
   }
-}
-
-export function archivedFamilyHistory(store) {
-  return store
-    .list("family-biography-archive", platform)
-    .map(({ name, content, addresses, members, events }) => ({
-      name,
-      content,
-      addresses,
-      members,
-      events,
-    }));
 }

@@ -19,17 +19,11 @@ export const roleDefaults = {
   buttonLabelSize: 17,
   buttonLabelStyle: "normal",
   background: "#f3eee8",
-  backgroundImage: "",
   containerImage: "",
   containerImageOpacity: 100,
   container: "#fffdf9",
   innerContainerColor: "#fffdf9",
   innerContainerOpacity: 0,
-  outerContainerImage: "",
-  outerContainerColor: "#fffdf9",
-  outerContainerOpacity: 0,
-  outerContainerBorderColor: "#d2dbd4",
-  outerContainerBorderWidth: 0,
   titleShadowColor: "#000000",
   titleShadowSize: 0,
   titleOutlineColor: "#000000",
@@ -49,6 +43,7 @@ export const roleDefaults = {
   borderWidth: 1,
   borderStyle: "solid",
   titleColor: "#294d42",
+  sectionTitleColor: "",
   titleFont: "Georgia",
   titleSize: 34,
   eventImageSize: 180,
@@ -126,8 +121,18 @@ export const layouts = {
 // Deterministic compatibility migration. Explicit category keys win; otherwise the
 // first saved legacy role in each list supplies that category. Normalize each layer
 // before inheritance so an event's legacy override still beats household defaults.
+export const retiredAppearanceKeys = [
+  "backgroundImage",
+  "outerContainerImage",
+  "outerContainerColor",
+  "outerContainerOpacity",
+  "outerContainerBorderColor",
+  "outerContainerBorderWidth",
+];
+
 export function categoryDesign(value = {}) {
   const result = { ...value };
+  for (const key of retiredAppearanceKeys) delete result[key];
   const groups = {
     textColor: [
       "toolbarColor",
@@ -215,8 +220,8 @@ export const independentAppearanceKeys = ["toolbar", "button"].flatMap(
 export const appearanceKeys = [
   ...independentAppearanceKeys,
   "background",
-  "backgroundImage",
   "titleColor",
+  "sectionTitleColor",
   "titleFont",
   "titleSize",
   "eventImageSize",
@@ -233,11 +238,6 @@ export const appearanceKeys = [
   "container",
   "containerImage",
   "containerImageOpacity",
-  "outerContainerImage",
-  "outerContainerColor",
-  "outerContainerOpacity",
-  "outerContainerBorderColor",
-  "outerContainerBorderWidth",
   "titleShadowColor",
   "titleShadowSize",
   "titleOutlineColor",
@@ -342,7 +342,7 @@ export const viewLabels = {
   guestHome: "Guest home",
   event: "Event page",
   login: "Guest sign-in",
-  admin: "Administrator home",
+  admin: "Host Home · administrator",
   toolbar: "Bottom toolbar",
   eventButtons: "Event action buttons",
   homeButtons: "Home action buttons",
@@ -368,7 +368,6 @@ export function appearancePreset(mode, defaults = roleDefaults) {
         ]),
       ),
       background: "#151719",
-      backgroundImage: "",
       container: "#25282b",
       containerImage: "",
       containerImageOpacity: 100,

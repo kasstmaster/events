@@ -1,5 +1,11 @@
-import { familyOwner } from "./store-access.js";
+import { familyOwner, householdDeletionStarted } from "./store-access.js";
 import { fail, text } from "./model.js";
+import {
+  deriveFamilyConnections,
+  familyConnections,
+  relationshipLabels,
+  updateFamilyConnection,
+} from "./family-relationships.js";
 
 export function familyMoveDate(value) {
   const date = text(value || "", 10);
@@ -67,20 +73,125 @@ export function familyHistoryArchive(store, household, expiration) {
     !addresses.some(({ address }) => address === roster.physical.lines)
   )
     addresses.push({ address: roster.physical.lines, movedIn: "" });
+  const name = store.household(household)?.name || biography?.name || "";
+  const members =
+    roster?.members || (owner ? [{ id: owner, first: name, owner: true }] : []);
+  const keys = new Map(
+    members
+      .filter((member) => member.id)
+      .map((member) => [
+        member.id,
+        JSON.stringify([
+          household,
+          member.rsvpID ||
+            (member.owner || (identity && member.identity === identity)
+              ? "family-" + owner
+              : roster?.sourceHousehold && profile && roster.id === profile
+                ? "person-" + member.id
+                : member.id),
+        ]),
+      ]),
+  );
+  const lineage = members.map(
+    ({ id, first, last, suffix, parent, relationship, archived }) => ({
+      key: keys.get(id),
+      name: [first, parent ? "" : last, suffix].filter(Boolean).join(" "),
+      parent: parent ? keys.get(parent) || "unknown" : "",
+      relationship: relationship || (parent ? "Child" : ""),
+      archived: !!archived,
+    }),
+  );
   return {
-    name: store.household(household)?.name || biography?.name || "",
+    name,
+    lineage,
     content: biography?.content || [],
     addresses,
-    members: (roster?.members || []).map(
-      ({ first, last, suffix, parent, relationship }) => ({
-        name: [first, parent ? "" : last, suffix].filter(Boolean).join(" "),
-        relationship: relationship || (parent ? "Child" : ""),
-      }),
-    ),
+    members: lineage.map(({ name, relationship }) => ({ name, relationship })),
     events: store
       .list("event", household)
       .filter((event) => event.date && event.date <= expiration)
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(({ title, date, address }) => ({ title, date, address })),
+  };
+}
+
+function familyHistoryData(store) {
+  const today = new Date().toISOString().slice(0, 10);
+  const archived = store
+    .list("family-biography-archive", "platform")
+    .map((entry) => ({ ...entry, live: false }));
+  const active = store
+    .all(
+      "SELECT DISTINCT household FROM users WHERE role='host' AND household IS NOT NULL",
+    )
+    .filter(
+      ({ household }) =>
+        store.household(household) &&
+        !householdDeletionStarted(store, household),
+    )
+    .map(({ household }) => ({
+      ...familyHistoryArchive(store, household, today),
+      live: true,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const entries = [...archived, ...active];
+  const people = new Map();
+  for (const entry of entries)
+    for (const person of entry.lineage || [])
+      if (person.key && person.name)
+        people.set(person.key, {
+          ...person,
+          household: entry.name,
+          active: entry.live && !person.archived,
+        });
+  return { entries, people };
+}
+
+export function familyHistory(store) {
+  const { entries, people } = familyHistoryData(store);
+  const links = deriveFamilyConnections(
+    people,
+    familyConnections(store, people),
+  );
+  return entries.map(
+    ({
+      name,
+      content = [],
+      addresses = [],
+      members = [],
+      events = [],
+      live,
+      lineage,
+    }) => ({
+      name,
+      content,
+      addresses,
+      members,
+      events,
+      live,
+      connections: (lineage || []).flatMap((person) =>
+        [...(links.get(person.key) || [])].map(([key, relationship]) => {
+          const relative = people.get(key);
+          return {
+            name: person.name,
+            relationship,
+            relative: relative.name,
+            household: relative.household,
+          };
+        }),
+      ),
+    }),
+  );
+}
+
+export function familyRelationshipDirectory(store, change) {
+  const { people } = familyHistoryData(store);
+  if (change) updateFamilyConnection(store, people, change);
+  return {
+    adults: [...people.values()]
+      .filter(({ active, parent }) => active && !parent)
+      .map(({ key, name, household }) => ({ key, name, household })),
+    connections: familyConnections(store, people),
+    labels: Object.keys(relationshipLabels),
   };
 }

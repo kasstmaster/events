@@ -1,3 +1,4 @@
+import { clickNavigation } from "./helpers/navigation.js";
 // Isolated accounts and local browser traffic only; SMS is disabled.
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -43,8 +44,13 @@ try {
         ? route.continue()
         : route.abort(),
     );
-    const admin = store.one("SELECT id FROM users WHERE role='admin'");
-    const proof = store.newSession({ user: admin.id, role: "admin" }, origin);
+    const admin = store.one(
+      "SELECT id, household FROM users WHERE email='admin@example.test'",
+    );
+    const proof = store.newSession(
+      { user: admin.id, household: admin.household, role: "host" },
+      origin,
+    );
     await ctx.addCookies([
       {
         name: "events_session",
@@ -58,7 +64,7 @@ try {
     const errors = [];
     page.on("pageerror", () => errors.push("script-error"));
     await page.goto(origin);
-    await page.locator('[data-action="admin-hosts"]').first().click();
+    await clickNavigation(page, "Hosts");
     await page
       .getByRole("button", { name: "Registered accounts", exact: true })
       .click();

@@ -190,6 +190,7 @@ try {
         spacer.id = "scroll-fixture";
         spacer.style.height = "1000vh";
         document.querySelector("[data-event-actions]").before(spacer);
+        window.scrollTo(0, 1200);
       });
     }
     await launch.click();
@@ -282,9 +283,23 @@ try {
       );
       // Also open the popup with long content already present. Focusing the
       // footer on open must not leave the beginning above the viewport.
+      await page
+        .locator('dialog[data-event-confirmation][aria-label="RSVP"]')
+        .evaluate((dialog) => {
+          dialog.addEventListener(
+            "beforetoggle",
+            () => {
+              dialog.dataset.testOpeningScroll = String(window.scrollY);
+            },
+            { once: true },
+          );
+        });
       await launch.click();
       await page.locator("dialog.event-popup-page-scroll[open]").waitFor();
       await page.waitForFunction(() => window.scrollY === 0);
+      const reopeningScroll = Number(
+        await confirmation.getAttribute("data-test-opening-scroll"),
+      );
       const reopened = await confirmation.boundingBox();
       assert.ok(Math.abs(reopened.y - 16) <= 1, `Opening top: ${reopened.y}px`);
       await confirmation
@@ -293,7 +308,7 @@ try {
       await confirmation.waitFor({ state: "hidden" });
       await page.waitForFunction(
         (initial) => window.scrollY === initial,
-        backgroundScroll,
+        reopeningScroll,
       );
       await page.locator("#long-confirmation-fixture").evaluate((element) => {
         element.replaceChildren(element.querySelector("strong"));

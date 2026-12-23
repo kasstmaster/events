@@ -82,11 +82,21 @@ export function appearanceEditor({
           d[prefix + "Font"],
         );
       if (action === "Color")
-        return field(
-          H(category + " color"),
-          prefix + "Color",
-          d[prefix + "Color"],
-          "color",
+        return (
+          field(
+            H(category + " color"),
+            prefix + "Color",
+            d[prefix + "Color"],
+            "color",
+          ) +
+          (category === "Titles"
+            ? field(
+                H("Section title color"),
+                "sectionTitleColor",
+                d.sectionTitleColor || "#64786a",
+                "color",
+              ) + button("reset-section-title", "Reset section title color")
+            : "")
         );
       if (action === "Size")
         return field(
@@ -94,7 +104,7 @@ export function appearanceEditor({
           prefix + "Size",
           d[prefix + "Size"],
           "number",
-          `min="${prefix === "title" ? 22 : 14}" max="${prefix === "title" ? 64 : 28}"`,
+          `min="${prefix === "title" ? 22 : prefix === "text" ? 10 : 14}" max="${["title", "text"].includes(prefix) ? 64 : 28}"`,
         );
       if (action === "Style")
         return select(
@@ -150,62 +160,20 @@ export function appearanceEditor({
           )
         );
     }
-    if (category === "Background") {
-      if (action === "Color")
-        return field(
-          H("Background color"),
-          "background",
-          d.background,
-          "color",
-        );
-      if (action === "Image")
-        return (
-          field(
-            H("Background image (up to 2 MB)"),
-            "appearanceImage",
-            "",
-            "file",
-            'accept="image/png,image/jpeg,image/webp"',
-          ) + button("remove-image", "Remove background image")
-        );
-    }
-    if (category === "Containers") {
-      const outer = action === "Outer container";
-      const imageName = outer ? "outerContainerImage" : "containerImage";
-      const opacityName = outer ? "outerContainerOpacity" : "opacity";
-      const colorName = outer ? "outerContainerColor" : "container";
-      const borderColor = outer ? "outerContainerBorderColor" : "borderColor";
-      const borderWidth = outer ? "outerContainerBorderWidth" : "borderWidth";
+    if (category === "Background" && action === "Color")
+      return field(H("Background color"), "background", d.background, "color");
+    if (category === "Containers")
       return (
         field(
-          H(
-            outer
-              ? "Outer container image (up to 2 MB)"
-              : "Containers image (up to 2 MB)",
-          ),
-          imageName,
+          H("Containers image (up to 2 MB)"),
+          "containerImage",
           "",
           "file",
           'accept="image/png,image/jpeg,image/webp"',
         ) +
-        (d[imageName]
-          ? button("remove-image", "Remove container image", imageName)
-          : "") +
-        field(
-          H(outer ? "Outer container color" : "Containers background"),
-          colorName,
-          d[colorName],
-          "color",
-        ) +
-        field(
-          H(outer ? "Outer container opacity (%)" : "Container opacity (%)"),
-          opacityName,
-          d[opacityName],
-          "number",
-          'min="0" max="100"',
-        ) +
-        (!outer && d[imageName]
-          ? field(
+        (d.containerImage
+          ? button("remove-image", "Remove container image", "containerImage") +
+            field(
               H("Container image opacity (%)"),
               "containerImageOpacity",
               d.containerImageOpacity,
@@ -213,21 +181,28 @@ export function appearanceEditor({
               'min="0" max="100"',
             )
           : "") +
+        field(H("Containers background"), "container", d.container, "color") +
         field(
-          H(outer ? "Outer container border color" : "Containers border color"),
-          borderColor,
-          d[borderColor],
+          H("Container opacity (%)"),
+          "opacity",
+          d.opacity,
+          "number",
+          'min="0" max="100"',
+        ) +
+        field(
+          H("Containers border color"),
+          "borderColor",
+          d.borderColor,
           "color",
         ) +
         field(
-          H(outer ? "Outer container border width" : "Border width"),
-          borderWidth,
-          d[borderWidth],
+          H("Border width"),
+          "borderWidth",
+          d.borderWidth,
           "number",
           'min="0" max="6"',
         )
       );
-    }
     return "";
   }
   const textCategories = ["Titles", "Description", "Text"];
@@ -237,9 +212,9 @@ export function appearanceEditor({
       category === "Event image"
         ? ["Size"]
         : category === "Background"
-          ? ["Color", "Image"]
+          ? ["Color"]
           : category === "Containers"
-            ? ["Inner containers", "Outer container"]
+            ? ["Inner containers"]
             : ["Toolbars", "Buttons"].includes(category)
               ? ["Background", "Border", "Font", "Color", "Style", "Size"]
               : [
@@ -369,16 +344,15 @@ export function appearanceEditor({
           busy = false;
           if (editing) chrome();
         }
+      } else if (kind === "reset-section-title") {
+        editing.draft.sectionTitleColor = "";
+        preview();
+        chrome();
       } else if (kind === "remove-image") {
         revision++;
         pendingImage = Promise.resolve();
-        const key = target.dataset.id || "backgroundImage";
-        if (
-          ["backgroundImage", "containerImage", "outerContainerImage"].includes(
-            key,
-          )
-        ) {
-          editing.draft[key] = "";
+        if (target.dataset.id === "containerImage") {
+          editing.draft.containerImage = "";
           preview();
           chrome();
         }
@@ -391,17 +365,11 @@ export function appearanceEditor({
       const input = event.target,
         name = input.name,
         current = revision;
-      if (input.type === "file") {
+      if (input.type === "file" && name === "containerImage") {
         try {
           pendingImage = fileData(input).then((data) => {
             if (editing && current === revision && data) {
-              const key = name === "appearanceImage" ? "backgroundImage" : name;
-              editing.draft[key] = data;
-              if (
-                key === "outerContainerImage" &&
-                !editing.draft.outerContainerOpacity
-              )
-                editing.draft.outerContainerOpacity = 100;
+              editing.draft.containerImage = data;
               preview();
               if (!busy) chrome();
             }
@@ -416,19 +384,10 @@ export function appearanceEditor({
           return;
         editing.draft[name] =
           input.type === "number" ? Number(input.value) : input.value;
-        if (
-          name === "outerContainerColor" &&
-          !editing.draft.outerContainerOpacity
-        ) {
-          editing.draft.outerContainerOpacity = 100;
-          mount().querySelector('[name="outerContainerOpacity"]').value = 100;
-        }
-        if (name === "container" || name === "outerContainerColor") {
+        if (name === "container") {
           revision++;
           pendingImage = Promise.resolve();
-          editing.draft[
-            name === "container" ? "containerImage" : "outerContainerImage"
-          ] = "";
+          editing.draft.containerImage = "";
         }
         preview();
       }

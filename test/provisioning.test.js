@@ -562,7 +562,7 @@ test("development gateway preserves canonical admin sessions and safe OAuth retu
   assert.equal(admin.status, 201);
   assert.ok(admin.cookie?.startsWith("__Host-events_session="));
   const startup = await f.request("/api/startup", { cookie: admin.cookie });
-  assert.equal(startup.body.session.role, "admin");
+  assert.equal(startup.body.session.role, "host");
   const oauth = await f.request("/api/host-auth/google/start", {
     method: "POST",
     data: { intent: "login" },

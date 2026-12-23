@@ -262,18 +262,18 @@ export function eventPagesUI({
   }
   function rolesSection() {
     const assigned = new Map(lookup().map((p) => [p.id, p]));
+    const orderedMembers = [
+      ...new Set(editingRole?.members.map(canonicalRolePerson)),
+    ].filter((key) => assigned.has(key));
     return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role and select people from your Address Book or My Family. Choose those roles in a page’s access settings to share it with that group.</p>${
       editingRole
-        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${[
-            ...new Set(editingRole.members.map(canonicalRolePerson)),
-          ]
-            .filter((key) => assigned.has(key))
-            .map((key) =>
+        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${orderedMembers
+            .map((key, index) =>
               row({
                 title: escape(names(assigned.get(key))),
                 meta: assigned.get(key).hostFamily ? C("My Family") : "",
                 symbol: "contacts",
-                controls: tool("event-role-unassign", "Remove assignment", key),
+                controls: ui`${tool("event-role-member-up", "Move member up", key, "up", index === 0 ? "disabled" : "")}${tool("event-role-member-down", "Move member down", key, "down", index === orderedMembers.length - 1 ? "disabled" : "")}${tool("event-role-unassign", "Remove assignment", key)}`,
               }),
             )
             .join(
@@ -311,20 +311,16 @@ export function eventPagesUI({
         const { roles } = await api(rolePreviewPath(id));
         if (state.event !== id || state.view !== "home" || !target.isConnected)
           return true;
-        if (!roles.length) {
-          modal(
-            C("View as Role"),
-            ui`<p>Create an event role in Event Pages & Roles to preview it here.</p>`,
-          );
-          return true;
-        }
         modal(
           C("View as Role"),
           select(
             H("Event role"),
             "eventRole",
-            roles.map(({ id, name }) => [id, name]),
-            roles[0].id,
+            [
+              ["guests", C("Guests")],
+              ...roles.map(({ id, name }) => [id, name]),
+            ],
+            "guests",
           ),
           "event-role-preview",
           C("View"),
@@ -592,6 +588,46 @@ export function eventPagesUI({
           );
         render();
         document.querySelector('[name="roleContact"]')?.focus();
+        return true;
+      }
+      if (
+        action === "event-role-member-up" ||
+        action === "event-role-member-down"
+      ) {
+        const key = target.dataset.id;
+        const assigned = new Set(lookup().map(({ id }) => id));
+        const members = editingRole.members.map((id) => ({
+          id,
+          person: canonicalRolePerson(id),
+        }));
+        const visible = [
+          ...new Set(members.map(({ person }) => person)),
+        ].filter((person) => assigned.has(person));
+        const index = visible.indexOf(key);
+        const neighbor =
+          visible[index + (action === "event-role-member-up" ? -1 : 1)];
+        if (index < 0 || !neighbor) return true;
+        const otherIndex = visible.indexOf(neighbor);
+        [visible[index], visible[otherIndex]] = [
+          visible[otherIndex],
+          visible[index],
+        ];
+        const ordered = visible
+          .flatMap((person) =>
+            members.filter((member) => member.person === person),
+          )
+          .values();
+        editingRole.members = members.map((member) =>
+          assigned.has(member.person) ? ordered.next().value.id : member.id,
+        );
+        render();
+        const controls = document.querySelectorAll(
+          `[data-id="${CSS.escape(key)}"][data-action^="event-role-member-"]:not(:disabled)`,
+        );
+        (
+          [...controls].find((control) => control.dataset.action === action) ||
+          controls[0]
+        )?.focus();
         return true;
       }
       if (action === "event-role-cancel") {

@@ -15,6 +15,7 @@ import {
   roleDefaults,
   resolveUI,
   categoryDesign,
+  retiredAppearanceKeys,
   appearanceKeys,
   appearancePreset,
 } from "../public/ui-system.js";
@@ -101,18 +102,20 @@ export function design(value = {}) {
     fail(400, "Invalid appearance.");
   const result = {};
   for (const [key, val] of Object.entries(value)) {
+    if (retiredAppearanceKeys.includes(key)) continue;
     if (!(key in defaults)) fail(400, "Unknown appearance setting.");
-    if (
-      ["backgroundImage", "containerImage", "outerContainerImage"].includes(key)
-    )
-      result[key] = image(val);
+    if (key === "containerImage") result[key] = image(val);
     else if (
       key.endsWith("Color") ||
       key.endsWith("Background") ||
       key.endsWith("Surface") ||
       ["background", "container", "buttonText"].includes(key)
     ) {
-      if (!/^#[0-9a-f]{6}$/i.test(val)) fail(400, "Choose a valid color.");
+      if (
+        !(key === "sectionTitleColor" && val === "") &&
+        !/^#[0-9a-f]{6}$/i.test(val)
+      )
+        fail(400, "Choose a valid color.");
       result[key] = val;
     } else if (key.endsWith("Font")) {
       if (
@@ -157,7 +160,6 @@ export function design(value = {}) {
                 "toolbarOpacity",
                 "buttonOpacity",
                 "innerContainerOpacity",
-                "outerContainerOpacity",
               ].includes(key)
             ? [0, 100]
             : key === "opacity"
@@ -166,7 +168,16 @@ export function design(value = {}) {
                 ? [22, 64]
                 : key === "eventImageSize"
                   ? [40, 740]
-                  : [14, 28];
+                  : [
+                        "textSize",
+                        "toolbarSize",
+                        "notesSize",
+                        "buttonSize",
+                        "statusSize",
+                        "eyebrowSize",
+                      ].includes(key)
+                    ? [10, 64]
+                    : [14, 28];
       if (!Number.isInteger(val) || val < min || val > max)
         fail(400, "Appearance value is out of range.");
       result[key] = val;
@@ -817,38 +828,134 @@ export class Store {
       this.one("SELECT id FROM setup_state WHERE id=1 AND completed=1"),
     );
   }
-  async setupAdmin(address, password) {
+  seedAdministrator(user, address, household) {
+    this.put("platform-access", user, "platform", {
+      email: address,
+      grantedAt: Date.now(),
+    });
+    this.put("host-membership", user, household, {
+      enabled: true,
+      adult: true,
+      approvedBy: user,
+    });
+    this.put("address-book-policy", "local:" + household, household, {
+      mode: "host-owned",
+      actor: user,
+      at: Date.now(),
+      newHousehold: true,
+    });
+    this.run(
+      "INSERT INTO setup_state VALUES(1,1) ON CONFLICT(id) DO UPDATE SET completed=1",
+    );
+    return { user, household, role: "host" };
+  }
+  createHostHousehold(name, { label, logo = "", logoRequested = false } = {}) {
+    const household = id();
+    const subdomain = label && this.claimDomain(label, household);
+    this.put("household", household, household, {
+      name,
+      logo,
+      logoRequested,
+      slug: randomBytes(18).toString("base64url"),
+      design: {},
+      ...(subdomain ? { subdomain } : {}),
+    });
+    if (subdomain)
+      this.run(
+        "INSERT INTO household_routing(label,household,id,probe) VALUES(?,?,?,?)",
+        subdomain,
+        household,
+        id(),
+        randomBytes(32).toString("hex"),
+      );
+    return household;
+  }
+  async setupAdmin(address, password, householdName) {
     if (this.adminSetupComplete())
       fail(410, "Administrator setup is already complete.");
-    const normalized = email(address),
-      hash = await hashPassword(password);
+    const normalized = email(address);
+    const name = text(householdName ?? "My Household", 100, true);
+    const hash = await hashPassword(password);
     return this.transaction(() => {
       if (this.adminSetupComplete())
         fail(410, "Administrator setup is already complete.");
       if (this.one("SELECT id FROM users WHERE email=?", normalized))
         fail(409, "These administrator details are unavailable.");
+      const label = householdName
+        ? this.availableNameLabel(suggestLabel(name))
+        : "";
+      if (householdName && !label)
+        fail(400, "Choose an available household name.");
+      const household = this.createHostHousehold(name, { label });
       const user = id();
       this.run(
-        "INSERT INTO users VALUES(?,?,?,?,NULL)",
+        "INSERT INTO users VALUES(?,?,?,?,?)",
         user,
         normalized,
         hash,
-        "admin",
+        "host",
+        household,
       );
-      this.run(
-        "INSERT INTO setup_state VALUES(1,1) ON CONFLICT(id) DO UPDATE SET completed=1",
-      );
-      return { user, role: "admin" };
+      return this.seedAdministrator(user, normalized, household);
     });
   }
-  async createAdmin(address, password) {
-    this.run(
-      "INSERT INTO users VALUES(?,?,?,?,NULL)",
-      id(),
-      email(address),
-      await hashPassword(password),
-      "admin",
-    );
+  createAdmin(address, password, householdName) {
+    return this.setupAdmin(address, password, householdName);
+  }
+  migrateLegacyAdministrators() {
+    if (!this.one("SELECT id FROM users WHERE role='admin' LIMIT 1")) return;
+    this.transaction(() => {
+      for (const legacy of this.all(
+        "SELECT id,email,household FROM users WHERE role='admin'",
+      )) {
+        const household =
+          legacy.household && this.household(legacy.household)
+            ? legacy.household
+            : this.createHostHousehold("My Household");
+        this.run(
+          "UPDATE users SET role='host', household=? WHERE id=?",
+          household,
+          legacy.id,
+        );
+        this.seedAdministrator(legacy.id, legacy.email, household);
+        // Keep ordinary signed-in sessions and their original origin and expiry.
+        // A legacy passwordless proof cannot authorize a new host session.
+        const oldProofSessions = this.all(
+          "SELECT token FROM sessions WHERE user=? AND role='admin' AND EXISTS (SELECT 1 FROM records WHERE kind='passwordless-session' AND id=sessions.token)",
+          legacy.id,
+        );
+        for (const { token } of oldProofSessions)
+          this.run("DELETE FROM sessions WHERE token=?", token);
+        this.run(
+          "UPDATE sessions SET role='host', household=? WHERE user=? AND role='admin'",
+          household,
+          legacy.id,
+        );
+        const succession = this.get(
+          "administrator-inheritance",
+          legacy.id,
+          "platform",
+        );
+        if (succession && !succession.expired) {
+          this.run(
+            "DELETE FROM household_deletions WHERE household=? AND user=? AND phase='scheduled'",
+            "legacy-admin:" + legacy.id,
+            legacy.id,
+          );
+          this.put(
+            "administrator-inheritance",
+            legacy.id,
+            "platform",
+            {
+              ...succession,
+              predecessorHousehold: household,
+              preservePredecessorHousehold: true,
+            },
+            succession.version,
+          );
+        }
+      }
+    });
   }
   async register(input, initialize = null, authorize = null) {
     const address = email(input.email),
@@ -879,23 +986,12 @@ export class Store {
       const logo = logoChoice === "upload" ? image(input.logo) : "";
       if (logoChoice === "upload" && !logo)
         fail(400, "Upload a family icon or ask Kassandra to create one.");
-      const household = id(),
-        user = id();
-      this.put("household", household, household, {
-        name,
+      const household = this.createHostHousehold(name, {
+        label,
         logo,
         logoRequested: logoChoice === "request",
-        slug: randomBytes(18).toString("base64url"),
-        design: {},
-        subdomain: this.claimDomain(label, household),
       });
-      this.run(
-        "INSERT INTO household_routing(label,household,id,probe) VALUES(?,?,?,?)",
-        label,
-        household,
-        id(),
-        randomBytes(32).toString("hex"),
-      );
+      const user = id();
       this.run(
         "INSERT INTO users VALUES(?,?,?,?,?)",
         user,

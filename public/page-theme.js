@@ -35,14 +35,6 @@ export function designProperties(design = {}, defaults = {}) {
       ? d.background
       : `color-mix(in srgb, ${d.container} ${d.opacity}%, transparent)`,
   );
-  set(
-    "--outer-container",
-    `color-mix(in srgb, ${d.outerContainerColor} ${d.outerContainerOpacity}%, transparent)`,
-  );
-  props["--outer-container-image"] = image(d.outerContainerImage);
-  set("--outer-container-image-opacity", String(d.outerContainerOpacity / 100));
-  set("--outer-container-border-color", d.outerContainerBorderColor);
-  set("--outer-container-border-width", d.outerContainerBorderWidth + "px");
   for (const prefix of ["toolbar", "button"]) {
     set(`--${prefix}-surface`, d[prefix + "Surface"]);
     set(
@@ -72,7 +64,10 @@ export function designProperties(design = {}, defaults = {}) {
   );
   set(
     "--event-container-title-color",
-    red * 0.299 + green * 0.587 + blue * 0.114 < 120 ? "#d3d8d5" : "#64786a",
+    d.sectionTitleColor ||
+      (red * 0.299 + green * 0.587 + blue * 0.114 < 120
+        ? "#d3d8d5"
+        : "#64786a"),
   );
   set("--heading", d.titleColor);
   set("--ink", d.textColor);
@@ -150,7 +145,6 @@ export function designProperties(design = {}, defaults = {}) {
   set("--container-image-opacity", String(d.containerImageOpacity / 100));
   set("--border-width", d.borderWidth + "px");
   set("--border-style", d.borderStyle);
-  props["--background-image"] = image(d.backgroundImage);
   return props;
 }
 

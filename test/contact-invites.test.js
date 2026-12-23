@@ -227,7 +227,7 @@ test("uninviting selected contacts is atomic, versioned and preserves responses,
     (await remove([child.id], event.version, other.cookie)).status,
     404,
   );
-  assert.equal((await remove([child.id], event.version, f.admin)).status, 403);
+  assert.equal((await remove([child.id], event.version, f.admin)).status, 404);
   assert.deepEqual(f.store.get("event", event.id, host.household.id), event);
   const first = await remove([child.id], event.version);
   assert.equal(first.status, 200);
@@ -358,7 +358,7 @@ test("multi-event invitations are atomic, scoped and require every current versi
   );
   assert.equal(
     (await batch([{ id: e1.id, version: e1.version }], f.admin)).status,
-    403,
+    404,
   );
   const login = await f.guestLogin(a, guest);
   assert.equal(

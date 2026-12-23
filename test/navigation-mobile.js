@@ -396,9 +396,9 @@ try {
     .getByRole("button", { name: "Family History", exact: true })
     .click();
   const familyHistory = p.getByRole("dialog", { name: "Family History" });
-  await familyHistory
-    .getByText("No family biographies have been archived yet.", { exact: true })
-    .waitFor();
+  for (const name of ["Alpha", "Beta"]) {
+    await familyHistory.getByRole("heading", { name, exact: true }).waitFor();
+  }
   await familyHistory
     .getByRole("button", { name: "Close editor", exact: true })
     .click();
@@ -1335,13 +1335,23 @@ try {
     .locator('[data-event-section="personal"]')
     .getByText(guestPrompt, { exact: true })
     .waitFor();
+  const bodyWithoutRSVPControls = (page) =>
+    page.locator("#main").evaluate((main) => {
+      const body = main.cloneNode(true);
+      body.querySelector("[data-layout-action=rsvp]")?.remove();
+      return body.innerHTML;
+    });
   assert.equal(
-    (await p.locator("#main").innerHTML()).replace(
+    (await bodyWithoutRSVPControls(p)).replace(
       `<p class="muted">${hostPrompt}</p>`,
       `<p class="muted">${guestPrompt}</p>`,
     ),
-    await g.locator("#main").innerHTML(),
-    "Host and unanswered guest event bodies differ only in the RSVP prompt",
+    await bodyWithoutRSVPControls(g),
+    "Shared content stays equivalent when guest RSVP moves to the toolbar",
+  );
+  assert.equal(
+    await g.locator(".guest-event-choices [data-action=rsvp]").count(),
+    1,
   );
   assert.doesNotMatch(
     await p.locator("#main").innerText(),
@@ -1470,7 +1480,7 @@ try {
     /Not attending|No response/,
   );
   await g.locator(".event-hero").getByText("Where", { exact: true }).waitFor();
-  await g.locator("main [data-action=rsvp]").click();
+  await g.locator(".guest-event-choices [data-action=rsvp]").click();
   await g.getByLabel("Casey Example", { exact: true }).selectOption("yes");
   await g.getByLabel("Quantity for Salad").fill("1");
   await g
