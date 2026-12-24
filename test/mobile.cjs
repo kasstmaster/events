@@ -377,7 +377,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       await guest.page
         .locator('.guest-event-choices > [data-icon="gift"]')
         .allTextContents(),
-      ["Wedding Registry", "Amazon Registry"],
+      ["Registry", "Amazon Registry"],
     );
     assert.deepEqual(
       await guest.page
@@ -405,7 +405,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       .locator('.guest-event-choices > [data-icon="gift"]')
       .first();
     const registryDialog = guest.page.getByRole("dialog", {
-      name: "Wedding Registry",
+      name: "Registry",
     });
     assert.equal(
       await guest.page
@@ -447,7 +447,7 @@ const { existsSync, mkdirSync } = require("node:fs");
     assert.equal(
       await registry.evaluate((el) => getComputedStyle(el).color),
       await guest.page
-        .locator('.toolbar [data-action="print"]')
+        .locator('.toolbar [data-icon="rsvp"]')
         .evaluate((el) => getComputedStyle(el).color),
     );
     assert.ok((await registry.boundingBox()).height >= 44);

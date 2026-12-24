@@ -1195,7 +1195,7 @@ try {
   await footer(p, [
     "Home",
     "Invite",
-    "Print",
+    "RSVP",
     "Family",
     "Contacts",
     "Edit Event",
@@ -1233,18 +1233,9 @@ try {
         ),
       "Summary words fit without clipping",
     );
-    assert.ok(
-      await p
-        .locator(".rsvp-stack")
-        .evaluate(
-          (el) =>
-            Math.abs(
-              el.getBoundingClientRect().width -
-                el.parentElement.getBoundingClientRect().width,
-            ) < 3,
-        ),
-      "RSVP spans the event containers",
-    );
+    await p
+      .locator('.toolbar .guest-event-choices [data-icon="rsvp"]')
+      .waitFor();
     assert.equal(
       await p
         .locator(
@@ -1460,7 +1451,7 @@ try {
     0,
     "Host cannot edit shared interface wording",
   );
-  await footer(g, ["Home", "Print", "RSVP", "Sign Out"]);
+  await footer(g, ["Home", "RSVP", "Sign Out"]);
   assert.equal(await g.locator(".event-summary").count(), 1);
   assert.equal(
     await g.getByRole("button", { name: "Edit Event", exact: true }).count(),

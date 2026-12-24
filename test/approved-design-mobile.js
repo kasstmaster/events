@@ -88,10 +88,17 @@ try {
       const screenshots = await Promise.all(
         pairs.map(async ({ page }) => {
           await page.evaluate(() => document.fonts.ready);
-          return page.locator(selector).screenshot({
+          const region = page.locator(selector);
+          const pixelOffset = await region.evaluate((el) => {
+            const y = el.getBoundingClientRect().y;
+            return Math.round(y) - y;
+          });
+          return region.screenshot({
             animations: "disabled",
             caret: "hide",
-            style,
+            style:
+              style +
+              `${selector} { position: relative; top: ${pixelOffset}px; }`,
           });
         }),
       );
@@ -171,16 +178,14 @@ try {
       if (heading) heading.textContent = "Your Plans";
     });
     const hideChrome =
-      "#app > .top-shell, #app > .toolbar { visibility: hidden }";
+      "#app > .top-shell, #app > .toolbar, .event-role-preview-control { visibility: hidden }";
     await compare("Event introduction", ".event-hero", hideChrome);
-    // Full-bleed mobile buttons can rasterize their outer pixels on the viewport clip.
-    await compare(
-      "Event actions",
-      "[data-event-actions]",
-      hideChrome +
-        (width <= 650
-          ? "\n[data-event-actions] { clip-path: inset(0 2px); }"
-          : ""),
+    await updatedHome.locator('.toolbar [data-icon="rsvp"]').waitFor();
+    assert.equal(
+      await updatedHome
+        .locator('[data-event-actions] [data-action="rsvp"]')
+        .count(),
+      0,
     );
     assert.equal(
       await updatedHome
