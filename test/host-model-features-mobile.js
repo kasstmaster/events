@@ -86,7 +86,7 @@ store.put(
 const guest = store.put("guest", "test-recipient", host.household, {
   first: "Casey",
   last: "Example",
-  phone: "+15550100100",
+  phone: "(555) 010-0100",
   suffix: "",
   address: "",
   foodPreferences: { allergens: ["citrus", "dairy"] },
@@ -1364,7 +1364,7 @@ try {
         .getAttribute("href");
       assert.match(
         decodeURIComponent(sms),
-        /^sms:\+15550100100[\s\S]*Synthetic event[\s\S]*RSVP:/,
+        /^sms:5550100100[\s\S]*Synthetic event[\s\S]*RSVP:/,
       );
       const message = decodeURIComponent(sms).split("body=")[1];
       assert.match(message, /Hi Casey Example,/);

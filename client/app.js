@@ -3311,7 +3311,6 @@ function openEvite(event, website = false, warningAccepted = false) {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
       ? "&"
       : "?";
-  const validPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone || "");
   const messageFor = (guest) =>
     [
       `Hi ${fullName(guest)},`,
@@ -3331,9 +3330,12 @@ function openEvite(event, website = false, warningAccepted = false) {
     <ul class="browse-rows">${
       guests
         .map((guest) => {
+          const savedPhone = guest.phone?.trim() || "";
+          const dialNumber = savedPhone.replace(/[\s().-]/g, "");
+          const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
           const householdID = householdIDs.get(guest.id);
           const message = householdID ? messageFor(guest) : "";
-          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div>${message ? ui`<div class="row" data-evite-message="${escape(message)}">${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(message))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${escape(savedPhone)}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${message ? ui`<div class="row" data-evite-message="${escape(message)}">${textable ? ui`<a class="button" href="sms:${dialNumber}${separator}body=${escape(encodeURIComponent(message))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
         })
         .join("") || ui`<li>${C("No invitation recipients.")}</li>`
     }</ul>
@@ -3358,7 +3360,7 @@ function openEvite(event, website = false, warningAccepted = false) {
         .addEventListener("close", () => URL.revokeObjectURL(url), {
           once: true,
         });
-      controls.innerHTML = ui`<div class="row"><a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div><p class="small">${C("If your browser can’t share the image to Messages, download it and attach it to the text. If the draft is empty, use Copy message and paste it.")}</p>`;
+      controls.innerHTML = ui`<div class="row"><a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div><p class="small">${C("To open a draft addressed to the guest, download the image, choose Open text, and attach the image in Messages. If the draft opens empty, use Copy message and paste it. When using Share Evite with image, choose the guest in your device’s share sheet.")}</p>`;
       if (canShare && navigator.share)
         for (const row of document.querySelectorAll("[data-evite-message]"))
           row.insertAdjacentHTML(
