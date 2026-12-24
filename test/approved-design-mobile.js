@@ -171,16 +171,14 @@ try {
       if (heading) heading.textContent = "Your Plans";
     });
     const hideChrome =
-      "#app > .top-shell, #app > .toolbar { visibility: hidden }";
+      "#app > .top-shell, #app > .toolbar, .event-role-preview-control { visibility: hidden }";
     await compare("Event introduction", ".event-hero", hideChrome);
-    // Full-bleed mobile buttons can rasterize their outer pixels on the viewport clip.
-    await compare(
-      "Event actions",
-      "[data-event-actions]",
-      hideChrome +
-        (width <= 650
-          ? "\n[data-event-actions] { clip-path: inset(0 2px); }"
-          : ""),
+    await updatedHome.locator('.toolbar [data-icon="rsvp"]').waitFor();
+    assert.equal(
+      await updatedHome
+        .locator('[data-event-actions] [data-action="rsvp"]')
+        .count(),
+      0,
     );
     assert.equal(
       await updatedHome

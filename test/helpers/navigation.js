@@ -52,12 +52,14 @@ export async function clickNavigation(page, label) {
   }
   if (["Household link and QR", "Household Link and QR"].includes(label))
     label = "Share Invitation";
-  if (
-    label === "Settings" &&
-    !(await page.locator('.toolbar [data-action="settings"]').count())
-  ) {
-    await page.locator("#page-settings").scrollIntoViewIfNeeded();
-    return;
+  if (label === "Settings") {
+    const embedded = page.locator("#page-settings");
+    const shortcut = page.locator('.toolbar [data-action="settings"]');
+    await embedded.or(shortcut).first().waitFor();
+    if (await embedded.count()) {
+      await embedded.scrollIntoViewIfNeeded();
+      return;
+    }
   }
   if (["Settings", "Share Link", "Share Invitation", "Evite"].includes(label)) {
     await page

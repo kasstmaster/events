@@ -592,7 +592,7 @@ test(
         );
         assert.deepEqual(
           home.before.footer.map(([id]) => id),
-          ["new-event", "home", "settings"],
+          ["new-event", "home"],
         );
         assert.deepEqual(
           home.before.header.map(([id]) => id),
@@ -645,7 +645,7 @@ test(
         );
         assert.deepEqual(
           privateEvent.before.footer.map(([id]) => id),
-          ["invite-guests", "share-details", "home", "print", "settings"],
+          ["invite-guests", "home", "share-details"],
         );
         assert.ok(
           !privateEvent.before.actions.some(
@@ -691,7 +691,7 @@ test(
         );
         assert.deepEqual(
           direct.before.footer.map(([id]) => id),
-          ["print"],
+          [],
         );
         assert.deepEqual(
           direct.before.actions.map(([id]) => id),

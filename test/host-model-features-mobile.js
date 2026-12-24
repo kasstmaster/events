@@ -1246,7 +1246,7 @@ try {
     await hostActions.locator('[data-icon="gift"]').first().waitFor();
     await page
       .locator('.event-role-preview-control [data-action="print"]')
-      .waitFor();
+      .waitFor({ state: "attached" });
     if (width === 390) {
       await page.locator('[data-action="share-details"]').click();
       const evite = page.getByRole("dialog", { name: "Evite", exact: true });

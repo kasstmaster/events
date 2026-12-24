@@ -1233,18 +1233,9 @@ try {
         ),
       "Summary words fit without clipping",
     );
-    assert.ok(
-      await p
-        .locator(".rsvp-stack")
-        .evaluate(
-          (el) =>
-            Math.abs(
-              el.getBoundingClientRect().width -
-                el.parentElement.getBoundingClientRect().width,
-            ) < 3,
-        ),
-      "RSVP spans the event containers",
-    );
+    await p
+      .locator('.toolbar .guest-event-choices [data-icon="rsvp"]')
+      .waitFor();
     assert.equal(
       await p
         .locator(
