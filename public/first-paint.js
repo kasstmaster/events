@@ -89,15 +89,12 @@ export function pageToolbarExtras(
   role,
   recipientGrant,
   guestHasSignOut,
-  eventPage,
+  embeddedSettings,
 ) {
   if (role === "host")
-    return [
-      ...(eventPage
-        ? [{ action: "print", label: "Print", icon: "print" }]
-        : []),
-      { action: "settings", label: "Settings", icon: "settings" },
-    ];
+    return embeddedSettings
+      ? []
+      : [{ action: "settings", label: "Settings", icon: "settings" }];
   if (role === "guest")
     return guestHasSignOut
       ? []
@@ -120,10 +117,12 @@ export function pageToolbar(
     create,
     eventPage = !!event,
     hostOnly = false,
+    embeddedSettings = hostOnly && role === "host" && (home || eventPage),
   },
   complete = false,
 ) {
   const guestEvent = guestEventToolbar(event, role);
+  const eventControls = eventPage && (guestEvent || role === "host");
   const render = (items) => {
     if (complete && !preview) {
       if (create) items.push({ action: create, label: "Create", icon: "plus" });
@@ -132,7 +131,7 @@ export function pageToolbar(
           role,
           recipientGrant,
           guestNeedsUsername,
-          eventPage,
+          embeddedSettings,
         ),
       );
       if (items[0]?.action === "home") {
@@ -152,17 +151,21 @@ export function pageToolbar(
       items,
       "Main navigation",
       guestEvent ? eventSummary(event, "guest") : "",
-      guestEvent ? "guest-event-bottom-toolbar" : "",
-      guestEvent && eventPage ? guestToolbarActions(event, role, hostOnly) : "",
+      eventControls || guestEvent ? "guest-event-bottom-toolbar" : "",
+      eventControls ? eventToolbarActions(event, role, hostOnly) : "",
     );
   };
   if (preview)
     return render([
       { action: "exit-preview", label: "Exit read-only preview", icon: "back" },
-      ...(event ? [{ action: "print", label: "Print", icon: "print" }] : []),
+      ...(event && !eventPage
+        ? [{ action: "print", label: "Print", icon: "print" }]
+        : []),
     ]);
   if (role === "visitor")
-    return render([{ action: "print", label: "Print", icon: "print" }]);
+    return render(
+      eventPage ? [] : [{ action: "print", label: "Print", icon: "print" }],
+    );
   if (role === "guest" && guestNeedsUsername)
     return render([{ action: "logout", label: "Sign Out", icon: "settings" }]);
   if (role === "host")
@@ -180,7 +183,9 @@ export function pageToolbar(
     ]);
   return render([
     { action: "home", label: "Home", icon: "home" },
-    ...(event ? [{ action: "print", label: "Print", icon: "print" }] : []),
+    ...(event && !eventPage
+      ? [{ action: "print", label: "Print", icon: "print" }]
+      : []),
   ]);
 }
 
@@ -397,24 +402,20 @@ function confirmEventAction(label, message, action, trigger) {
   return ui`${trigger}<dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
 }
 
-function registryAction(registry, toolbar = false) {
-  const { title, url, confirmation } = registry;
+function registryAction({ title, url, confirmation }) {
+  const label = title === "Wedding Registry" ? "Registry" : title;
   if (!hasInformation(popupRuns(confirmation)))
-    return toolbar
-      ? toolLink(
-          title,
-          "gift",
-          escape(url),
-          'target="_blank" rel="noopener noreferrer"',
-        )
-      : ui`<a class="button registry-button" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a>`;
+    return toolLink(
+      label,
+      "gift",
+      escape(url),
+      'target="_blank" rel="noopener noreferrer"',
+    );
   return confirmEventAction(
-    escape(title),
+    H(label),
     confirmation,
     ui`<a class="button" href="${escape(url)}" target="_blank" rel="noopener noreferrer" data-confirm-event-action>${C("OK")}</a>`,
-    toolbar
-      ? tool("", title, "", "gift", confirmationTrigger)
-      : ui`<button type="button" class="registry-button" ${confirmationTrigger}>${escape(title)}</button>`,
+    tool("", label, "", "gift", confirmationTrigger),
   );
 }
 
@@ -445,23 +446,20 @@ function eventRSVPAction(event, role, hostOnly, toolbar = false) {
       : "";
 }
 
-function guestToolbarActions(event, role, hostOnly) {
+function eventToolbarActions(event, role, hostOnly) {
   const rsvp = eventRSVPAction(event, role, hostOnly, true);
   const verifiedDoor =
     role === "visitor" && hostOnly && !recipientRSVPOpen(event);
-  const registry = (event.registries || [])
-    .map((entry) => registryAction(entry, true))
-    .join("");
+  const registry = (event.registries || []).map(registryAction).join("");
   if ((!rsvp || verifiedDoor) && !registry) return "";
   return ui`<div class="guest-event-choices" aria-label="RSVP and gift registries">${verifiedDoor ? "" : rsvp}${registry}</div>`;
 }
 
 export function eventActions(event, { role, hostOnly, layouts }) {
   const publicRSVP = role === "visitor" && hostOnly;
-  const guestToolbar = guestEventToolbar(event, role);
   const actionItems = {
     rsvp:
-      !guestToolbar || (publicRSVP && !recipientRSVPOpen(event))
+      publicRSVP && !recipientRSVPOpen(event)
         ? eventRSVPAction(event, role, hostOnly)
         : "",
     "recipient-family":
@@ -494,10 +492,6 @@ export function eventActions(event, { role, hostOnly, layouts }) {
         ),
       )
       .join(""),
-    registries:
-      !guestToolbar && (event.registries || []).length
-        ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((entry) => registryAction(entry)).join("")}</div>`
-        : "",
     uploads: event.uploadURL
       ? ui`<a class="button" data-event-edit="uploadURL" href="${escape(event.uploadURL)}" target="_blank" rel="noopener noreferrer">Upload Photos & Videos</a>`
       : "",
@@ -505,11 +499,6 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       ? ui`<a class="button" data-event-edit="viewURL" href="${escape(event.viewURL)}" target="_blank" rel="noopener noreferrer">View Photos & Videos</a>`
       : "",
   };
-  if (actionItems.rsvp && ["guest", "host"].includes(role)) {
-    actionItems.rsvp = `<div class="rsvp-stack" data-layout-action="rsvp">${actionItems.rsvp}${actionItems.registries}${actionItems.uploads}${actionItems.viewURL}</div>`;
-    for (const id of ["registries", "uploads", "viewURL"])
-      delete actionItems[id];
-  }
   const actions = orderedMarkup(
     Object.entries(actionItems).map(([id, markup]) => [
       id,
@@ -617,9 +606,15 @@ export function eventPage(
     parts.splice(parts.indexOf(plans), 1);
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
+  const printControl = includePrintSummary
+    ? button("print", ui`${icon("print")} ${C("Print")}`)
+    : "";
   const previewControl = rolePreviewName
     ? temporaryActions(
         [
+          ...(includePrintSummary
+            ? [{ label: "Print", command: "print", action: "print" }]
+            : []),
           {
             label: "Cancel",
             command: "cancel",
@@ -635,8 +630,10 @@ export function eventPage(
         role === "host" &&
         hostOnly &&
         !event.invitingHousehold
-      ? ui`<div class="event-role-preview-control no-print">${button("event-role-preview-open", C("View as Role"), `data-id="${escape(event.id)}"`)}</div>`
-      : "";
+      ? ui`<div class="event-role-preview-control no-print">${printControl}${button("event-role-preview-open", C("View as Role"), `data-id="${escape(event.id)}"`)}</div>`
+      : printControl
+        ? ui`<div class="event-role-preview-control no-print">${printControl}</div>`
+        : "";
   return (
     (includePrintSummary ? eventPrintSummary(event) : "") +
     previewControl +

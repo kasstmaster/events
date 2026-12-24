@@ -1511,6 +1511,7 @@ function render(target = $("#app"), example = false) {
           home: standardHome,
           eventPage: standardEvent,
           hostOnly: state.hostOnly,
+          embeddedSettings: hasEmbeddedHostSettings(),
         })
       : "");
   if (!example && !rolePreview && target === $("#app"))
@@ -1638,16 +1639,20 @@ function render(target = $("#app"), example = false) {
         role,
         state.visitor?.grant,
         guestNeedsUsername,
-        standardEvent,
+        hasEmbeddedHostSettings(),
       ))
         footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
       const home = footer.querySelector(':scope > [data-action="home"]');
       if (home) {
-        const center = Math.floor((footer.children.length - 1) / 2);
+        const controls = () =>
+          [...footer.children].filter((item) =>
+            item.matches(".nav-control, .browse-menu"),
+          );
+        const center = Math.floor((controls().length - 1) / 2);
         home.remove();
         create?.remove();
         const anchor =
-          footer.children[Math.max(0, center - Number(!!create))] ?? null;
+          controls()[Math.max(0, center - Number(!!create))] ?? null;
         if (create) footer.insertBefore(create, anchor);
         footer.insertBefore(home, anchor);
       }

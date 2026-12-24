@@ -267,7 +267,7 @@ async function footer(p, names) {
               "contacts-select-event",
               "contacts-invite-cancel",
             ].includes(e.dataset.action) &&
-            !e.dataset.action.endsWith("search") &&
+            !e.dataset.action?.endsWith("search") &&
             e.dataset.icon !== "plus",
         )
         .map((e) => e.getAttribute("aria-label"))
@@ -843,14 +843,17 @@ try {
   await footer(p, [
     "Home",
     "Invite",
-    "Print",
+    "RSVP",
     "Family",
     "Contacts",
     "Edit Event",
     "Settings",
   ]);
   assert.equal(await p.locator(".top-shell [data-action=print]").count(), 0);
-  assert.equal(await p.locator(".toolbar [data-action=print]").count(), 1);
+  assert.equal(
+    await p.locator(".event-role-preview-control [data-action=print]").count(),
+    1,
+  );
   stage("event appearance independence and description coverage");
   await click(p, "Edit Event");
   await editValue(p, "Description", "Color", "Description color", "#554433");

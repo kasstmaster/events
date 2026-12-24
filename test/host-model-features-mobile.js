@@ -152,29 +152,6 @@ const browser = await chromium.launch({
       : chromium.executablePath()),
   args: ["--no-sandbox"],
 });
-async function assertRSVPActionWidths(page) {
-  const actions = page.locator("[data-event-actions]");
-  assert.ok(
-    await actions.evaluate((group) => {
-      const buttons = [...group.querySelectorAll("button, a.button")].filter(
-        (button) => !button.closest("dialog"),
-      );
-      const rsvp = group
-        .querySelector('[data-action="rsvp"]')
-        .getBoundingClientRect();
-      return (
-        buttons.length >= 3 &&
-        buttons.every((button) => {
-          const bounds = button.getBoundingClientRect();
-          return (
-            Math.abs(bounds.width - rsvp.width) < 1 &&
-            Math.abs(bounds.left - rsvp.left) < 1
-          );
-        })
-      );
-    }),
-  );
-}
 const background = (page) =>
   page
     .locator("html")
@@ -446,13 +423,11 @@ try {
 
     if (width !== 768) {
       await page.setViewportSize({ width, height: 600 });
-      await page.locator('.toolbar [data-action="settings"]').click();
       const settings = page.locator("#page-settings");
+      await settings.scrollIntoViewIfNeeded();
       assert.equal(
-        await settings.evaluate(
-          (section) => section === document.activeElement,
-        ),
-        true,
+        await page.locator('.toolbar [data-action="settings"]').count(),
+        0,
       );
       assert.ok(
         await settings.evaluate((section) =>
@@ -865,7 +840,7 @@ try {
         .getByRole("heading", { name: event.title, exact: true })
         .waitFor();
     }
-    await page.locator('.toolbar [data-action="settings"]').click();
+    await page.locator("#page-settings").scrollIntoViewIfNeeded();
     assert.equal(await background(page), "#554422");
     if (width === 390) {
       await page.setViewportSize({ width: 320, height: 1000 });
@@ -1266,7 +1241,12 @@ try {
         width,
       );
     }
-    await assertRSVPActionWidths(page);
+    const hostActions = page.locator(".toolbar .guest-event-choices");
+    await hostActions.locator('[data-icon="rsvp"]').waitFor();
+    await hostActions.locator('[data-icon="gift"]').first().waitFor();
+    await page
+      .locator('.event-role-preview-control [data-action="print"]')
+      .waitFor({ state: "attached" });
     if (width === 390) {
       await page.locator('[data-action="share-details"]').click();
       const evite = page.getByRole("dialog", { name: "Evite", exact: true });
@@ -1625,12 +1605,10 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
-    const print = q.locator(".toolbar [data-action=print]");
+    const print = q.locator(".event-role-preview-control [data-action=print]");
     await print.waitFor();
     const initialPrint = await print.boundingBox();
-    assert.ok(
-      Math.abs(initialPrint.x + initialPrint.width / 2 - width / 2) < 1,
-    );
+    assert.ok(initialPrint.x + initialPrint.width > width - 25);
 
     await q
       .locator(".top-shell .event-household-name")
@@ -1654,6 +1632,10 @@ try {
       "https://example.test/gifts",
     );
     assert.equal(await registryTool.locator("svg").count(), 1);
+    for (const control of [rsvpTool, registryTool]) {
+      const bounds = await control.boundingBox();
+      assert.ok(bounds.y > initialPrint.y + initialPrint.height);
+    }
     const bookTool = guestTools.getByRole("button", {
       name: "Book registry",
       exact: true,
@@ -1950,9 +1932,7 @@ try {
         .waitFor();
       assert.equal(await q.locator(".top-shell .event-summary").count(), 0);
       const currentPrint = await print.boundingBox();
-      assert.ok(
-        Math.abs(currentPrint.x + currentPrint.width / 2 - width / 2) < 1,
-      );
+      assert.ok(currentPrint.x + currentPrint.width > width - 25);
       const summary = q.locator(".toolbar .event-summary");
       await summary.evaluate((node) => {
         node.style.display = "none";
@@ -2130,7 +2110,7 @@ try {
       { name: "events_session", value: restricted.token, url: origin },
     ]);
   await promoted.goto(origin);
-  await promoted.locator('.toolbar [data-action="settings"]').click();
+  await promoted.locator("#page-settings").scrollIntoViewIfNeeded();
   await promoted
     .locator("[data-settings-buttons]")
     .getByRole("button", { name: "Family History", exact: true })

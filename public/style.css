@@ -1560,7 +1560,11 @@ body .browse-menu [aria-checked="true"] {
     repeat(3, minmax(0, 1fr));
   display: grid;
   grid-template-columns: var(--guest-toolbar-columns);
-  grid-template-rows: max(58px, calc(3.7 * var(--toolbar-label-size) + 20px));
+  --guest-toolbar-row-height: max(
+    58px,
+    calc(3.7 * var(--toolbar-label-size) + 20px)
+  );
+  grid-template-rows: var(--guest-toolbar-row-height);
   gap: 0;
 }
 .guest-event-bottom-toolbar > * {
@@ -1602,22 +1606,24 @@ body .browse-menu [aria-checked="true"] {
 }
 .guest-event-bottom-toolbar
   :is(
+    [data-action="invite-guests"],
     [data-action="logout"],
-    [data-action="recipient-sign-out"],
-    [data-action="settings"]
+    [data-action="recipient-sign-out"]
   ) {
   grid-column: 6;
+}
+.guest-event-bottom-toolbar > [data-action="settings"] {
+  grid-column: 5;
+}
+.guest-event-bottom-toolbar > [data-action="share-details"] {
+  grid-column: 7;
 }
 .guest-event-bottom-toolbar [data-event-total="invited"] {
   grid-column: 7;
   justify-self: end;
 }
 .guest-event-bottom-toolbar
-  :is(
-    [data-action="home"],
-    [data-action="exit-preview"],
-    [data-action="share-details"]
-  ) {
+  :is([data-action="home"], [data-action="exit-preview"]) {
   grid-column: 1;
 }
 .top-shell .event-summary {
@@ -3995,29 +4001,66 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   margin-inline-end: 0.35em;
 }
 
+.guest-event-choices {
+  display: flex;
+  align-items: flex-start;
+  align-self: center;
+  grid-column: 2 / 5;
+  min-width: 0;
+  overflow-x: auto;
+}
+.guest-event-bottom-toolbar:not(
+    :has(> [data-action="home"], > [data-action="exit-preview"])
+  )
+  > .guest-event-choices {
+  grid-column-start: 1;
+}
+.guest-event-choices > .nav-control {
+  flex: 1 0 50px;
+  max-width: 110px;
+  text-decoration: none;
+}
+.guest-event-choices > .nav-control span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 #app .toolbar.guest-event-bottom-toolbar:has(> .guest-event-choices) {
-  grid-template-rows: auto max(
-      58px,
-      calc(3.7 * var(--toolbar-label-size) + 20px)
-    );
   height: auto;
 }
 .guest-event-bottom-toolbar:has(> .guest-event-choices)
-  > :not(.guest-event-choices) {
+  :is(.event-summary, .event-summary .totals) {
+  display: contents;
+}
+#app
+  .toolbar.guest-event-bottom-toolbar:has(> .guest-event-choices):has(
+    :is([data-event-total="attending"], [data-event-total="items-needed"])
+  ) {
+  grid-template-rows: auto var(--guest-toolbar-row-height);
+}
+.guest-event-bottom-toolbar:has(> .guest-event-choices):has(
+    :is([data-event-total="attending"], [data-event-total="items-needed"])
+  )
+  :is(
+    .nav-control,
+    .guest-event-choices,
+    [data-event-total="invited"],
+    [data-event-total="your-items"]
+  ) {
   grid-row: 2;
 }
-.guest-event-choices {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--action-gap);
-  grid-column: 1 / -1;
-  padding: 4px 6px;
-}
-.guest-event-choices > .nav-control {
-  flex: 0 1 110px;
-  text-decoration: none;
-  min-width: 0;
-  white-space: normal;
+.guest-event-bottom-toolbar:has(> .guest-event-choices)
+  .event-summary
+  [data-event-total] {
+  align-self: center;
+  text-align: center;
   overflow-wrap: anywhere;
+}
+
+.event-role-preview-control {
+  pointer-events: none;
+}
+.event-role-preview-control > button {
+  pointer-events: auto;
 }
