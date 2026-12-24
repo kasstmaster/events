@@ -45,7 +45,6 @@ import {
 } from "/address-system.js";
 import {
   dateLabel,
-  eventInformation,
   renderInformation,
   informationSizes,
   popupRuns,
@@ -1430,6 +1429,11 @@ function render(target = $("#app"), example = false) {
       applyDesign(state.activeUI.design, designTarget);
     if (event) {
       standardEvent = true;
+      if (state.eventLayoutDraft?.event === event.id)
+        event = {
+          ...event,
+          informationLayout: state.eventLayoutDraft.informationLayout,
+        };
       if (rolePreview)
         event = {
           ...event,
@@ -1791,12 +1795,10 @@ function render(target = $("#app"), example = false) {
   )
     applySettingsPalette(designTarget);
   applyPersonalLayouts(target, active);
-  const layoutEvent = settingsAppearanceEvent();
-  if (layoutEvent)
-    for (const preview of target.querySelectorAll(
-      ".layout-information-preview",
-    ))
-      applyDesign(layoutEvent.ui.design, preview);
+  if (state.eventLayoutDraft)
+    target
+      .querySelector("#appearance-toolbar")
+      ?.insertAdjacentHTML("beforeend", eventLayoutEditor());
   if (!example) {
     if (state.view === "management" && existingEditor)
       target.querySelector("#main").append(existingEditor);
@@ -2262,40 +2264,13 @@ function contactSelectionTargets() {
     ...state.data.guests.map(({ id }) => id),
     ...addressBookFamilyMembers().map(({ id }) => id),
   ]);
-  const selected = new Set(
-    [...contactInviteSelection].filter((id) => active.has(id)),
-  );
-  if (contactInviteEventsOpen) {
-    const guests = new Map(state.data.guests.map((g) => [g.id, g]));
-    const children = new Map();
-    for (const g of state.data.guests)
-      if (g.parent) {
-        if (!children.has(g.parent)) children.set(g.parent, []);
-        children.get(g.parent).push(g.id);
-      }
-    for (const id of contactInviteSelection) {
-      const guest = guests.get(id);
-      if (!guest) continue;
-      if (!contactUninvite && guest.parent && guests.has(guest.parent))
-        selected.add(guest.parent);
-      if (contactUninvite && !guest.parent)
-        for (const child of children.get(id) || []) selected.add(child);
-    }
-  }
-  return selected;
+  return new Set([...contactInviteSelection].filter((id) => active.has(id)));
 }
 function restoreEventInviteDraft(apply) {
   const draft = state.eventInviteDraft;
   if (!draft) return;
   if (apply) {
     const selected = contactSelectionTargets();
-    for (const guest of state.data.guests)
-      if (
-        selected.has(guest.id) &&
-        guest.parent &&
-        !contactByID(guest.parent)?.deceased
-      )
-        selected.add(guest.parent);
     draft.form.querySelector("[data-invitation-values]").innerHTML = [
       ...selected,
     ]
@@ -2680,11 +2655,6 @@ function updateContactSelection(guests, checked) {
       contactInviteSelection.add(key);
     } else {
       contactInviteSelection.delete(key);
-      if (contactInviteEventsOpen && contactUninvite) {
-        if (guest.parent) contactInviteSelection.delete(guest.parent);
-      } else if (contactInviteEventsOpen)
-        for (const child of state.data.guests.filter((g) => g.parent === key))
-          contactInviteSelection.delete(child.id);
     }
   }
   contactInviteError = "";
@@ -3305,16 +3275,29 @@ async function share(event = selectedEvent()) {
 let eviteAttachment;
 function openEvite(event) {
   const invited = new Set(event.invited);
+  const responders = new Set(
+    state.data.guests
+      .filter((guest) => invited.has(guest.id) && !guest.deceased)
+      .map((guest) => guest.parent || guest.id),
+  );
   const guests = state.data.guests.filter(
-    (guest) => invited.has(guest.id) && !guest.parent && !guest.deceased,
+    (guest) => responders.has(guest.id) && !guest.parent && !guest.deceased,
   );
   const link = state.shareURL;
   const details = [event.date && dateLabel(event.date), event.time]
     .filter(Boolean)
     .join(" · ");
-  const body = [`You're invited to ${event.title}!`, details, `RSVP: ${link}`]
-    .filter(Boolean)
-    .join("\n");
+  const invitationMessage = (isGuest) =>
+    [
+      isGuest
+        ? `You're invited to ${event.title}!`
+        : `Your household is invited to ${event.title}!`,
+      details,
+      `RSVP: ${link}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  const body = invitationMessage(guests.every(({ id }) => invited.has(id)));
   const separator =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
@@ -3322,7 +3305,12 @@ function openEvite(event) {
       : "?";
   const validPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone || "");
   const messageFor = (guest) =>
-    guest.inviteCode ? body + "\nHousehold ID: " + guest.inviteCode : body;
+    [
+      invitationMessage(invited.has(guest.id)),
+      guest.inviteCode && "Household ID: " + guest.inviteCode,
+    ]
+      .filter(Boolean)
+      .join("\n");
   eviteAttachment = null;
   modal(
     C("Send Evite"),
@@ -4855,20 +4843,31 @@ async function runAction(target) {
           if (!current) throw new Error(C("The event is no longer available."));
           state.data = { ...state.data, ...fresh };
           state.eventLayoutError = "";
+          const fromSettings =
+            state.settingsOpen && !hasEmbeddedHostSettings()
+              ? state.view
+              : null;
           state.eventLayoutDraft = {
+            fromSettings,
             event: current.id,
             record: structuredClone(current),
             informationLayout: current.informationLayout || "default",
             dirty: false,
           };
+          if (fromSettings) {
+            state.view = "home";
+            state.event = current.id;
+          }
         }
       } else if (action === "event-layout-select" && state.eventLayoutDraft) {
         if (!["default", "invitation"].includes(key)) return;
         state.eventLayoutDraft.informationLayout = key;
         state.eventLayoutDraft.dirty = true;
-      } else if (action === "event-layout-cancel")
+      } else if (action === "event-layout-cancel") {
+        if (state.eventLayoutDraft?.fromSettings)
+          state.view = state.eventLayoutDraft.fromSettings;
         state.eventLayoutDraft = null;
-      else if (action === "event-layout-save" && state.eventLayoutDraft) {
+      } else if (action === "event-layout-save" && state.eventLayoutDraft) {
         const draft = state.eventLayoutDraft,
           record = draft.record;
         state.eventLayoutSaving = true;
@@ -4886,6 +4885,7 @@ async function runAction(target) {
             },
           });
           state.eventLayoutDraft = null;
+          if (draft.fromSettings) state.view = draft.fromSettings;
           await load();
           notify(C("Layout saved."));
         } catch (error) {
@@ -5926,21 +5926,21 @@ function settingsAppearanceContent() {
           sources[0].id,
         )}${button("page-copy-apply", H("Preview copied formatting"))}</div></section>`
       : ""
-  }${event && state.eventLayoutDraft?.event === event.id ? eventLayoutEditor(event) : ""}`;
+  }`;
 }
-function eventLayoutEditor(event) {
+function eventLayoutEditor() {
   const draft = state.eventLayoutDraft;
-  return ui`<section class="event-layout-editor" aria-busy="${!!state.eventLayoutSaving}">${eventContainerTitle("Layout")}<div class="panel"><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Event information</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event information layout")}">${[
+  return ui`<section class="event-layout-editor" aria-busy="${!!state.eventLayoutSaving}"><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Event information</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event information layout")}">${[
     ["default", "Default"],
     ["invitation", "Invitation style"],
   ]
     .map(
       ([value, label]) =>
-        ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-id="${value}"><strong>${C(label)}</strong><div class="layout-information-preview">${eventInformation(event, true, value)}</div></button>`,
+        ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-id="${value}">${C(label)}</button>`,
     )
     .join(
       "",
-    )}</div></fieldset>${editorActions("Save Layout", "event-layout-cancel", "event-layout-save", state.eventLayoutSaving)}<p role="alert">${escape(state.eventLayoutError || "")}</p></div></section>`;
+    )}</div></fieldset>${editorActions("Save Layout", "event-layout-cancel", "event-layout-save", state.eventLayoutSaving)}<p role="alert">${escape(state.eventLayoutError || "")}</p></section>`;
 }
 function leaveEventLayout(target) {
   if (
@@ -6015,7 +6015,9 @@ async function startAppearance(scope, globalOptions, copiedDesign) {
   appearance.start({
     design: initial,
     eventDesign: scope === "event",
-    contentActions: [],
+    contentActions: event
+      ? [{ action: "event-layout-open", label: "Layout" }]
+      : [],
     copiedDesign,
     preview: globalOptions?.preview,
     cancel: () => {

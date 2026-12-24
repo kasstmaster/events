@@ -364,10 +364,13 @@ function eventInvitations(
       !guest ||
       (guest.deceased && !retained) ||
       (guest.parent &&
-        (!invited.includes(guest.parent) ||
+        (!available.has(guest.parent) ||
           (available.get(guest.parent)?.deceased && !retained)))
     )
-      fail(400, "Invite each child with their designated adult.");
+      fail(
+        400,
+        "Choose available guests and an active parent for each invited child.",
+      );
   }
   if (existing && !allowRecordedRemovals) {
     for (const response of store
@@ -2650,7 +2653,7 @@ export function createHandler({
           if (person.deceased || !event.invited.includes(person.id))
             fail(404, "Invitation not found.");
           const adult = person.parent ? owned("guest", person.parent) : person;
-          if (adult.deceased || !event.invited.includes(adult.id))
+          if (!store.canRSVP(event, household, adult.id))
             fail(404, "Invitation not found.");
           const subject = { household, guest: adult.id };
           json(
@@ -2905,9 +2908,11 @@ export function createHandler({
             relation = view.relations.find(
               (link) =>
                 (!input.guestEntry || link.guest === input.guestEntry) &&
-                store
-                  .get("event", match[1], link.household)
-                  ?.invited.includes(link.guest),
+                store.canRSVP(
+                  store.get("event", match[1], link.household),
+                  link.household,
+                  link.guest,
+                ),
             );
           if (!relation) fail(404, "Event not found.");
           const event = store.get("event", match[1], relation.household);

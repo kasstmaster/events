@@ -192,7 +192,7 @@ export function invitationsForIdentity(store, identity) {
   const events = relations.flatMap((link) =>
     store
       .list("event", link.household)
-      .filter((event) => event.invited.includes(link.guest))
+      .filter((event) => store.canRSVP(event, link.household, link.guest))
       .map((event) => ({
         ...addressEvent(store, event, {
           household: link.household,

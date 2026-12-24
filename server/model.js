@@ -1020,14 +1020,41 @@ export class Store {
       if (invited.has(id)) invited.add("plus-one:" + id);
     return invited;
   }
+  eventRSVPAdults(event, household) {
+    if (!event) return [];
+    const guests = this.list("guest", household);
+    const invited = new Set(event.invited);
+    const responsible = new Set(
+      guests
+        .filter(({ id, deceased }) => invited.has(id) && !deceased)
+        .map(({ id, parent }) => parent || id),
+    );
+    return guests.filter(
+      ({ id, parent, deceased }) => !parent && !deceased && responsible.has(id),
+    );
+  }
+  canRSVP(event, household, guest) {
+    if (!event) return false;
+    const contact = this.get("guest", guest, household);
+    if (!contact || contact.parent || contact.deceased) return false;
+    if (event.invited.includes(guest)) return true;
+    const invited = new Set(event.invited);
+    return this.list("guest", household).some(
+      ({ id, parent, deceased }) =>
+        parent === guest && !deceased && invited.has(id),
+    );
+  }
   eventResponses(event, household) {
     const invited = this.eventAttendanceIds(event, household);
+    const responders = new Set(
+      this.eventRSVPAdults(event, household).map(({ id }) => id),
+    );
     return this.list("response", household)
       .filter(
         (response) =>
           response.event === event.id &&
           !response.uninvited &&
-          (response.hostFamily || invited.has(response.guest)),
+          (response.hostFamily || responders.has(response.guest)),
       )
       .map((response) =>
         response.hostFamily
@@ -1097,7 +1124,9 @@ export class Store {
       (g) =>
         !g.deceased && g.parent === guest.id && event.invited.includes(g.id),
     );
-    const members = [guest, ...children];
+    const members = event.invited.includes(guest.id)
+      ? [guest, ...children]
+      : children;
     if (event.plusOnes?.includes(guest.id))
       members.push({
         id: "plus-one:" + guest.id,
@@ -1166,7 +1195,11 @@ export class Store {
   ) {
     return this.transaction(() => {
       const current = this.get("event", event.id, session.household);
-      if (!current || (!hostFamily && !current.invited.includes(session.guest)))
+      if (
+        !current ||
+        (!hostFamily &&
+          !this.canRSVP(current, session.household, session.guest))
+      )
         fail(404, "Event not found.");
       const key = `${event.id}:${hostFamily ? "host-family" : session.guest}`,
         previous = this.get("response", key, session.household);

@@ -920,7 +920,11 @@ export async function personalAPI({
     const relation = invitationsForIdentity(store, identity).relations.find(
       (r) =>
         r.guest === input.guestEntry &&
-        store.get("event", rsvp[1], r.household)?.invited.includes(r.guest),
+        store.canRSVP(
+          store.get("event", rsvp[1], r.household),
+          r.household,
+          r.guest,
+        ),
     );
     if (!relation) fail(404, "Event not found.");
     json(

@@ -24,6 +24,59 @@ test("public invitation is default-off and does not disclose contacts", async (t
   );
 });
 
+test("a parent can RSVP for a child-only invitation without attending", async (t) => {
+  const f = await application(t, env);
+  const host = await f.host("Alpha");
+  const parent = await f.guest(host, { first: "Parent" });
+  const child = await f.guest(host, { first: "Child", parent: parent.id });
+  const sibling = await f.guest(host, { first: "Sibling", parent: parent.id });
+  const event = await f.event(host, [child]);
+  const prepare = await f.request(
+    `/api/host/events/${event.id}/public-invitation`,
+    {
+      method: "POST",
+      cookie: host.cookie,
+      data: { version: event.version },
+    },
+  );
+  assert.equal(prepare.status, 200);
+  assert.deepEqual(
+    prepare.body.recipients.map(({ guest }) => guest),
+    [parent.id],
+  );
+  const path = `/api/public/events/${prepare.body.reference}`;
+  const access = await f.request(path + "/access", {
+    method: "POST",
+    data: { householdID: prepare.body.recipients[0].householdID },
+  });
+  assert.equal(access.status, 200);
+  assert.deepEqual(
+    access.body.event.members.map(({ id }) => id),
+    [child.id],
+  );
+  const submit = (attendance) =>
+    f.request(path + "/rsvp", {
+      method: "PUT",
+      data: { grant: access.body.grant, version: 0, attendance, claims: {} },
+    });
+  assert.equal((await submit({ [parent.id]: "yes" })).status, 400);
+  assert.equal((await submit({ [sibling.id]: "yes" })).status, 400);
+  assert.equal((await submit({ [child.id]: "yes" })).status, 200);
+  const totals = f.store.totals(event, host.household.id);
+  assert.deepEqual([totals.invited, totals.attending], [1, 1]);
+  const revoked = await f.request(
+    `/api/host/events/${event.id}/uninvite-guests`,
+    {
+      method: "POST",
+      cookie: host.cookie,
+      version: event.version,
+      data: { guestIds: [child.id] },
+    },
+  );
+  assert.equal(revoked.status, 200);
+  assert.equal((await submit({ [child.id]: "no" })).status, 404);
+});
+
 test("anonymous scoped RSVP preserves history, children and independent host books", async (t) => {
   const f = await application(t, env),
     a = await f.host("Alpha"),

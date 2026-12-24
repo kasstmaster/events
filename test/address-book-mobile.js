@@ -346,11 +346,11 @@ try {
         .count(),
       0,
     );
-    assert.ok(
-      await p
-        .getByLabel("Select Riley · Example Household", { exact: true })
-        .isChecked(),
-    );
+    const childSelection = p.getByLabel("Select Riley · Example Household", {
+      exact: true,
+    });
+    assert.equal(await childSelection.isChecked(), false);
+    await childSelection.check();
     await p.locator("button.contacts-event-picker").click();
     await p
       .getByRole("dialog", { name: "Select an Event", exact: true })
@@ -464,10 +464,10 @@ try {
 
     assert.equal(await p.locator(".contacts-event-picker").count(), 0);
     for (const event of events.slice(0, 2)) {
-      assert.equal(
-        store.get("event", event.id, host.household).invited.length,
-        3,
-      );
+      assert.deepEqual(store.get("event", event.id, host.household).invited, [
+        keep.id,
+        child.id,
+      ]);
       assert.equal(
         store.get("response", `${event.id}:${adult.id}`, host.household)
           .uninvited,
