@@ -61,6 +61,7 @@ import {
   topbar,
   editorActions,
   temporaryActions,
+  editorToolbar,
   contactIdentityFields,
   row,
   searchBox,
@@ -1795,10 +1796,12 @@ function render(target = $("#app"), example = false) {
   )
     applySettingsPalette(designTarget);
   applyPersonalLayouts(target, active);
-  if (state.eventLayoutDraft)
+  if (state.eventLayoutDraft) {
+    target.querySelector(".top-shell")?.classList.add("appearance-active");
     target
       .querySelector("#appearance-toolbar")
       ?.insertAdjacentHTML("beforeend", eventLayoutEditor());
+  }
   if (!example) {
     if (state.view === "management" && existingEditor)
       target.querySelector("#main").append(existingEditor);
@@ -4863,7 +4866,16 @@ async function runAction(target) {
         if (!["default", "invitation"].includes(key)) return;
         state.eventLayoutDraft.informationLayout = key;
         state.eventLayoutDraft.dirty = true;
-      } else if (action === "event-layout-cancel") {
+      } else if (
+        action === "event-layout-cancel" ||
+        action === "event-layout-back"
+      ) {
+        if (
+          action === "event-layout-back" &&
+          state.eventLayoutDraft?.dirty &&
+          !confirm(String(C("Discard unsaved layout changes?")))
+        )
+          return;
         if (state.eventLayoutDraft?.fromSettings)
           state.view = state.eventLayoutDraft.fromSettings;
         state.eventLayoutDraft = null;
@@ -5930,17 +5942,22 @@ function settingsAppearanceContent() {
 }
 function eventLayoutEditor() {
   const draft = state.eventLayoutDraft;
-  return ui`<section class="event-layout-editor" aria-busy="${!!state.eventLayoutSaving}"><fieldset ${state.eventLayoutSaving ? "disabled" : ""}><legend>Event information</legend><div class="event-layout-options" role="radiogroup" aria-label="${H("Event information layout")}">${[
-    ["default", "Default"],
-    ["invitation", "Invitation style"],
-  ]
-    .map(
-      ([value, label]) =>
-        ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-id="${value}">${C(label)}</button>`,
-    )
-    .join(
-      "",
-    )}</div></fieldset>${editorActions("Save Layout", "event-layout-cancel", "event-layout-save", state.eventLayoutSaving)}<p role="alert">${escape(state.eventLayoutError || "")}</p></section>`;
+  const saving = !!state.eventLayoutSaving;
+  return ui`<div class="event-layout-editor" aria-busy="${saving}">${tool("event-layout-back", "Back", "", "back", saving ? "disabled" : "", " appearance-back")}${editorToolbar(
+    {
+      categoryLabel: "Event information layout",
+      categoryRole: "radiogroup",
+      categories: [
+        ["default", "Default"],
+        ["invitation", "Invitation style"],
+      ]
+        .map(
+          ([value, label]) =>
+            ui`<button type="button" role="radio" aria-checked="${draft.informationLayout === value}" data-action="event-layout-select" data-id="${value}" ${saving ? "disabled" : ""}>${C(label)}</button>`,
+        )
+        .join(""),
+    },
+  )}${editorActions("Save Layout", "event-layout-cancel", "event-layout-save", saving)}${state.eventLayoutError ? ui`<p class="appearance-error" role="alert">${escape(state.eventLayoutError)}</p>` : ""}</div>`;
 }
 function leaveEventLayout(target) {
   if (
@@ -6015,9 +6032,6 @@ async function startAppearance(scope, globalOptions, copiedDesign) {
   appearance.start({
     design: initial,
     eventDesign: scope === "event",
-    contentActions: event
-      ? [{ action: "event-layout-open", label: "Layout" }]
-      : [],
     copiedDesign,
     preview: globalOptions?.preview,
     cancel: () => {

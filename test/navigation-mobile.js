@@ -1623,6 +1623,13 @@ try {
   await p
     .locator('[data-design-settings] button[data-action="page-design-options"]')
     .click();
+  assert.deepEqual(
+    await p
+      .getByRole("group", { name: "Design options" })
+      .getByRole("button")
+      .allTextContents(),
+    ["Default Mode", "Custom Mode", "Layout", "Copy Formatting"],
+  );
   await p
     .getByRole("group", { name: "Design options" })
     .getByRole("button", { name: "Layout", exact: true })
@@ -1634,6 +1641,13 @@ try {
     exact: true,
   });
   assert.equal(await informationOptions.getByRole("radio").count(), 2);
+  assert.equal(
+    await informationOptions.getAttribute("class"),
+    "appearance-categories",
+  );
+  await layoutEditor
+    .getByRole("button", { name: "Back", exact: true })
+    .waitFor();
   assert.equal(await layoutEditor.getByRole("radiogroup").count(), 1);
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
@@ -1757,6 +1771,14 @@ try {
   );
   await click(p, "Settings");
   await option(p, "Custom Mode");
+  await p.locator("#appearance-toolbar .appearance-categories").waitFor();
+  assert.equal(
+    await p
+      .locator("#appearance-toolbar")
+      .getByRole("button", { name: "Layout", exact: true })
+      .count(),
+    0,
+  );
   await selectAppearanceCategory(p, "Description");
   await p
     .getByLabel("Appearance actions", { exact: true })
