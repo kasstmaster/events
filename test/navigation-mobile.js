@@ -290,7 +290,7 @@ async function footer(p, names) {
               "contacts-select-event",
               "contacts-invite-cancel",
             ].includes(e.dataset.action) &&
-            !e.dataset.action.endsWith("search") &&
+            !e.dataset.action?.endsWith("search") &&
             e.dataset.icon !== "plus",
         )
         .map((e) => e.getAttribute("aria-label"))
@@ -1460,7 +1460,7 @@ try {
     0,
     "Host cannot edit shared interface wording",
   );
-  await footer(g, ["Home", "Print", "Sign Out"]);
+  await footer(g, ["Home", "Print", "RSVP", "Sign Out"]);
   assert.equal(await g.locator(".event-summary").count(), 1);
   assert.equal(
     await g.getByRole("button", { name: "Edit Event", exact: true }).count(),
