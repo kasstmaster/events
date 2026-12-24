@@ -1241,9 +1241,33 @@ try {
         width,
       );
     }
-    const hostActions = page.locator(".toolbar .guest-event-choices");
+    const hostActions = page.locator(".toolbar .event-toolbar-row");
     await hostActions.locator('[data-icon="rsvp"]').waitFor();
     await hostActions.locator('[data-icon="gift"]').first().waitFor();
+    const buttons = await hostActions
+      .locator(":scope > .nav-control")
+      .evaluateAll((controls) =>
+        controls.map((control) => {
+          const { x, y, width } = control.getBoundingClientRect();
+          return { action: control.dataset.action, center: x + width / 2, y };
+        }),
+      );
+    assert.ok(buttons.some(({ action }) => action === "invite-guests"));
+    assert.ok(buttons.some(({ action }) => action === "share-details"));
+    assert.ok(
+      Math.abs(
+        buttons.find(({ action }) => action === "home").center - width / 2,
+      ) < 1,
+    );
+    const spacing = buttons[1].center - buttons[0].center;
+    assert.ok(
+      buttons.every(
+        (button, index) =>
+          index === 0 ||
+          Math.abs(button.center - buttons[index - 1].center - spacing) < 1,
+      ),
+    );
+    assert.ok(buttons.every(({ y }) => Math.abs(y - buttons[0].y) < 1));
     await page
       .locator('.event-role-preview-control [data-action="print"]')
       .waitFor({ state: "attached" });
@@ -1618,7 +1642,7 @@ try {
       .locator(".event-hero")
       .getByText("Santa Rosa, CA", { exact: true })
       .waitFor();
-    const guestTools = q.locator(".toolbar .guest-event-choices");
+    const guestTools = q.locator(".toolbar .event-toolbar-row");
     const rsvpTool = guestTools.getByRole("button", { name: /^(Edit )?RSVP$/ });
     assert.equal(await rsvpTool.getAttribute("data-icon"), "rsvp");
     assert.equal(await rsvpTool.locator("svg").count(), 1);
@@ -1757,7 +1781,7 @@ try {
       .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
       .waitFor();
     await q
-      .locator(".guest-event-choices")
+      .locator(".event-toolbar-row")
       .getByRole("button", { name: /^(Edit )?RSVP$/ })
       .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
@@ -1944,10 +1968,7 @@ try {
       const invited = await q
         .locator('.toolbar [data-event-total="invited"]')
         .boundingBox();
-      const signOut = await q
-        .locator('.toolbar [data-action="recipient-sign-out"]')
-        .boundingBox();
-      assert.ok(invited.x >= signOut.x + signOut.width - 1);
+      assert.ok(invited.x + invited.width > width - 25);
 
       assert.equal(
         store.get("response", empty.id + ":" + guest.id, host.household)

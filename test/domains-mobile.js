@@ -172,7 +172,7 @@ try {
         "#102030",
       );
       await page
-        .locator(".guest-event-choices")
+        .locator(".event-toolbar-row")
         .getByRole("button", { name: "RSVP", exact: true })
         .click();
       const dialog = page.locator("form[data-form=rsvp]");

@@ -464,7 +464,7 @@ test(
         .getByRole("link", { name: "Our registry", exact: true })
         .waitFor();
       await page
-        .locator(".guest-event-choices")
+        .locator(".event-toolbar-row")
         .getByRole("button", {
           name: "RSVP",
           exact: true,
