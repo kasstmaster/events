@@ -840,6 +840,10 @@ try {
         .getByRole("heading", { name: event.title, exact: true })
         .waitFor();
     }
+    await page
+      .locator("#page-settings [data-settings-buttons]")
+      .getByRole("heading", { name: "Settings", exact: true })
+      .waitFor();
     await page.locator("#page-settings").scrollIntoViewIfNeeded();
     assert.equal(await background(page), "#554422");
     if (width === 390) {
