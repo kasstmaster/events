@@ -400,14 +400,14 @@ try {
   await setAppearance(
     h.page,
     "Containers",
-    "Inner containers",
+    null,
     "Containers background",
     "#eeeeee",
   );
   await setAppearance(
     h.page,
     "Containers",
-    "Inner containers",
+    null,
     "Containers border color",
     "#123456",
   );

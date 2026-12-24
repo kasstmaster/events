@@ -290,10 +290,11 @@ async function footer(p, names) {
 async function editValue(p, category, action, label, value) {
   const { selectAppearanceCategory } = await import("./helpers/navigation.js");
   await selectAppearanceCategory(p, category);
-  await p
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: action, exact: true })
-    .click();
+  if (action)
+    await p
+      .getByLabel("Appearance actions", { exact: true })
+      .getByRole("button", { name: action, exact: true })
+      .click();
   const input = p.getByLabel(label, { exact: true });
   if (await input.evaluate((el) => el.tagName === "SELECT"))
     await input.selectOption(value);
@@ -424,22 +425,10 @@ try {
   assert.deepEqual(store.household(host.household).design, before);
   await click(p, "Edit House");
   await editValue(p, "Text", "Color", "Text color", "#123456");
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Containers background",
-    "#e1e2e3",
-  );
+  await editValue(p, "Containers", null, "Containers background", "#e1e2e3");
   await editValue(p, "Titles", "Font", "Titles font", "Verdana");
   await editValue(p, "Titles", "Style", "Titles style", "italic");
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Containers border color",
-    "#112233",
-  );
+  await editValue(p, "Containers", null, "Containers border color", "#112233");
   assert.equal(
     await p
       .locator("[data-home-card=contacts]")
@@ -465,10 +454,6 @@ try {
   await p
     .getByLabel("Appearance categories", { exact: true })
     .getByRole("button", { name: "Containers", exact: true })
-    .click();
-  await p
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Inner containers", exact: true })
     .click();
   await p
     .getByLabel("Containers image (up to 2 MB)", { exact: true })
@@ -517,13 +502,7 @@ try {
       .evaluate((el) => getComputedStyle(el).backgroundColor),
     "rgb(218, 234, 251)",
   );
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Containers background",
-    "#e1e2e3",
-  );
+  await editValue(p, "Containers", null, "Containers background", "#e1e2e3");
   assert.equal(
     await p
       .locator("[data-home-card=contacts]")
@@ -531,10 +510,6 @@ try {
     "none",
     "Choosing a container color replaces its image",
   );
-  await p
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: "Inner containers", exact: true })
-    .click();
   await p
     .getByLabel("Containers image (up to 2 MB)", { exact: true })
     .setInputFiles({
@@ -702,20 +677,8 @@ try {
     "italic",
   );
   await click(p, "Edit House");
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Containers background",
-    "#e1e2e3",
-  );
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Container opacity (%)",
-    "0",
-  );
+  await editValue(p, "Containers", null, "Containers background", "#e1e2e3");
+  await editValue(p, "Containers", null, "Container opacity (%)", "0");
   assert.equal(
     await p
       .getByLabel("Container opacity (%)", { exact: true })
@@ -736,13 +699,7 @@ try {
     [0, "1"],
     "Only the container background becomes transparent; its contents remain opaque",
   );
-  await editValue(
-    p,
-    "Containers",
-    "Inner containers",
-    "Container opacity (%)",
-    "35",
-  );
+  await editValue(p, "Containers", null, "Container opacity (%)", "35");
   assert.equal(
     await p
       .locator("body")

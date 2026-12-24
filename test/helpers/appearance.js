@@ -2,10 +2,11 @@ import { selectAppearanceCategory } from "./navigation.js";
 
 export async function setAppearance(page, category, action, label, value) {
   await selectAppearanceCategory(page, category);
-  await page
-    .getByLabel("Appearance actions", { exact: true })
-    .getByRole("button", { name: action, exact: true })
-    .click();
+  if (action)
+    await page
+      .getByLabel("Appearance actions", { exact: true })
+      .getByRole("button", { name: action, exact: true })
+      .click();
   const input = page.getByLabel(label, { exact: true });
   if (await input.evaluate((el) => el.tagName === "SELECT"))
     await input.selectOption(value);

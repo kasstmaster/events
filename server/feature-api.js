@@ -73,11 +73,6 @@ function changeEventInvitations(
       if (uninvite) changedFamily.delete(key);
       else changedFamily.add(key);
     }
-    for (const { id, parent } of family) {
-      if (!parent || !changedFamily.has(id)) continue;
-      if (uninvite && selected.has(parent)) changedFamily.delete(id);
-      else changedFamily.add(parent);
-    }
     familyInvited = [...changedFamily];
     const response = store.get(
       "response",
@@ -146,12 +141,21 @@ function changeEventInvitations(
     (key) => !previousPlusOnes.includes(key),
   ).length;
   const removed = new Set(event.invited.filter((key) => !retained.has(key)));
-  if (removed.size)
+  if (removed.size) {
+    const responders = new Set(
+      store
+        .eventRSVPAdults({ ...event, invited }, household)
+        .map(({ id }) => id),
+    );
     for (const response of store
       .list("response", household)
       .filter((r) => r.event === event.id && !r.hostFamily)) {
+      const responderRemoved =
+        !responders.has(response.guest) &&
+        (removed.has(response.guest) ||
+          Object.keys(response.attendance).some((key) => removed.has(key)));
       const affected =
-        removed.has(response.guest) ||
+        responderRemoved ||
         Object.keys(response.attendance).some((key) => removed.has(key));
       if (!affected) continue;
       store.put("response-history", id(), household, {
@@ -162,7 +166,7 @@ function changeEventInvitations(
         reason: "uninvited",
         archivedAt: new Date().toISOString(),
       });
-      if (removed.has(response.guest))
+      if (responderRemoved)
         store.put(
           "response",
           response.id,
@@ -178,22 +182,28 @@ function changeEventInvitations(
           },
           response.version,
         );
-      else
+      else {
+        const attendance = Object.fromEntries(
+          Object.entries(response.attendance).filter(
+            ([key]) => !removed.has(key),
+          ),
+        );
+        const attending = Object.values(attendance).includes("yes");
         store.put(
           "response",
           response.id,
           household,
           {
             ...response,
-            attendance: Object.fromEntries(
-              Object.entries(response.attendance).filter(
-                ([key]) => !removed.has(key),
-              ),
-            ),
+            attendance,
+            claims: attending ? response.claims : {},
+            customItems: attending ? response.customItems : [],
           },
           response.version,
         );
+      }
     }
+  }
   const familyChanged = uninvite
     ? family.filter(
         ({ id }) =>

@@ -214,7 +214,7 @@ export function appearanceEditor({
         : category === "Background"
           ? ["Color"]
           : category === "Containers"
-            ? ["Inner containers"]
+            ? []
             : ["Toolbars", "Buttons"].includes(category)
               ? ["Background", "Border", "Font", "Color", "Style", "Size"]
               : [
@@ -254,7 +254,7 @@ export function appearanceEditor({
         actions: category
           ? actions.map((a) => button("action", a, a)).join("")
           : "",
-        controls: action ? controls() : "",
+        controls: action || category === "Containers" ? controls() : "",
       }) +
       editorActions("Save", "appearance-cancel", "appearance-save", busy) +
       '<span class="appearance-error" role="alert"></span>';

@@ -40,7 +40,7 @@ export function resolveRSVPReference(store, reference, session, hosts) {
             (target.address && target.address === r.record.address))
         );
       }) &&
-      event.invited.includes(r.guest) &&
+      store.canRSVP(event, ref.household, r.guest) &&
       !r.record.parent &&
       !recipientBlocked(store, ref.household, r.guest),
   );
