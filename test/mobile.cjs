@@ -328,9 +328,13 @@ const { existsSync, mkdirSync } = require("node:fs");
     );
     await saveAppearance(alpha.page);
     await click(alpha.page, "Household link and QR");
-    const link = await alpha.page.locator(".share-link").textContent();
+    const invite = alpha.page.getByRole("dialog", { name: "Invite" });
+    const link = await invite
+      .getByRole("link", { name: "Open guest page" })
+      .getAttribute("href");
     assert.ok(link.startsWith(origin + "/h/"));
-    await alpha.page.locator(".qr").waitFor();
+    assert.equal(await invite.locator(".share-link, .qr").count(), 0);
+    await invite.getByRole("link", { name: "Download QR" }).waitFor();
     await click(alpha.page, "✕");
     const guest = await device(),
       secondDevice = await device(1440, 1000);

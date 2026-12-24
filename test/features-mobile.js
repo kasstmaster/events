@@ -258,6 +258,7 @@ try {
         await example.locator("[data-action=event-details]").count(),
         0,
       );
+      await example.locator("#app[data-page-chrome]").waitFor();
       await example
         .locator('.event-toolbar-row > [data-icon="gift"]')
         .waitFor();
