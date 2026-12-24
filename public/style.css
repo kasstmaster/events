@@ -312,9 +312,6 @@ main {
 }
 .event-meta b {
   display: block;
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
 }
 .menu-item {
   display: flex;
@@ -776,11 +773,6 @@ h3 {
   display: grid;
   justify-content: center;
   margin: 20px auto 0;
-}
-.event-deadline b {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .event-deadline span {
   font-family: var(--body-font);
@@ -3596,6 +3588,16 @@ body
   #main
   :is(h2.event-container-title, [data-layout="event"] #page-settings h2) {
   color: var(--event-container-title-color, #64786a);
+}
+
+body
+  #app
+  :is(
+    #main h2.event-container-title,
+    #main [data-layout="event"] #page-settings h2,
+    .event-meta:not(.event-information-invitation) > div > b,
+    .event-deadline > b
+  ) {
   font-family: system-ui, sans-serif;
   font-size: 0.875rem;
   font-style: normal;
