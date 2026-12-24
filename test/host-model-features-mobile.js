@@ -1978,10 +1978,12 @@ try {
   const linkForm = history.locator('form[data-form="family-relationship"]');
   const pickAdult = async (name, household) => {
     const control = linkForm.getByLabel(name, { exact: true });
+    const suffix = " · " + household;
+    await control.waitFor();
     const option = (await control.locator("option").allTextContents()).find(
-      (text) => text.endsWith(" · " + household),
+      (text) => text.endsWith(suffix),
     );
-    assert.ok(option);
+    assert.ok(option, `Expected an adult from ${household}`);
     await control.selectOption({ label: option });
   };
   await pickAdult("First adult", "My Household");
