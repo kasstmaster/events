@@ -1706,26 +1706,34 @@ try {
     const rsvpTool = guestTools.getByRole("button", { name: /^(Edit )?RSVP$/ });
     assert.equal(await rsvpTool.getAttribute("data-icon"), "rsvp");
     assert.equal(await rsvpTool.locator("svg").count(), 1);
-    const registryTool = guestTools.getByRole("link", {
+    const registryTool = guestTools.getByRole("button", {
       name: "Registry",
       exact: true,
     });
-    assert.equal(await registryTool.getAttribute("data-icon"), "gift");
     assert.equal(
-      await registryTool.getAttribute("href"),
-      "https://example.test/gifts",
+      await guestTools.locator(':scope > [data-icon="gift"]').count(),
+      1,
     );
+    assert.equal(await registryTool.getAttribute("data-icon"), "gift");
     assert.equal(await registryTool.locator("svg").count(), 1);
     for (const control of [rsvpTool, registryTool]) {
       const bounds = await control.boundingBox();
       assert.ok(Math.abs(bounds.y - initialPrint.y) < 1);
     }
-    const bookTool = guestTools.getByRole("button", {
-      name: "Book registry",
+    await registryTool.click();
+    const giftList = q.getByRole("dialog", {
+      name: "Gift registries",
       exact: true,
     });
-    assert.equal(await bookTool.getAttribute("data-icon"), "gift");
-    await bookTool.click();
+    assert.equal(
+      await giftList
+        .getByRole("link", { name: "Registry", exact: true })
+        .getAttribute("href"),
+      "https://example.test/gifts",
+    );
+    await giftList
+      .getByRole("button", { name: "Book registry", exact: true })
+      .click();
     const books = q.getByRole("dialog", { name: "Book registry", exact: true });
     assert.equal(
       await books.getByRole("link", { name: "OK" }).getAttribute("href"),
@@ -1733,6 +1741,7 @@ try {
     );
     await books.getByRole("button", { name: "Cancel" }).click();
     await books.waitFor({ state: "hidden" });
+    await giftList.getByRole("button", { name: "Close", exact: true }).click();
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
       origin + "/api/public/events/" + reference,

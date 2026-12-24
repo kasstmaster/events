@@ -403,21 +403,31 @@ function confirmEventAction(label, message, action, trigger) {
   return ui`${trigger}<dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
 }
 
-function registryAction({ title, url, confirmation }) {
+function registryAction({ title, url, confirmation }, toolbar = true) {
   const label = title === "Wedding Registry" ? "Registry" : title;
   if (!hasInformation(popupRuns(confirmation)))
-    return toolLink(
-      label,
-      "gift",
-      escape(url),
-      'target="_blank" rel="noopener noreferrer"',
-    );
+    return toolbar
+      ? toolLink(
+          label,
+          "gift",
+          escape(url),
+          'target="_blank" rel="noopener noreferrer"',
+        )
+      : ui`<a class="button secondary" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${C(label)}</a>`;
   return confirmEventAction(
     H(label),
     confirmation,
     ui`<a class="button" href="${escape(url)}" target="_blank" rel="noopener noreferrer" data-confirm-event-action>${C("OK")}</a>`,
-    tool("", label, "", "gift", confirmationTrigger),
+    toolbar
+      ? tool("", label, "", "gift", confirmationTrigger)
+      : ui`<button type="button" class="secondary" ${confirmationTrigger}>${C(label)}</button>`,
   );
+}
+
+function eventRegistryControl(registries) {
+  if (registries.length <= 1)
+    return registries.length ? registryAction(registries[0]) : "";
+  return ui`${tool("", "Registry", "", "gift", confirmationTrigger)}<dialog class="centered-popup" aria-label="${H("Gift registries")}" data-event-confirmation>${dialogBody(ui`<div class="invite-dialog-actions">${registries.map((registry) => registryAction(registry, false)).join("")}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>${C("Close")}</button></form></div></dialog>`;
 }
 
 function eventRSVPAction(event, role, hostOnly, toolbar = false) {
@@ -451,11 +461,10 @@ function eventToolbarActions(event, role, hostOnly) {
   const rsvp = eventRSVPAction(event, role, hostOnly, true);
   const verifiedDoor =
     role === "visitor" && hostOnly && !recipientRSVPOpen(event);
+  const registry = eventRegistryControl(event.registries || []);
   return [
     ...(!verifiedDoor && rsvp ? [{ markup: rsvp }] : []),
-    ...(event.registries || []).map((registry) => ({
-      markup: registryAction(registry),
-    })),
+    ...(registry ? [{ markup: registry }] : []),
   ];
 }
 
