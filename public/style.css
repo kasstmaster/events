@@ -4015,7 +4015,6 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   grid-auto-columns: minmax(44px, 1fr);
   gap: 0;
   align-items: stretch;
-  min-height: var(--guest-toolbar-row-height);
   overflow-x: auto;
 }
 .event-toolbar-row > :is(.nav-control, .event-toolbar-spacer) {

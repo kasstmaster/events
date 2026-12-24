@@ -1268,6 +1268,28 @@ try {
       ),
     );
     assert.ok(buttons.every(({ y }) => Math.abs(y - buttons[0].y) < 1));
+    const excessHeight = await hostActions.evaluate((row) => {
+      const controls = [...row.querySelectorAll(":scope > .nav-control")];
+      const needed = controls.map((control) => {
+        const style = getComputedStyle(control);
+        const contentHeight = [...control.children].reduce(
+          (sum, child) => sum + child.getBoundingClientRect().height,
+          0,
+        );
+        return Math.max(
+          parseFloat(style.minHeight),
+          contentHeight +
+            parseFloat(style.rowGap) +
+            parseFloat(style.paddingTop) +
+            parseFloat(style.paddingBottom),
+        );
+      });
+      return row.clientHeight - Math.max(...needed);
+    });
+    assert.ok(
+      excessHeight <= 1,
+      "The toolbar row fits its controls without extra space",
+    );
     const labelStyles = await hostActions
       .locator(":scope > .nav-control > span")
       .evaluateAll((labels) =>
