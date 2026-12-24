@@ -4843,7 +4843,10 @@ async function runAction(target) {
           if (!current) throw new Error(C("The event is no longer available."));
           state.data = { ...state.data, ...fresh };
           state.eventLayoutError = "";
-          const fromSettings = state.view === "settings";
+          const fromSettings =
+            state.settingsOpen && !hasEmbeddedHostSettings()
+              ? state.view
+              : null;
           state.eventLayoutDraft = {
             fromSettings,
             event: current.id,
@@ -4861,7 +4864,8 @@ async function runAction(target) {
         state.eventLayoutDraft.informationLayout = key;
         state.eventLayoutDraft.dirty = true;
       } else if (action === "event-layout-cancel") {
-        if (state.eventLayoutDraft?.fromSettings) state.view = "settings";
+        if (state.eventLayoutDraft?.fromSettings)
+          state.view = state.eventLayoutDraft.fromSettings;
         state.eventLayoutDraft = null;
       } else if (action === "event-layout-save" && state.eventLayoutDraft) {
         const draft = state.eventLayoutDraft,
@@ -4881,7 +4885,7 @@ async function runAction(target) {
             },
           });
           state.eventLayoutDraft = null;
-          if (draft.fromSettings) state.view = "settings";
+          if (draft.fromSettings) state.view = draft.fromSettings;
           await load();
           notify(C("Layout saved."));
         } catch (error) {
