@@ -1654,6 +1654,17 @@ try {
       "https://example.test/gifts",
     );
     assert.equal(await registryTool.locator("svg").count(), 1);
+    const toolbarPrint = q.locator('.toolbar [data-action="print"]');
+    const printBox = await toolbarPrint.boundingBox();
+    assert.ok(Math.abs(printBox.x + printBox.width / 2 - width / 2) < 1);
+    for (const control of [rsvpTool, registryTool]) {
+      const bounds = await control.boundingBox();
+      assert.ok(
+        bounds.y < printBox.y + printBox.height &&
+          printBox.y < bounds.y + bounds.height,
+      );
+      assert.ok(bounds.x + bounds.width <= printBox.x);
+    }
     const bookTool = guestTools.getByRole("button", {
       name: "Book registry",
       exact: true,
