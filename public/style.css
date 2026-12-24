@@ -2486,7 +2486,9 @@ body
 body
   #app
   :is(.toolbar, .browse-menu, [role="menu"])
-  :is(button, .button, summary):not(:where(.event-toolbar-row dialog *)) {
+  :is(button, .button, summary, .nav-control):not(
+    :where(.event-toolbar-row dialog *)
+  ) {
   background: transparent;
   border: 0;
   box-shadow: none;

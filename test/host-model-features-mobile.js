@@ -1268,6 +1268,22 @@ try {
       ),
     );
     assert.ok(buttons.every(({ y }) => Math.abs(y - buttons[0].y) < 1));
+    const labelStyles = await hostActions
+      .locator(":scope > .nav-control > span")
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const { fontSize, fontFamily, fontWeight, fontStyle, color } =
+            getComputedStyle(label);
+          return [fontSize, fontFamily, fontWeight, fontStyle, color];
+        }),
+      );
+    assert.ok(
+      labelStyles.every(
+        (style) => style.join("|") === labelStyles[0].join("|"),
+      ),
+      "All event toolbar labels share the same formatting",
+    );
+
     await page
       .locator('.event-role-preview-control [data-action="print"]')
       .waitFor({ state: "attached" });
