@@ -1706,7 +1706,7 @@ main {
   padding: 9px 4px;
   overflow-wrap: anywhere;
 }
-.appearance-categories [aria-pressed="true"] {
+.appearance-categories :is([aria-pressed="true"], [aria-checked="true"]) {
   text-decoration: underline;
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -2674,8 +2674,7 @@ body.card-editor-active #app > header.appearance-active {
   );
 }
 
-.settings-signout:has(> :nth-child(2)),
-.event-layout-options {
+.settings-signout:has(> :nth-child(2)) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--action-gap);
@@ -2888,22 +2887,7 @@ body #app .event-information-invitation .invitation-rsvp {
   gap: var(--action-gap);
 }
 #appearance-toolbar .event-layout-editor {
-  padding: 4px 8px;
-}
-.event-layout-editor fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.event-layout-options > button {
-  min-width: 0;
-  white-space: normal;
-  text-align: center;
-}
-.event-layout-options > button[aria-checked="true"] {
-  outline: 2px solid var(--accent-color);
-  outline-offset: -3px;
+  display: contents;
 }
 .layout-information-preview {
   margin-top: 12px;
@@ -2960,12 +2944,6 @@ body
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 600px) {
-  .event-layout-options {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .layout-information-preview {
   background: var(--bg);
   padding: 12px;

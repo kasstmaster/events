@@ -221,11 +221,12 @@ export function editorToolbar({
   actions = "",
   controls = "",
   categoryLabel = "Editor categories",
+  categoryRole = "toolbar",
   actionLabel = "Editor actions",
   controlLabel = "Editor controls",
   contentActions = "",
 }) {
-  return ui`<div class="appearance-categories" role="toolbar" aria-label="${H(categoryLabel)}">${categories}</div>${contentActions}${actions ? ui`<div class="appearance-actions" role="toolbar" aria-label="${H(actionLabel)}">${actions}</div>` : ""}${controls ? ui`<div class="appearance-controls" role="group" aria-label="${H(controlLabel)}">${controls}</div>` : ""}`;
+  return ui`<div class="appearance-categories" role="${categoryRole}" aria-label="${H(categoryLabel)}">${categories}</div>${contentActions}${actions ? ui`<div class="appearance-actions" role="toolbar" aria-label="${H(actionLabel)}">${actions}</div>` : ""}${controls ? ui`<div class="appearance-controls" role="group" aria-label="${H(controlLabel)}">${controls}</div>` : ""}`;
 }
 
 export function addressBookDescription(canInvite = false, independent = false) {
