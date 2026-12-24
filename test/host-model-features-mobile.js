@@ -156,7 +156,9 @@ async function assertRSVPActionWidths(page) {
   const actions = page.locator("[data-event-actions]");
   assert.ok(
     await actions.evaluate((group) => {
-      const buttons = [...group.querySelectorAll("button, a.button")];
+      const buttons = [...group.querySelectorAll("button, a.button")].filter(
+        (button) => !button.closest("dialog"),
+      );
       const rsvp = group
         .querySelector('[data-action="rsvp"]')
         .getBoundingClientRect();
