@@ -2480,7 +2480,7 @@ body
 body
   #app
   :is(.toolbar, .browse-menu, [role="menu"])
-  :is(button, .button, summary):not(:where(.guest-event-choices *)) {
+  :is(button, .button, summary):not(:where(.guest-event-choices dialog *)) {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4014,11 +4014,9 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   grid-column: 1 / -1;
   padding: 4px 6px;
 }
-.guest-event-choices > .registry-buttons {
-  display: contents;
-}
-.guest-event-choices :is(button, a.button) {
-  flex: 1 1 110px;
+.guest-event-choices > .nav-control {
+  flex: 0 1 110px;
+  text-decoration: none;
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;

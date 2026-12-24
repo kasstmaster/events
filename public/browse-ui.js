@@ -20,7 +20,10 @@ export function tool(
   className = "",
 ) {
   symbol = removalSymbol(action) || symbol;
-  return ui`<button type="button" class="nav-control${className}" data-icon="${symbol}" data-action="${action}" data-id="${key}" aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</button>`;
+  return ui`<button type="button" class="nav-control${className}" data-icon="${symbol}" ${action ? ui`data-action="${action}" data-id="${key}"` : ""} aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</button>`;
+}
+export function toolLink(label, symbol, href, extra = "") {
+  return ui`<a class="nav-control" data-icon="${symbol}" href="${href}" aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</a>`;
 }
 function menuItems(items) {
   return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" ${removalSymbol(i.action) ? 'data-action-icon="trash"' : ""} data-id="${i.id || ""}" ${i.disabled ? "disabled" : ""} ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${removalSymbol(i.action) ? toolContents(i.label, removalSymbol(i.action)) : C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
