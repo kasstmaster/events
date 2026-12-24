@@ -1062,7 +1062,12 @@ export function featureTools(ctx) {
     if (artwork) artwork.image = image;
     return card;
   }
-  async function eventInvitationCard(event, shared = false, website = false) {
+  async function eventInvitationCard(
+    event,
+    shared = false,
+    website = false,
+    includeQR = true,
+  ) {
     const templateKey = website ? "website-design" : event.template || "";
     const records = await api("/api/host/cards");
     const saved = records.findLast(
@@ -1076,7 +1081,7 @@ export function featureTools(ctx) {
     if (website)
       return {
         card: {
-          ...(await websiteInvitation(event, true)),
+          ...(await websiteInvitation(event, includeQR)),
           sourceTemplate: templateKey,
         },
         source: false,
@@ -1111,7 +1116,7 @@ export function featureTools(ctx) {
     },
     async invitationImage(event, website = false) {
       const card = normalizeCard(
-        (await eventInvitationCard(event, true, website)).card,
+        (await eventInvitationCard(event, true, website, false)).card,
       );
       return cardPNG(
         renderCard(

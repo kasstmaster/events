@@ -1334,6 +1334,24 @@ try {
       assert.ok(
         actionWidths.every((value) => Math.abs(value - actionWidths[0]) < 1),
       );
+      await page.evaluate(() => {
+        window.eviteTest = { copies: [], shares: [] };
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text) => window.eviteTest.copies.push(text),
+          },
+        });
+        Object.defineProperty(navigator, "canShare", {
+          configurable: true,
+          value: () => true,
+        });
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async ({ text, files }) =>
+            window.eviteTest.shares.push({ text, fileCount: files.length }),
+        });
+      });
       await evite
         .getByRole("button", { name: "Send Evite", exact: true })
         .click();
@@ -1346,11 +1364,41 @@ try {
         .getAttribute("href");
       assert.match(
         decodeURIComponent(sms),
-        /^sms:\+15550100100.*Synthetic event[\s\S]*RSVP:/,
+        /^sms:\+15550100100[\s\S]*Synthetic event[\s\S]*RSVP:/,
       );
+      const message = decodeURIComponent(sms).split("body=")[1];
+      assert.match(message, /Hi Casey Example,/);
+      assert.match(message, /Household ID: \d{4}/);
+      const copy = drafts.getByRole("button", {
+        name: "Copy message",
+        exact: true,
+      });
+      const warning = drafts.getByText(
+        /Each guest has a different Evite message/,
+      );
+      await copy.click();
+      await warning.waitFor();
+      await drafts.getByRole("button", { name: "Cancel sharing" }).click();
+      assert.equal(
+        await page.evaluate(() => window.eviteTest.copies.length),
+        0,
+      );
+      await copy.click();
       await drafts
-        .getByRole("button", { name: "Copy message", exact: true })
-        .waitFor();
+        .getByRole("button", { name: "Continue", exact: true })
+        .click();
+      await page.waitForFunction(() => window.eviteTest.copies.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.eviteTest.copies), [
+        message,
+      ]);
+      await drafts
+        .getByRole("button", { name: "Share Evite with image" })
+        .click();
+      await page.waitForFunction(() => window.eviteTest.shares.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.eviteTest.shares), [
+        { text: message, fileCount: 1 },
+      ]);
+      assert.equal(await warning.isVisible(), false);
       const artwork = drafts.getByRole("img", { name: "Invitation image" });
       await artwork.waitFor();
       await artwork.evaluate((image) => image.decode());
