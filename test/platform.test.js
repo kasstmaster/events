@@ -375,7 +375,7 @@ test("children, shared addresses, exact invitations and adult/child totals", asy
         data: { ...event, invited: [child.id] },
       })
     ).status,
-    400,
+    201,
   );
   assert.equal(
     (

@@ -159,6 +159,18 @@ try {
         }
       `,
     });
+    if (width <= 600) {
+      assert.equal(
+        await updatedHome
+          .locator(".event-hero .event-meta")
+          .evaluate((element) => getComputedStyle(element).flexDirection),
+        "column",
+      );
+      await baselineSizing.evaluate((style) => {
+        style.textContent +=
+          "#main .event-hero .event-meta { flex-direction: column; }";
+      });
+    }
     assert.equal(
       Math.round(
         (await updatedHome.locator("[data-event-actions]").boundingBox()).width,

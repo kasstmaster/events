@@ -40,28 +40,16 @@ test("bulk contact invitations are additive, atomic and versioned without rewrit
     host.household.id,
   );
   const path = "/api/host/events/" + event.id + "/invite-guests";
-  assert.equal(
-    (
-      await f.request(path, {
-        cookie: host.cookie,
-        method: "POST",
-        data: { guestIds: [child.id] },
-        version: event.version,
-      })
-    ).status,
-    400,
-  );
-  assert.deepEqual(f.store.get("event", event.id, host.household.id), event);
   const result = await f.request(path, {
     cookie: host.cookie,
     method: "POST",
-    data: { guestIds: [adult.id, child.id, existing.id] },
+    data: { guestIds: [child.id, existing.id] },
     version: event.version,
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.added, 2);
+  assert.equal(result.body.added, 1);
   const saved = f.store.get("event", event.id, host.household.id);
-  assert.deepEqual(saved.invited, [existing.id, adult.id, child.id]);
+  assert.deepEqual(saved.invited, [existing.id, child.id]);
   const { invited, version, ...unchanged } = saved,
     { invited: oldInvited, version: oldVersion, ...before } = event;
   assert.deepEqual(unchanged, before);
@@ -91,7 +79,7 @@ test("bulk contact invitations are additive, atomic and versioned without rewrit
   const repeat = await f.request(path, {
     cookie: host.cookie,
     method: "POST",
-    data: { guestIds: [adult.id] },
+    data: { guestIds: [child.id] },
     version: saved.version,
   });
   assert.equal(repeat.status, 200);
@@ -220,7 +208,6 @@ test("uninviting selected contacts is atomic, versioned and preserves responses,
       version,
       data: { guestIds: ids },
     });
-  assert.equal((await remove([adult.id], event.version)).status, 400);
   assert.equal((await remove([foreign.id], event.version)).status, 400);
   assert.equal((await remove([child.id], undefined)).status, 428);
   assert.equal(

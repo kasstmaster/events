@@ -891,7 +891,7 @@ try {
   await p.locator(".contacts-event-picker").waitFor();
   assert.equal(
     await p.getByLabel("Select Jordan New", { exact: true }).isChecked(),
-    true,
+    false,
   );
   assert.equal(
     await p
@@ -914,7 +914,8 @@ try {
   await click(p, "Invite");
   await p.waitForFunction(
     (id) =>
-      document.querySelector(`[data-contact-invite="${id}"]`)?.checked === true,
+      document.querySelector(`[data-contact-invite="${id}"]`)?.checked ===
+      false,
     inviteAdult.id,
   );
   assert.equal(
@@ -954,7 +955,7 @@ try {
   const invited = store.get("event", e2.id, host.household).invited;
   assert.ok(
     invited.includes(guest.id) &&
-      invited.includes(inviteAdult.id) &&
+      !invited.includes(inviteAdult.id) &&
       invited.includes(inviteChild.id),
   );
   assert.equal(
@@ -962,9 +963,9 @@ try {
     false,
   );
   stage("confirmed uninviting from one chosen event");
-  await p.getByLabel("Select Jordan New", { exact: true }).check();
+  await p.getByLabel("Select Riley", { exact: true }).check();
   assert.equal(
-    await p.getByLabel("Select Riley", { exact: true }).isChecked(),
+    await p.getByLabel("Select Jordan New", { exact: true }).isChecked(),
     false,
   );
   await click(p, "Uninvite");
@@ -1626,7 +1627,7 @@ try {
     .getByRole("group", { name: "Design options" })
     .getByRole("button", { name: "Layout", exact: true })
     .click();
-  const layoutEditor = p.locator(".event-layout-editor");
+  const layoutEditor = p.locator("#appearance-toolbar .event-layout-editor");
   await layoutEditor.waitFor();
   const informationOptions = layoutEditor.getByRole("radiogroup", {
     name: "Event information layout",
@@ -1637,6 +1638,7 @@ try {
   await informationOptions
     .getByRole("radio", { name: /Invitation style/ })
     .click();
+  await p.locator("#main .event-information-invitation").waitFor();
   await layoutEditor
     .getByRole("button", { name: "Cancel", exact: true })
     .click();

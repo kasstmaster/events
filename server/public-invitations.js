@@ -222,13 +222,9 @@ export function publicEventView(
 }
 function recipient(store, link, event, record) {
   const adult = store
-    .list("guest", link.household)
+    .eventRSVPAdults(event, link.household)
     .find(
-      (person) =>
-        !person.parent &&
-        !person.deceased &&
-        event.invited.includes(person.id) &&
-        groupFor(store, link.household, person.id).key === record.id,
+      (person) => groupFor(store, link.household, person.id).key === record.id,
     );
   if (!adult) unavailable();
   return {
@@ -446,8 +442,7 @@ export async function publicInvitationsAPI(ctx) {
         event.id,
       );
       const recipients = store
-        .list("guest", session.household)
-        .filter((g) => !g.parent && !g.deceased && event.invited.includes(g.id))
+        .eventRSVPAdults(event, session.household)
         .map((g) => {
           const short = hostOnlyMode(env);
           const record = recipientHouseholdID(

@@ -3,13 +3,10 @@ export function addressAdults(store, event, session) {
   const guest = store.get("guest", session.guest, session.household);
   if (!guest || guest.deceased) fail(404, "Event not found.");
   return store
-    .list("guest", session.household)
+    .eventRSVPAdults(event, session.household)
     .filter(
       (g) =>
-        !g.parent &&
-        !g.deceased &&
-        event.invited.includes(g.id) &&
-        (g.id === guest.id || (guest.address && g.address === guest.address)),
+        g.id === guest.id || (guest.address && g.address === guest.address),
     );
 }
 export function addressEvent(store, event, session) {
@@ -38,7 +35,7 @@ export function saveAddressResponse(
 ) {
   return store.transaction(() => {
     const current = store.get("event", event.id, session.household);
-    if (!current?.invited.includes(session.guest))
+    if (!store.canRSVP(current, session.household, session.guest))
       fail(404, "Event not found.");
     if (
       !input.attendance ||

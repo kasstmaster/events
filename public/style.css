@@ -635,6 +635,9 @@ dialog::backdrop {
   .event-meta {
     gap: 16px;
   }
+  .event-hero .event-meta:not(.event-information-invitation) {
+    flex-direction: column;
+  }
 }
 @media print {
   header,
@@ -2884,10 +2887,18 @@ body #app .event-information-invitation .invitation-rsvp {
   display: grid;
   gap: var(--action-gap);
 }
+#appearance-toolbar .event-layout-editor {
+  padding: 4px 8px;
+}
+.event-layout-editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .event-layout-options > button {
   min-width: 0;
   white-space: normal;
-  padding: 16px;
   text-align: center;
 }
 .event-layout-options > button[aria-checked="true"] {
@@ -3519,15 +3530,13 @@ body #app #main :is(button, .button, input, select, textarea) {
 }
 #page-settings,
 #page-settings .settings-details,
-#page-settings .copy-appearance-settings,
-#page-settings .event-layout-editor {
+#page-settings .copy-appearance-settings {
   scroll-margin-top: calc(var(--top-height, 0px) + 12px);
 }
 
 #page-settings .settings-signout,
 #page-settings .settings-details,
 #page-settings .copy-appearance-settings,
-#page-settings .event-layout-editor,
 #settings-family-members {
   margin-block-start: var(--action-gap);
 }
