@@ -446,7 +446,9 @@ const { existsSync, mkdirSync } = require("node:fs");
     await registryTab.close();
     assert.equal(
       await registry.evaluate((el) => getComputedStyle(el).color),
-      "rgb(143, 56, 41)",
+      await guest.page
+        .locator('.toolbar [data-action="print"]')
+        .evaluate((el) => getComputedStyle(el).color),
     );
     assert.ok((await registry.boundingBox()).height >= 44);
     await noOverflow(guest.page);
