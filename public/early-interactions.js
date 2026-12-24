@@ -153,6 +153,24 @@ export function bindEventConfirmations() {
   document.addEventListener(
     "click",
     (event) => {
+      const printButton = event.target.closest?.(
+        "[data-print-event-confirmation]",
+      );
+      if (printButton) {
+        const content = printButton
+          .closest("dialog")
+          ?.querySelector(".information-popup-content");
+        if (!content) return;
+        document.querySelector(".event-confirmation-print")?.remove();
+        const print = content.cloneNode(true);
+        print.classList.add("event-confirmation-print");
+        document.body.append(print);
+        window.addEventListener("afterprint", () => print.remove(), {
+          once: true,
+        });
+        window.print();
+        return;
+      }
       const trigger = event.target.closest?.("[data-open-event-confirmation]");
       if (trigger) {
         trigger.nextElementSibling.showModal();

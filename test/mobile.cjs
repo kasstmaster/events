@@ -427,6 +427,14 @@ const { existsSync, mkdirSync } = require("node:fs");
     );
     await registry.click();
     await registryDialog.waitFor();
+    assert.deepEqual(
+      await registryDialog
+        .locator(".dialog-foot")
+        .locator("button, a")
+        .allTextContents(),
+      ["Print", "Cancel", "OK"],
+    );
+
     assert.deepEqual(await registryDialog.locator("strong").evaluate(styles), [
       "700",
       "italic",

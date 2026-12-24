@@ -273,6 +273,27 @@ try {
         ),
         true,
       );
+      assert.deepEqual(await footer.locator("button, a").allTextContents(), [
+        "Print",
+        "Cancel",
+        "OK",
+      ]);
+      await page.evaluate(() => {
+        window.print = () => {
+          window.printedConfirmation = document.querySelector(
+            ".event-confirmation-print",
+          )?.textContent;
+          window.dispatchEvent(new Event("afterprint"));
+        };
+      });
+      await confirmation
+        .getByRole("button", { name: "Print", exact: true })
+        .click();
+      assert.equal(
+        await page.evaluate(() => window.printedConfirmation),
+        await confirmation.locator(".information-popup-content").textContent(),
+      );
+      assert.equal(await confirmation.isVisible(), true);
       await confirmation
         .getByRole("button", { name: "Cancel", exact: true })
         .click();
