@@ -4009,7 +4009,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 }
 .event-toolbar-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-height: var(--guest-toolbar-row-height);
   overflow-x: auto;
 }
