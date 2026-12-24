@@ -1195,7 +1195,7 @@ try {
   await footer(p, [
     "Home",
     "Invite",
-    "Print",
+    "RSVP",
     "Family",
     "Contacts",
     "Edit Event",
@@ -1460,7 +1460,7 @@ try {
     0,
     "Host cannot edit shared interface wording",
   );
-  await footer(g, ["Home", "Print", "RSVP", "Sign Out"]);
+  await footer(g, ["Home", "RSVP", "Sign Out"]);
   assert.equal(await g.locator(".event-summary").count(), 1);
   assert.equal(
     await g.getByRole("button", { name: "Edit Event", exact: true }).count(),

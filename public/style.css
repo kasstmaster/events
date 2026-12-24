@@ -1606,22 +1606,24 @@ body .browse-menu [aria-checked="true"] {
 }
 .guest-event-bottom-toolbar
   :is(
+    [data-action="invite-guests"],
     [data-action="logout"],
-    [data-action="recipient-sign-out"],
-    [data-action="settings"]
+    [data-action="recipient-sign-out"]
   ) {
   grid-column: 6;
+}
+.guest-event-bottom-toolbar > [data-action="settings"] {
+  grid-column: 5;
+}
+.guest-event-bottom-toolbar > [data-action="share-details"] {
+  grid-column: 7;
 }
 .guest-event-bottom-toolbar [data-event-total="invited"] {
   grid-column: 7;
   justify-self: end;
 }
 .guest-event-bottom-toolbar
-  :is(
-    [data-action="home"],
-    [data-action="exit-preview"],
-    [data-action="share-details"]
-  ) {
+  :is([data-action="home"], [data-action="exit-preview"]) {
   grid-column: 1;
 }
 .top-shell .event-summary {
@@ -4003,7 +4005,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   display: flex;
   align-items: flex-start;
   align-self: center;
-  grid-column: 2 / 4;
+  grid-column: 2 / 5;
   min-width: 0;
   overflow-x: auto;
 }

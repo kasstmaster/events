@@ -846,7 +846,7 @@ test(
       );
       await page.locator('button[data-action="home"]:visible').first().click();
       await page.locator('[data-action="open-event"]').first().waitFor();
-      await page.locator('.toolbar [data-action="settings"]').click();
+      await page.locator("#page-settings").scrollIntoViewIfNeeded();
       await page
         .locator('.settings-signout button[popovertarget="settings-sign-out"]')
         .click();

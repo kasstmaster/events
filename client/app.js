@@ -1511,6 +1511,7 @@ function render(target = $("#app"), example = false) {
           home: standardHome,
           eventPage: standardEvent,
           hostOnly: state.hostOnly,
+          embeddedSettings: hasEmbeddedHostSettings(),
         })
       : "");
   if (!example && !rolePreview && target === $("#app"))
@@ -1638,7 +1639,7 @@ function render(target = $("#app"), example = false) {
         role,
         state.visitor?.grant,
         guestNeedsUsername,
-        standardEvent,
+        hasEmbeddedHostSettings(),
       ))
         footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
       const home = footer.querySelector(':scope > [data-action="home"]');
