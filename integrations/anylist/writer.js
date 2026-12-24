@@ -1,3 +1,4 @@
+import { excludedAddressCategory, protectedAddressRecords } from "./convert.js";
 import { randomUUID } from "node:crypto";
 import protobuf from "protobufjs";
 import { responseType } from "./reader.js";
@@ -53,6 +54,12 @@ export function contactDetails(item, people, allPeople, remotePeople) {
 export function buildOperations(snapshot, addresses) {
   if (!Array.isArray(addresses) || addresses.length > 2000)
     throw Error("Invalid outbound contacts.");
+  const protectedRecords = protectedAddressRecords(
+    snapshot.categories,
+    snapshot.items,
+  );
+  const blockedAddresses = new Set(protectedRecords.addresses);
+  const blockedPeople = new Set(protectedRecords.people);
   const operations = [],
     allChildren = addresses.flatMap((a) =>
       a.people.flatMap((p) => p.children || []),
@@ -82,6 +89,12 @@ export function buildOperations(snapshot, addresses) {
         (c) => c.identifier === categoryId && c.categoryGroupId === groupId,
       ),
       categoryName = [address.label, address.lines].filter(Boolean).join(" - ");
+    if (
+      blockedAddresses.has(address.id) ||
+      excludedAddressCategory(categoryName) ||
+      address.people.some((person) => blockedPeople.has(person.id))
+    )
+      throw Error("Outbound plan includes protected AnyList records.");
     if (category) {
       if (category.name !== categoryName)
         add(

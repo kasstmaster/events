@@ -478,6 +478,9 @@ export function bindInformationEditor(
 
   const hideToolbar = () => {
     if (!toolbar) return;
+    images.get(activeField)?.removeAttribute("data-selected-image");
+    images.delete(activeField);
+    if (movingImage?.field === activeField) movingImage = null;
     toolbar.remove();
     toolbar = activeField = null;
     changedToolbar();
@@ -505,8 +508,20 @@ export function bindInformationEditor(
   };
   const updateToolbar = (event) => {
     const editor = event.target.closest?.("[data-rich-text-input]");
-    if (editor?.closest("[data-information-editor]")) showToolbar(editor);
-    else if (
+    const field = editor?.closest("[data-information-editor]");
+    if (field) {
+      showToolbar(editor);
+      if (
+        event.type === "click" &&
+        !event.target.closest("[data-information-image]")
+      ) {
+        if (movingImage?.field === field) {
+          placeSelectedImage(editor);
+          return;
+        }
+        if (images.get(field)) selectImage(field, null);
+      }
+    } else if (
       toolbar &&
       !toolbar.contains(event.target) &&
       !(
@@ -580,8 +595,17 @@ export function bindInformationEditor(
   );
   doc.addEventListener(
     "keydown",
-    () => {
+    (event) => {
       pointerInteraction = false;
+      if (!movingImage) return;
+      const { field } = movingImage;
+      if (event.key === "Escape") {
+        movingImage = null;
+        errorFor(field).textContent = "";
+      } else if (event.key === "Enter" && event.target === editorFor(field)) {
+        event.preventDefault();
+        placeSelectedImage(event.target);
+      }
     },
     true,
   );
@@ -631,10 +655,13 @@ export function bindInformationEditor(
     return range;
   }
   const images = new WeakMap();
+  let movingImage = null;
   const editorFor = (field) =>
     field.querySelector(":scope > [data-rich-text-input]");
   const panelFor = (field) =>
-    field.querySelector(":scope > [data-information-image-controls]");
+    field === activeField
+      ? toolbar?.querySelector("[data-information-image-controls]")
+      : null;
   const errorFor = (field) =>
     field.querySelector(":scope > [data-information-error]");
   const loadingImage = "[data-information-image-file][aria-busy=true]";
@@ -643,11 +670,17 @@ export function bindInformationEditor(
     editor.dispatchEvent(new Event("input", { bubbles: true }));
 
   function selectImage(field, image) {
+    if (image) showToolbar(editorFor(field));
+    if (movingImage && movingImage.image !== image) movingImage = null;
     const panel = panelFor(field);
+    if (!panel) return;
     const selected = images.get(field);
     selected?.removeAttribute("data-selected-image");
     images.set(field, image);
     panel.hidden = !image;
+    if (image) setOptions(null);
+    for (const control of panel.parentElement.children)
+      if (control !== panel) control.hidden = !!image;
     for (const control of panel.querySelectorAll("input"))
       control.setCustomValidity("");
     if (!image) return;
@@ -679,6 +712,17 @@ export function bindInformationEditor(
     else target.append(block);
   }
 
+  function placeSelectedImage(editor) {
+    const { field, image } = movingImage;
+    const range = selectedRange(editor);
+    if (!range?.collapsed || image.contains(range.endContainer)) return;
+    placeBlock(editor, image, range, true);
+    movingImage = null;
+    errorFor(field).textContent = "";
+    selectImage(field, null);
+    changed(editor);
+  }
+
   function focusContent(editor, node) {
     editor.focus();
     const range = doc.createRange();
@@ -693,7 +737,15 @@ export function bindInformationEditor(
   doc.addEventListener("focusin", (event) => {
     const image = event.target.closest?.("[data-information-image]");
     const field = image?.closest("[data-information-editor]");
-    if (field) selectImage(field, image);
+    if (field && !pointerInteraction) selectImage(field, image);
+    else if (
+      !pointerInteraction &&
+      !movingImage &&
+      event.target.matches?.("[data-rich-text-input]") &&
+      activeField &&
+      images.get(activeField)
+    )
+      selectImage(activeField, null);
   });
 
   doc.addEventListener("click", (event) => {
@@ -724,18 +776,11 @@ export function bindInformationEditor(
       changed(editor);
     } else if (action === "move-image") {
       const image = images.get(owner);
-      if (
-        !image?.isConnected ||
-        !range?.collapsed ||
-        !editor.contains(range.endContainer) ||
-        image.contains(range.endContainer)
-      ) {
-        error.textContent =
-          "Place the cursor where you want to move the image.";
-        return;
-      }
-      placeBlock(editor, image, range, true);
-      changed(editor);
+      if (!image?.isConnected) return;
+      movingImage = { field: owner, image };
+      error.textContent =
+        "Choose where to move the image, or place the cursor and press Enter.";
+      editor.focus();
     } else if (action === "remove-columns") {
       const anchor = range?.startContainer;
       const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
@@ -851,7 +896,8 @@ export function bindInformationEditor(
     const control = event.target;
     const panel = control.closest?.("[data-information-image-controls]");
     if (!panel) return;
-    const field = panel.closest("[data-information-editor]");
+    const field = fieldFor(panel);
+    if (!field) return;
     const image = images.get(field);
     if (!image?.isConnected) return;
     const img = image.querySelector("img");
@@ -912,9 +958,13 @@ export function bindInformationEditor(
     const editor = selection?.anchorNode?.parentElement?.closest(
       "[data-rich-text-input]",
     );
-    if (editor) rememberSelection(editor);
+    if (editor && !toolbar?.contains(doc.activeElement))
+      rememberSelection(editor);
   });
   doc.addEventListener("pointerdown", (event) => {
+    const format = event.target.closest("[data-information-format]");
+    const field = format && fieldFor(format);
+    if (field) rememberSelection(editorFor(field));
     if (
       event.target.closest(
         "[data-information-action], [data-information-layout-action], [data-information-group]",
@@ -1103,9 +1153,8 @@ export function bindInformationEditor(
     const field = fieldFor(control);
     if (!field) return;
     const editor = editorFor(field);
-    restoreSelection(editor);
+    const active = restoreSelection(editor) || selectedRange(editor);
     if (control.dataset.informationFormat === "fontSize") {
-      const active = selectedRange(editor);
       const size = Number(control.value);
       if (active && informationSizes.includes(size))
         applyTextSize(editor, active, size);

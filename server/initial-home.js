@@ -1,8 +1,6 @@
 import { earlyInteractionScript } from "./early-interaction-script.js";
 import { familyHomeContent, familyHomeTopbar } from "../public/family-ui.js";
 import {
-  adminHomeContent,
-  adminTopbar,
   button,
   eventPage,
   eventTopbar,
@@ -54,9 +52,6 @@ export function initialDocument(
     } else if (kind === "family") {
       navigation = familyHomeTopbar(data.member, data.preferences, false);
       markup = familyHomeContent(data, button);
-    } else if (kind === "admin") {
-      navigation = adminTopbar(false, false);
-      markup = adminHomeContent(config?.layouts.introText);
     } else markup = initialHomeHtml();
     const recipientEntry = /^[A-Za-z0-9_-]{43}$/.test(reference || "")
       ? `<template id="gather-recipient-entry" data-reference="${reference}">${pageHeader({ navigation: recipientAccessTopbar(), showBrand: false })}${mainContent(recipientAccessContent(data.hostOnly))}</template>`
@@ -75,12 +70,11 @@ export function initialDocument(
             {
               ...session,
               home: kind === "host",
+              hostOnly: !!snapshot.config?.hostOnly,
               create:
-                kind === "admin"
-                  ? "admin-approvals"
-                  : kind === "family" && data.member.role !== "kid"
-                    ? "family-new-list"
-                    : "",
+                kind === "family" && data.member.role !== "kid"
+                  ? "family-new-list"
+                  : "",
             },
             true,
           )

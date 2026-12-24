@@ -215,11 +215,25 @@ test("AnyList driver uses the exact approved application release and existing se
     new URL("../.github/workflows/sync-meyer-anylist.yml", import.meta.url),
     "utf8",
   );
-  assert.match(workflow, new RegExp(`ref: ${RELEASE}`));
+  assert.match(workflow, /ref: 0c28beb72fa24ac6f1ac57d14e561355e0fa42bf/);
+  assert.match(
+    workflow,
+    new RegExp(`merge-base --is-ancestor ${RELEASE} HEAD`),
+  );
+  assert.match(workflow, /github.ref_protected/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.doesNotMatch(workflow, /^\s+(push|pull_request|schedule):/m);
-  assert.match(workflow, /secrets\.ANYLIST_EMAIL/);
-  assert.match(workflow, /secrets\.ANYLIST_PASSWORD/);
-  assert.match(workflow, /secrets\.ANYLIST_IMPORT_SECRET/);
+  assert.match(
+    workflow,
+    /secrets\[github.ref_name == 'dev' && 'DEV_ANYLIST_EMAIL' \|\| 'ANYLIST_EMAIL'\]/,
+  );
+  assert.match(
+    workflow,
+    /secrets\[github.ref_name == 'dev' && 'DEV_ANYLIST_PASSWORD' \|\| 'ANYLIST_PASSWORD'\]/,
+  );
+  assert.match(
+    workflow,
+    /secrets\[github.ref_name == 'dev' && 'DEV_ANYLIST_IMPORT_SECRET' \|\| 'ANYLIST_IMPORT_SECRET'\]/,
+  );
   assert.match(workflow, /node sync\.js/);
 });

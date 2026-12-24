@@ -49,6 +49,7 @@ async function api(path, data, cookie, method = data ? "POST" : "GET") {
 }
 async function page(cookie, width) {
   const context = await browser.newContext({
+    hasTouch: true,
     viewport: { width, height: 900 },
   });
   await context.addCookies([
@@ -183,6 +184,7 @@ try {
     await popupInput.fill(instructions);
     const formatPopup = width === 1280;
     if (formatPopup) {
+      const popupEditor = popupInput.locator("..");
       await popupInput.press("Control+a");
       const formatToolbar = p.locator(".information-top-toolbar");
       await formatToolbar
@@ -196,7 +198,6 @@ try {
         await bold.evaluate((node) => getComputedStyle(node).fontWeight),
         "700",
       );
-      const popupEditor = popupInput.locator("..");
       await insert.click();
       await formatToolbar
         .getByRole("button", { name: "Add two columns" })
@@ -205,23 +206,31 @@ try {
       await columns.first().click();
       const chooser = p.waitForEvent("filechooser");
       await formatToolbar.getByRole("button", { name: "Add image" }).click();
-      await (
-        await chooser
-      ).setFiles({
+      const imageFile = {
         name: "test.png",
         mimeType: "image/png",
         buffer: Buffer.from(
           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
           "base64",
         ),
-      });
-      await popupEditor.getByLabel("Image width (%)").fill("45");
-      await popupEditor.getByLabel("Image position").selectOption("right");
-      await popupEditor.getByLabel("Image description").fill("Venue map");
-      await popupEditor
+      };
+      await (await chooser).setFiles(imageFile);
+      await formatToolbar.getByLabel("Image width (%)").fill("45");
+      assert.equal(
+        await formatToolbar.getByLabel("Text size").isVisible(),
+        false,
+      );
+      await formatToolbar.getByLabel("Image position").selectOption("right");
+      await formatToolbar.getByLabel("Image description").fill("Venue map");
+      await formatToolbar
         .getByLabel("Image link")
         .fill("https://example.test/map");
       await columns.nth(1).click();
+      await formatToolbar.getByLabel("Text size").waitFor();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").isVisible(),
+        false,
+      );
       await p.keyboard.insertText("Venue details");
       await columns.nth(1).evaluate((column) => {
         const range = document.createRange();
@@ -229,6 +238,7 @@ try {
         getSelection().removeAllRanges();
         getSelection().addRange(range);
       });
+      await insert.click();
       await formatToolbar
         .getByRole("button", { name: "Add link", exact: true })
         .click();
@@ -250,6 +260,38 @@ try {
           .getAttribute("href"),
         "https://example.test/details",
       );
+      await columns.nth(1).click();
+      await popupEditor
+        .locator(":scope > [data-information-image-file]")
+        .setInputFiles(imageFile);
+      await formatToolbar.getByLabel("Image description").fill("Second image");
+      await popupInput.getByRole("img", { name: "Venue map" }).tap();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").inputValue(),
+        "45",
+      );
+      await popupInput.getByRole("img", { name: "Second image" }).tap();
+      assert.equal(
+        await formatToolbar.getByLabel("Image width (%)").inputValue(),
+        "60",
+      );
+      await formatToolbar
+        .getByRole("button", { name: "Move image to cursor" })
+        .click();
+      await columns.first().evaluate((column) => {
+        const range = document.createRange();
+        range.selectNodeContents(column);
+        range.collapse(true);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      await p.keyboard.press("Enter");
+      const moved = columns.first().getByRole("img", { name: "Second image" });
+      await moved.waitFor();
+      await moved.tap();
+      await formatToolbar.getByRole("button", { name: "Remove image" }).click();
+      await formatToolbar.getByLabel("Text size").waitFor();
+      assert.equal(await popupInput.getByRole("img").count(), 1);
     }
     await p.getByRole("button", { name: "Apply pop-up", exact: true }).click();
     const saveSettings = p.locator(
@@ -368,8 +410,8 @@ try {
     if (formatPopup) {
       await popupInput.getByRole("img", { name: "Venue map" }).click();
       assert.equal(
-        await popupInput
-          .locator("..")
+        await p
+          .locator(".information-top-toolbar")
           .getByLabel("Image width (%)")
           .inputValue(),
         "45",

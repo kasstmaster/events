@@ -502,3 +502,83 @@ test("verification failures persist only safe stage/status codes, never private 
     }
   }
 });
+
+test("shared-zone development verifies exact household routes without any Cloudflare API credential", async (t) => {
+  const f = await domainRuntime({
+    automatic: true,
+    development: true,
+    cloudflareFetch: () =>
+      assert.fail("Development cannot call the Cloudflare API"),
+  });
+  t.after(() => f.runtime.dispose());
+  const { hosts } = await seedDomains(f);
+  const origin = "https://thedubois-dev.ilymmd.com";
+  await waitForActive(f, hosts[1]);
+  const context = await f.request("/api/public/context", { origin });
+  assert.equal(context.status, 200);
+  assert.equal(context.body.household.id, hosts[1].id);
+  assert.match(context.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(
+    (
+      await f.request("/api/public/context", {
+        origin: "https://unknown-dev.ilymmd.com",
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await f.request("/api/public/context", {
+        origin: "https://gather.ilymmd.com",
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await f.request("/api/public/context", {
+        origin: f.bindings.EVENTS_ORIGIN,
+      })
+    ).status,
+    403,
+  );
+});
+
+test("development gateway preserves canonical admin sessions and safe OAuth returns", async (t) => {
+  const f = await domainRuntime({ development: true, hostOnly: true });
+  t.after(() => f.runtime.dispose());
+  const config = await f.request("/api/host-auth/config");
+  assert.equal(config.status, 200);
+  assert.equal(config.body.centralOrigin, "https://dev.ilymmd.com");
+  const admin = await f.request("/api/setup", {
+    method: "POST",
+    data: {
+      token: f.bindings.ADMIN_SETUP_TOKEN,
+      email: "development@example.test",
+      password,
+      confirmPassword: password,
+    },
+  });
+  assert.equal(admin.status, 201);
+  assert.ok(admin.cookie?.startsWith("__Host-events_session="));
+  const startup = await f.request("/api/startup", { cookie: admin.cookie });
+  assert.equal(startup.body.session.role, "host");
+  const oauth = await f.request("/api/host-auth/google/start", {
+    method: "POST",
+    data: { intent: "login" },
+  });
+  assert.equal(oauth.status, 200);
+  assert.ok(oauth.cookie?.startsWith("__Host-gather_host_oauth="));
+  assert.equal(
+    new URL(oauth.body.url).searchParams.get("redirect_uri"),
+    "https://dev.ilymmd.com/api/host-auth/google/callback",
+  );
+  const callback = await f.dispatch(
+    "https://dev.ilymmd.com/api/host-auth/google/callback",
+    {
+      redirect: "manual",
+    },
+  );
+  assert.equal(callback.status, 303, await callback.text());
+  assert.equal(callback.headers.get("location"), "/signin#host=google-failed");
+});

@@ -1,3 +1,4 @@
+import { householdHostname, hostnameLabel } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
@@ -40,7 +41,7 @@ const valid = (value) =>
 export function activeEntry(store, label, hosts) {
   if (
     !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(label || "") ||
-    !hosts.has(label + ".ilymmd.com")
+    !hosts.has(householdHostname(label))
   )
     return null;
   try {
@@ -54,7 +55,7 @@ export function activeHouseholdLabel(store, house, hosts) {
   if (activeEntry(store, house.subdomain, hosts)?.id === house.id)
     return house.subdomain;
   for (const hostname of hosts) {
-    const label = hostname.slice(0, -".ilymmd.com".length);
+    const label = hostnameLabel(hostname);
     if (activeEntry(store, label, hosts)?.id === house.id) return label;
   }
   return null;
@@ -156,19 +157,24 @@ export function subjects(store) {
   }
   for (const info of store.list("central-user-info", P)) {
     const administrator = store.one(
-      "SELECT id FROM users WHERE id=? AND role='admin'",
+      "SELECT id, household, role FROM users WHERE id=? AND role='host'",
       info.id,
     );
-    if (administrator) {
+    if (
+      platformAdministrator(store, {
+        ...administrator,
+        user: administrator?.id,
+      })
+    ) {
       results.set("user:" + info.id, {
         key: "user:" + info.id,
         first: info.first,
         last: info.last || "",
         phone: info.phone || "",
         stamp: "",
-        role: "admin",
+        role: "host",
         user: info.id,
-        household: null,
+        household: administrator.household,
         identity: null,
         guest: null,
       });
@@ -588,7 +594,10 @@ export async function passwordlessAPI(ctx) {
     const record =
         session && store.get("passwordless-session", session.token, P),
       subject = record && subjectByKey(store, record.subject);
-    if (!subject || subject.role !== "admin")
+    if (
+      !subject ||
+      !platformAdministrator(store, { ...subject, token: undefined })
+    )
       fail(403, "Administrator authentication is required.");
     json(res, {
       first: subject.first,

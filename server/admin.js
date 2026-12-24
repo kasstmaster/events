@@ -11,8 +11,12 @@ const path = resolve(process.env.DATABASE_PATH || "var/events.sqlite");
 mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 const store = new Store(path);
 try {
-  await store.createAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-  console.log("Administrator created. Sign in using Host Login.");
+  await store.createAdmin(
+    process.env.ADMIN_EMAIL,
+    process.env.ADMIN_PASSWORD,
+    process.env.ADMIN_HOUSEHOLD_NAME,
+  );
+  console.log("Host administrator created. Sign in using Host Login.");
 } catch (error) {
   console.error(
     error.code?.startsWith("ERR_SQLITE")

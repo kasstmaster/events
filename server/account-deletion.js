@@ -1,3 +1,4 @@
+import { householdHostname } from "./household-domains.js";
 import { familyOwner } from "./store-access.js";
 import { createHash } from "node:crypto";
 import { fail } from "./model.js";
@@ -30,9 +31,9 @@ export function deletionSummary(store, userId) {
     email: user.email,
     household: user.household,
     name: household?.name || "",
-    domain: household?.subdomain ? household.subdomain + ".ilymmd.com" : "",
-    aliases: (household?.domainAliases || []).map(
-      (label) => label + ".ilymmd.com",
+    domain: household?.subdomain ? householdHostname(household.subdomain) : "",
+    aliases: (household?.domainAliases || []).map((label) =>
+      householdHostname(label),
     ),
     familyMemberCount: store.one(
       "SELECT count(*) AS count FROM family_members WHERE household=?",

@@ -352,12 +352,8 @@ export function publicDisplayMedia({
     !["event", "household"].includes(source) ||
     ![
       source === "event" ? "icon" : "logo",
-      "background",
       "container",
-      "ui-background",
       "ui-container",
-      "outer-container",
-      "ui-outer-container",
     ].includes(slot)
   )
     unavailable();

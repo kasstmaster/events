@@ -270,17 +270,16 @@ export function exampleState(view, ui) {
     activeUI: ui,
     templates: [],
     session: {
+      platformAdmin: view.startsWith("admin"),
       role: anonymous
         ? null
         : ["hostSettings", "eventSettings"].includes(view)
           ? "host"
           : familyView
             ? "family"
-            : view.startsWith("admin")
-              ? "admin"
-              : guestView
-                ? "guest"
-                : "host",
+            : guestView
+              ? "guest"
+              : "host",
     },
     publicHousehold: ["login", "guestLoginSuffix", "familyLogin"].includes(view)
       ? household
@@ -292,23 +291,21 @@ export function exampleState(view, ui) {
         ? "personal-account"
         : view === "personalContacts"
           ? "personal-contacts"
-          : view === "adminApprovals"
-            ? "admin-approvals"
-            : view === "adminHosts"
-              ? "admin-hosts"
-              : ["adminSettings", "guestSettings"].includes(view)
-                ? "settings"
-                : view === "contacts"
-                  ? "contacts"
-                  : view === "registration"
-                    ? "register"
-                    : view === "hostLogin"
-                      ? "login"
-                      : view === "familyLogin"
-                        ? "family-login"
-                        : familyView
-                          ? "family"
-                          : "home",
+          : view === "adminHosts"
+            ? "admin-hosts"
+            : ["adminSettings", "guestSettings"].includes(view)
+              ? "settings"
+              : view === "contacts"
+                ? "contacts"
+                : view === "registration"
+                  ? "register"
+                  : view === "hostLogin"
+                    ? "login"
+                    : view === "familyLogin"
+                      ? "family-login"
+                      : familyView
+                        ? "family"
+                        : "home",
     event: [
       "event",
       "guestEvent",

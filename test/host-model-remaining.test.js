@@ -54,26 +54,35 @@ test("event roles grant pages only to invited people in the verified household",
       .status,
     400,
   );
-  const result = await change({
-    version: 0,
-    name: "Attendant",
-    members: [child.id, uninvited.id],
-  });
-  assert.equal(result.status, 200);
-  const hostMember = f.store
-    .hostFamilyEvent(event, f.a.household.id)
-    .members.find((member) => member.id);
-  assert.ok(hostMember);
+  const hostMember = f.store.hostFamilyEvent(event, f.a.household.id)
+    .members[0];
+  const foreignMember = f.store.hostFamilyEvent(event, f.b.household.id)
+    .members[0];
+  assert.ok(hostMember && foreignMember);
   assert.equal(
     (
       await change({
-        version: result.body.version,
-        name: "Host only",
-        members: [hostMember.id],
+        version: 0,
+        name: "Foreign family",
+        members: [foreignMember.id],
       })
     ).status,
     400,
   );
+  const result = await change({
+    version: 0,
+    name: "Attendant",
+    members: [child.id, uninvited.id, hostMember.id],
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.roles[0].members, [
+    child.id,
+    uninvited.id,
+    hostMember.id,
+  ]);
+  const afterAssignment = f.store.get("event", event.id, f.a.household.id);
+  assert.deepEqual(afterAssignment.invited, event.invited);
+  assert.deepEqual(afterAssignment.familyInvited, event.familyInvited);
   const [role] = result.body.roles;
   const page = (
     await f.request(base + "/pages", {
@@ -111,6 +120,7 @@ test("event roles grant pages only to invited people in the verified household",
   );
   assert.equal((await view(token, child.id, page.id)).status, 200);
   assert.equal((await view(token, other.id, page.id)).status, 404);
+  assert.equal((await view(token, hostMember.id, page.id)).status, 404);
   assert.equal(
     (await view((await unlock(other)).body.grant, child.id, page.id)).status,
     404,
@@ -1044,7 +1054,7 @@ test("native administrator elevation expires independently of remembered host se
   );
 });
 
-test("host directory, recovery and revocation remain restricted to password-confirmed system administration", async (t) => {
+test("host directory requires administrator authorization and recovery requires password confirmation", async (t) => {
   const f = await fixture(t);
   assert.equal(
     (
@@ -1061,7 +1071,7 @@ test("host directory, recovery and revocation remain restricted to password-conf
       await f.request("/api/admin/host-management", {
         method: "POST",
         cookie: f.admin,
-        data: { password: "incorrect" },
+        data: { password: "incorrect", operation: "recover" },
       })
     ).status,
     403,
@@ -1069,7 +1079,7 @@ test("host directory, recovery and revocation remain restricted to password-conf
   const directory = await f.request("/api/admin/host-management", {
     method: "POST",
     cookie: f.admin,
-    data: { password },
+    data: {},
   });
   assert.equal(directory.status, 200);
   const selected = directory.body.hosts.find(

@@ -1,3 +1,5 @@
+import { deployment } from "./deployment-settings.js";
+import { excludedAddressCategory } from "../integrations/anylist/convert.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { accessFor } from "./guest-access.js";
 import { autoAssociateContact } from "./personal-accounts.js";
@@ -85,11 +87,12 @@ export async function startAnyListSync(
   if (
     (env.GITHUB_WORKFLOW_REPOSITORY &&
       env.GITHUB_WORKFLOW_REPOSITORY !== "kasstmaster/events") ||
-    (env.GITHUB_WORKFLOW_BRANCH && env.GITHUB_WORKFLOW_BRANCH !== "main")
+    (env.GITHUB_WORKFLOW_BRANCH &&
+      env.GITHUB_WORKFLOW_BRANCH !== deployment.releaseBranch)
   )
     fail(
       503,
-      "Set GITHUB_WORKFLOW_REPOSITORY to kasstmaster/events and GITHUB_WORKFLOW_BRANCH to main on the events Worker.",
+      `Set GITHUB_WORKFLOW_REPOSITORY to kasstmaster/events and GITHUB_WORKFLOW_BRANCH to ${deployment.releaseBranch} on the events Worker.`,
     );
   const tokenSetting = env.GITHUB_TOKEN
     ? "GITHUB_TOKEN"
@@ -129,7 +132,7 @@ export async function startAnyListSync(
           "User-Agent": "events-contact-sync",
         },
         body: JSON.stringify({
-          ref: "main",
+          ref: deployment.releaseBranch,
           inputs: {
             sync_id: job.id,
             ...(mode === "recipes" ? { sync_mode: mode } : {}),
@@ -260,6 +263,12 @@ export function importAnyList(store, env, input, validateGuest) {
       )
         fail(400, "Invalid contact import.");
       sourceIds.add(sourceId);
+      if (
+        excludedAddressCategory(
+          [source.label, source.lines].filter(Boolean).join(" - "),
+        )
+      )
+        continue;
       const mapId = sourceLinkId("address", sourceId),
         mapping = store.get("anylist-link", mapId, household);
       let address = mapping && store.get("address", mapping.target, household);
@@ -458,7 +467,26 @@ export function importAnyList(store, env, input, validateGuest) {
       const groupId = text(input.groupId, 100, true);
       if (!/^[a-zA-Z0-9-]+$/.test(groupId))
         fail(400, "Invalid AnyList category group.");
-      const outbound = outboundPlan(store, household, input.addresses, groupId);
+      const protectedRecords = input.protectedRecords || {};
+      for (const key of ["addresses", "people"]) {
+        if (
+          protectedRecords[key] !== undefined &&
+          (!Array.isArray(protectedRecords[key]) ||
+            protectedRecords[key].length > 20000 ||
+            protectedRecords[key].some(
+              (value) =>
+                typeof value !== "string" || !value || value.length > 200,
+            ))
+        )
+          fail(400, "Invalid protected AnyList records.");
+      }
+      const outbound = outboundPlan(
+        store,
+        household,
+        input.addresses,
+        groupId,
+        protectedRecords,
+      );
       store.put(
         "anylist-job",
         job.id,

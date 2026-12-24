@@ -1,6 +1,9 @@
 // Synthetic isolated data only; network denied outside loopback.
 import assert from "node:assert/strict";
-import { selectAppearanceCategory } from "./helpers/navigation.js";
+import {
+  selectAppearanceCategory,
+  clickNavigation,
+} from "./helpers/navigation.js";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -13,6 +16,7 @@ import {
   addressBookCheckpoint,
 } from "../server/recipient-isolation.js";
 import { persistentHostSession } from "../server/host-signup.js";
+import { hostFamilyMembers } from "../server/host-family.js";
 import { ensureHostRoster } from "../server/host-roster.js";
 import {
   publicEventReference,
@@ -1184,28 +1188,13 @@ try {
       await categories
         .getByRole("button", { name: "Containers", exact: true })
         .click();
-      await actions
-        .getByRole("button", { name: "Outer container", exact: true })
-        .click();
-      await page
-        .getByLabel("Outer container color", { exact: true })
-        .fill("#b1c2d3");
-      await page
-        .getByLabel("Outer container border width", { exact: true })
-        .fill("2");
-      await page
-        .getByLabel("Outer container image (up to 2 MB)", { exact: true })
-        .setInputFiles({
-          name: "outer.png",
-          mimeType: "image/png",
-          buffer: readFileSync(
-            new URL("../public/gather-192.png", import.meta.url),
-          ),
-        });
-      await page
-        .getByRole("button", { name: "Remove container image", exact: true })
-        .waitFor();
+      assert.equal(
+        await actions.getByRole("button", { name: "Outer container" }).count(),
+        0,
+      );
       await selectAppearanceCategory(page, "Text");
+      await actions.getByRole("button", { name: "Size", exact: true }).click();
+      await page.getByLabel("Text size", { exact: true }).fill("32");
       await actions
         .getByRole("button", { name: "Shadow", exact: true })
         .click();
@@ -1224,6 +1213,10 @@ try {
       const image = page.locator(".event-hero .event-icon");
       assert.equal((await image.boundingBox()).width, 110);
       await selectAppearanceCategory(page, "Titles");
+      await actions.getByRole("button", { name: "Color", exact: true }).click();
+      await page
+        .getByLabel("Section title color", { exact: true })
+        .fill("#aa4466");
       await actions
         .getByRole("button", { name: "Visibility", exact: true })
         .click();
@@ -1241,22 +1234,12 @@ try {
       const saved = store.get("event", event.id, host.household).design;
       assert.equal(saved.eventImageSize, 110);
       assert.equal((await image.boundingBox()).width, 110);
-      assert.equal(saved.outerContainerColor, "#b1c2d3");
-      assert.equal(saved.outerContainerOpacity, 100);
-      assert.equal(saved.outerContainerBorderWidth, 2);
-      assert.match(saved.outerContainerImage, /^data:image\/png;base64,/);
-      const photo = await page
-        .locator('#main[data-layout="event"]')
-        .evaluate(
-          (element) => getComputedStyle(element, "::after").backgroundImage,
-        );
-      const url = photo.match(/^url\("(.+)"\)$/)?.[1];
-      assert.match(url, /\/api\/display-media\/host\/.*\/outer-container\//);
       assert.equal(
-        (await context.request.get(new URL(url, origin).href)).status(),
-        200,
+        Object.keys(saved).some((key) => key.startsWith("outerContainer")),
+        false,
       );
-
+      assert.equal(saved.textSize, 32);
+      assert.equal(saved.sectionTitleColor, "#aa4466");
       assert.equal(saved.textShadowSize, 2);
       assert.equal(saved.textOutlineSize, 1);
       assert.equal(
@@ -1265,13 +1248,14 @@ try {
         ),
         innerBackground,
       );
-      assert.match(
+      assert.equal(
         await page
-          .locator('#main[data-layout="event"]')
-          .evaluate(
-            (element) => getComputedStyle(element, "::before").backgroundColor,
+          .locator(".event-hero")
+          .first()
+          .evaluate((element) =>
+            Math.round(element.getBoundingClientRect().width),
           ),
-        /color\(srgb 0\.694/,
+        width,
       );
     }
     await assertRSVPActionWidths(page);
@@ -1477,19 +1461,53 @@ try {
         exact: true,
       }),
     });
-    await currentPage
+    const removalPath = await currentPage
       .getByRole("button", { name: "Remove page", exact: true })
-      .waitFor();
+      .locator("svg path")
+      .getAttribute("d");
     await chooseCreate("Create Event Role");
     await page.getByLabel("Role name").fill("Bride & Groom " + width);
     await page.getByLabel("Find a contact").fill(guest.first);
     await page
       .locator(`[data-action="event-role-assign"][data-id="${guest.id}"]`)
       .click();
+    const removeAssignment = page.getByRole("button", {
+      name: "Remove assignment",
+      exact: true,
+    });
+    assert.equal(await removeAssignment.getAttribute("data-icon"), "trash");
+    assert.equal(
+      await removeAssignment.locator("svg path").getAttribute("d"),
+      removalPath,
+    );
+    const roleFamily = hostFamilyMembers(store, host.household);
+    for (const person of roleFamily) {
+      await page.getByLabel("Find a contact").fill(person.first);
+      const match = page.locator(
+        `[data-action="event-role-assign"][data-id="${person.id}"]`,
+      );
+      await match.waitFor();
+      assert.match(await match.locator("..").innerText(), /My Family/);
+      await match.click();
+    }
+    const moveMember = (id, direction) =>
+      page.locator(
+        `[data-action="event-role-member-${direction}"][data-id="${id}"]`,
+      );
+    assert.ok(await moveMember(guest.id, "up").isDisabled());
+    await moveMember(guest.id, "down").click();
     await page.getByRole("button", { name: "Save role", exact: true }).click();
     await page
       .getByRole("button", { name: "Bride & Groom " + width, exact: true })
       .waitFor();
+    const savedRole = store
+      .get("event-roles", event.id, host.household)
+      .roles.find(({ name }) => name === "Bride & Groom " + width);
+    assert.deepEqual(savedRole.members, [
+      roleFamily[0].id,
+      guest.id,
+      ...roleFamily.slice(1).map(({ id }) => id),
+    ]);
     await chooseCreate("Create Event Page");
     await form.locator('[name="title"]').fill("Role details " + width);
     await form.locator('[name="audience"]').selectOption("roles");
@@ -1558,7 +1576,9 @@ try {
       const cancel = await preview
         .getByRole("button", { name: "Cancel" })
         .boundingBox();
-      assert.equal(cancel.y, before.y);
+      assert.ok(
+        Math.abs(cancel.y - (await toolbar.boundingBox()).height - 8) <= 1,
+      );
       assert.equal(cancel.x + cancel.width, before.x + before.width);
       assert.equal(
         await page
@@ -1574,6 +1594,17 @@ try {
         .waitFor();
       await preview.getByRole("button", { name: "Cancel" }).click();
       await preview.getByRole("button", { name: "View as Role" }).waitFor();
+      await preview.getByRole("button", { name: "View as Role" }).click();
+      await chooser.getByLabel("Event role").selectOption({ label: "Guests" });
+      await chooser.getByRole("button", { name: "View", exact: true }).click();
+      await preview.getByText("Viewing as Guests").waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: /Private instructions/ })
+          .count(),
+        0,
+      );
+      await preview.getByRole("button", { name: "Cancel" }).click();
       await page.setViewportSize({ width, height: 1000 });
     }
     const visitor = await browser.newContext({
@@ -1601,7 +1632,10 @@ try {
       .locator(".event-hero")
       .getByText("Santa Rosa, CA", { exact: true })
       .waitFor();
-    await assertRSVPActionWidths(q);
+    await q
+      .locator(".guest-event-choices")
+      .getByRole("button", { name: /^(Edit )?RSVP$/ })
+      .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
       origin + "/api/public/events/" + reference,
@@ -1709,7 +1743,10 @@ try {
       .locator(".event-hero")
       .getByText("19 Private Lane, Santa Rosa, CA 95401", { exact: true })
       .waitFor();
-    await assertRSVPActionWidths(q);
+    await q
+      .locator(".guest-event-choices")
+      .getByRole("button", { name: /^(Edit )?RSVP$/ })
+      .waitFor();
     assert.equal(await q.locator(".event-summary").count(), 0);
     await q
       .getByRole("button", { name: "Public details " + width, exact: true })
@@ -1925,11 +1962,66 @@ try {
   await adminPage.locator('[name="email"]').fill("admin@example.test");
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
-  await adminPage.locator('[data-action="admin-hosts"]').first().click();
-  const directory = adminPage.locator('form[data-form="host-admin-directory"]');
-  await directory.locator('[name="password"]').fill(password);
-  await directory.locator("button").click();
-  await adminPage.locator('[data-action="host-admin-edit"]').first().click();
+  await clickNavigation(adminPage, "Hosts");
+  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
+  await addHost.waitFor();
+  await adminPage
+    .getByRole("button", { name: "Family History", exact: true })
+    .click();
+  const history = adminPage.locator("#editor");
+  await history
+    .getByRole("heading", { name: "Synthetic Household", exact: true })
+    .waitFor();
+  await history
+    .getByRole("button", { name: "Connect family members", exact: true })
+    .click();
+  const linkForm = history.locator('form[data-form="family-relationship"]');
+  const pickAdult = async (name, household) => {
+    const control = linkForm.getByLabel(name, { exact: true });
+    const option = (await control.locator("option").allTextContents()).find(
+      (text) => text.endsWith(" · " + household),
+    );
+    assert.ok(option);
+    await control.selectOption({ label: option });
+  };
+  await pickAdult("First adult", "My Household");
+  await pickAdult("Second adult", "Synthetic Household");
+  await linkForm
+    .getByLabel("Relationship to second adult", { exact: true })
+    .selectOption("Sister");
+  await linkForm
+    .getByLabel("Second adult’s relationship to first · optional")
+    .selectOption("Brother");
+  await linkForm
+    .getByRole("button", { name: "Save relationship", exact: true })
+    .click();
+  await history.getByText(/Sister of/).waitFor();
+  await history
+    .getByRole("button", { name: "Close editor", exact: true })
+    .click();
+  const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
+  await addHost.waitFor();
+  assert.equal(await inviteForm.count(), 0);
+  await addHost.click();
+  assert.equal(await addHost.count(), 0);
+  assert.equal(await inviteForm.locator('input[type="password"]').count(), 0);
+  await inviteForm
+    .getByLabel("Invited email address")
+    .fill("newhost@example.test");
+  await inviteForm
+    .getByRole("button", { name: "Create registration link" })
+    .click();
+  const link = adminPage.getByLabel("Registration link", { exact: true });
+  await link.waitFor();
+  assert.match(await link.inputValue(), /\/host-signup#invite=/);
+  await adminPage
+    .getByRole("button", { name: "Close registration form" })
+    .click();
+  await addHost.waitFor();
+  await adminPage
+    .locator('[data-action="host-admin-edit"]')
+    .filter({ hasText: / · host@example\.test$/ })
+    .click();
   await adminPage.locator('form[data-form="host-admin-identity"]').waitFor();
   assert.equal(await adminPage.locator("dialog[open]").count(), 0);
   assert.equal(
@@ -1951,6 +2043,7 @@ try {
   await handoff.getByLabel("Confirm successor email").fill("host@example.test");
   await handoff.getByLabel("Predecessor expiration date").fill("2099-12-01");
   await handoff.getByLabel("Current password").fill(password);
+  await handoff.locator('[name="confirmRetirement"]').check();
   await handoff
     .getByRole("button", {
       name: "Schedule succession",
@@ -1971,11 +2064,24 @@ try {
       exact: true,
     })
     .waitFor();
+  await adminPage
+    .locator(".browse-row")
+    .filter({ hasText: / · host@example\.test/ })
+    .getByRole("button", { name: "Make administrator", exact: true })
+    .click();
+  const makeAdmin = adminPage.locator(
+    'form[data-form="grant-platform-access"]',
+  );
+  await makeAdmin.getByLabel("Confirm host email").fill("host@example.test");
+  await makeAdmin.getByLabel("Your administrator password").fill(password);
+  await makeAdmin.getByRole("button", { name: "Save", exact: true }).click();
+  await adminPage
+    .locator(".browse-row")
+    .filter({ hasText: / · host@example\.test/ })
+    .getByText("Administrator tools enabled", { exact: true })
+    .waitFor();
   await adminContext.close();
 
-  store.put("platform-access", host.user, "platform", {
-    email: "host@example.test",
-  });
   const promoted = await browser.newPage({
     viewport: { width: 390, height: 600 },
   });

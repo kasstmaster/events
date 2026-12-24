@@ -1,3 +1,5 @@
+import { deployment } from "./deployment-settings.js";
+import { householdHostname } from "./household-domains.js";
 import { randomToken } from "./tokens.js";
 import { deleteSessionLinks } from "./store-access.js";
 import { isolatedAddressBook } from "./recipient-isolation.js";
@@ -667,10 +669,11 @@ export async function centralMembershipAPI(ctx) {
       json(res, {
         url:
           (ctx.householdHosts?.has(
-            store.household(household).subdomain + ".ilymmd.com",
+            householdHostname(store.household(household).subdomain),
           )
-            ? "https://" + store.household(household).subdomain + ".ilymmd.com"
-            : "https://gather.ilymmd.com") +
+            ? "https://" +
+              householdHostname(store.household(household).subdomain)
+            : deployment.gatherOrigin) +
           "/signin#enroll-child=" +
           reference +
           "." +

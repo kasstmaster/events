@@ -1,3 +1,4 @@
+import { deployment } from "./deployment-settings.js";
 // Replacement mode is a source-level opt-in only. Neither flag is configured in production.
 export const hostOnlyMode = (env = {}) =>
   env.HOST_ONLY_MODEL_ENABLED === "true" &&
@@ -29,4 +30,4 @@ export function retiredGuestRoute(path) {
 export const hostAuthOrigin = (origin) =>
   /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(origin)
     ? origin
-    : "https://gather.ilymmd.com";
+    : deployment.gatherOrigin;

@@ -1,3 +1,4 @@
+import { clickNavigation } from "./helpers/navigation.js";
 import test from "node:test";
 import { completeGuestSetup } from "./helpers/guest-account.js";
 import assert from "node:assert/strict";
@@ -194,13 +195,14 @@ test(
       await page
         .getByLabel("Choose administrator password", { exact: true })
         .fill(password);
+      await page
+        .getByLabel("Household name", { exact: true })
+        .fill("Administrator Household");
       await page.getByLabel("Confirm password", { exact: true }).fill(password);
       await page
         .getByRole("button", { name: "Create administrator", exact: true })
         .click();
-      await page
-        .getByRole("button", { name: "Approvals", exact: true })
-        .click();
+      await clickNavigation(page, "Hosts");
       await page
         .getByRole("heading", { name: "Approved emails", exact: true })
         .waitFor();
@@ -462,7 +464,7 @@ test(
         .getByRole("link", { name: "Our registry", exact: true })
         .waitFor();
       await page
-        .locator("#main")
+        .locator(".guest-event-choices")
         .getByRole("button", {
           name: "RSVP",
           exact: true,

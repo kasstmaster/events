@@ -1,5 +1,5 @@
 import { ui, C, H } from "./ui-runtime.js";
-import { icon } from "./icons.js";
+import { icon, removalSymbol } from "./icons.js";
 export const sections = [
   ["lists", "Lists", "list"],
   ["tasks", "Tasks", "task"],
@@ -19,10 +19,11 @@ export function tool(
   extra = "",
   className = "",
 ) {
+  symbol = removalSymbol(action) || symbol;
   return ui`<button type="button" class="nav-control${className}" data-icon="${symbol}" data-action="${action}" data-id="${key}" aria-label="${H(label)}" ${extra}>${toolContents(label, symbol)}</button>`;
 }
 function menuItems(items) {
-  return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" data-id="${i.id || ""}" ${i.disabled ? "disabled" : ""} ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
+  return ui`${items.map((i) => ui`<button type="button" role="${i.checked === undefined ? "menuitem" : "menuitemradio"}" ${i.checked === undefined ? "" : `aria-checked="${i.checked}"`} data-action="${i.action}" ${removalSymbol(i.action) ? 'data-action-icon="trash"' : ""} data-id="${i.id || ""}" ${i.disabled ? "disabled" : ""} ${i.description ? ui`aria-label="${H(i.label)}"` : ""}>${removalSymbol(i.action) ? toolContents(i.label, removalSymbol(i.action)) : C(i.label)}${i.description ? ui`<small>${C(i.description)}</small>` : ""}</button>`).join("")}`;
 }
 export function menu(label, symbol, items, visibleLabel = "") {
   return ui`<details class="browse-menu${visibleLabel ? " toolbar-create" : ""}"><summary${visibleLabel ? ' class="nav-control labeled-tool"' : ""} aria-label="${H(label)}">${visibleLabel ? toolContents(visibleLabel, symbol) : icon(symbol)}</summary><div role="menu" aria-label="${H(label)} menu">${menuItems(items)}</div></details>`;
@@ -51,17 +52,25 @@ export function contactIdentityFields(
   const hidden = person.parent ? "hidden" : "";
   return ui`<div class="form-grid">${field(H("First name"), name("first"), person.first || "", "text", 'required maxlength="80"')}<span data-guest-surname data-personal-last ${hidden}>${field(H("Last name"), name("last"), person.last || "", "text", `${requireLast && !person.parent ? "required" : ""} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), name("suffix"), person.suffix || "", "text", 'maxlength="30"')}<span data-personal-phone ${prefix ? hidden : ""}>${field(H("Phone number (international)"), name("phone"), person.phone || "", "tel", 'placeholder="+15551234567" maxlength="30"')}</span>`;
 }
+export function temporaryActions(
+  actions,
+  { className = "", disabled = false, status = "" } = {},
+) {
+  return ui`<div class="editor-actions no-print${className ? " " + className : ""}">${status}${actions.map(({ label, command, action }) => ui`<button type="${action ? "button" : "submit"}" data-editor-command="${command}" ${action ? `data-action="${action}"` : ""} ${disabled ? "disabled" : ""}>${C(label)}</button>`).join("")}</div>`;
+}
 export function editorActions(
   save = "Save",
   cancel = "close",
   saveAction,
   disabled = false,
 ) {
-  return ui`<div class="editor-actions no-print"><button type="button" data-editor-command="cancel" data-action="${cancel}" ${disabled ? "disabled" : ""}>${C("Cancel")}</button>${
-    saveAction
-      ? ui`<button type="button" data-editor-command="save" data-action="${saveAction}" ${disabled ? "disabled" : ""}>${C(save)}</button>`
-      : ui`<button type="submit" data-editor-command="save" ${disabled ? "disabled" : ""}>${C(save)}</button>`
-  }</div>`;
+  return temporaryActions(
+    [
+      { label: "Cancel", command: "cancel", action: cancel },
+      { label: save, command: "save", action: saveAction },
+    ],
+    { disabled },
+  );
 }
 export function topbar({
   title,
@@ -85,8 +94,9 @@ export function bottom(
   label = "Main navigation",
   summary = "",
   className = "",
+  actions = "",
 ) {
-  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${summary}${items.map((i) => tool(i.action, i.label, i.id || "", i.icon || i.action, i.current ? 'aria-current="page"' : "")).join("")}</nav>`;
+  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${actions}${summary}${items.map((i) => tool(i.action, i.label, i.id || "", i.icon || i.action, i.current ? 'aria-current="page"' : "")).join("")}</nav>`;
 }
 export function row({
   title,

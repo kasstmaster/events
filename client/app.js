@@ -1,3 +1,4 @@
+import { familyHistoryUI } from "./family-history-ui.js";
 import { cardFields, cardFieldLabels } from "/card-system.js";
 import { ingredientAllergens } from "./allergen-matching.js";
 import {
@@ -5,8 +6,6 @@ import {
   requestRecipientAccess,
 } from "/early-interactions.js";
 import {
-  adminHomeContent,
-  adminTopbar,
   button,
   eventActions,
   eventContainerTitle,
@@ -62,6 +61,7 @@ import {
   menu,
   topbar,
   editorActions,
+  temporaryActions,
   contactIdentityFields,
   row,
   searchBox,
@@ -539,6 +539,7 @@ async function load({ background = false, routeHome = false } = {}) {
     }
     const passwordlessConfig = boot.config;
     state.hostOnly = passwordlessConfig.hostOnly === true;
+    state.householdSuffix = passwordlessConfig.householdSuffix || ".ilymmd.com";
     if (state.hostOnly) {
       if (boot.home && hostAuth.navigateHome(boot.home)) return;
       if (!background) {
@@ -642,16 +643,7 @@ async function load({ background = false, routeHome = false } = {}) {
       return;
     if (session.role) {
       const [accountData, adminData] = await Promise.all([
-        boot.host ||
-          boot.family ||
-          boot.admin ||
-          api(
-            session.role === "admin-pending"
-              ? "/api/passwordless/security"
-              : session.role === "admin"
-                ? "/api/admin"
-                : `/api/${session.role}`,
-          ),
+        boot.host || boot.family || api(`/api/${session.role}`),
         session.role === "host" &&
         session.platformAdmin &&
         (state.adminMode ||
@@ -666,7 +658,6 @@ async function load({ background = false, routeHome = false } = {}) {
           approvals: admin.approvals,
           hosts: admin.hosts,
           deletions: admin.deletions,
-          legacyAdministrators: admin.legacyAdministrators,
         });
       }
       if (session.role === "host") templates = data.templates || [];
@@ -844,7 +835,7 @@ function setupPage() {
     return ui`<section class="auth panel"><h1>Setup is complete</h1><p>This site already has an administrator. Setup cannot replace the account.</p>${button("host-login", H("Host Login"), "", "")}</section>`;
   if (!setup.enabled)
     return ui`<section class="auth panel"><h1>Administrator setup</h1><p>The site owner must first add an encrypted <strong>ADMIN_SETUP_TOKEN</strong> secret to the <strong>events</strong> Worker in Cloudflare, then refresh this page.</p><p>Use a unique random token of 32–256 characters from a password manager. No installation or local server is needed.</p>${button("reload", H("Check again"), "", "")}</section>`;
-  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
+  return ui`<section class="auth"><p class="eyebrow">One-time owner setup</p><h1>Make Gather yours.</h1><div class="panel"><p>Enter the setup token you saved in Cloudflare, then choose your administrator login. This page locks after setup.</p><form data-form="setup">${field(H("Setup token"), "token", "", "password", 'required minlength="32" maxlength="256" autocomplete="off"')}${field(H("Administrator email"), "email", "", "email", 'required maxlength="254" autocomplete="username"')}${field(H("Household name"), "householdName", "", "text", 'required maxlength="100" autocomplete="organization"')}${field(H("Choose administrator password"), "password", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${field(H("Confirm password"), "confirmPassword", "", "password", 'required minlength="12" maxlength="256" autocomplete="new-password"')}${formError}<button>Create administrator</button></form></div><p class="small muted">Use HTTPS. Do not put the setup token in the URL or send it through chat.</p></section>`;
 }
 function subdomainField() {
   return (
@@ -869,10 +860,10 @@ async function checkAddress(form) {
     );
     if (!form.isConnected || form.elements.name.value !== name) return;
     form.querySelector("#household-address").textContent = result.suggested
-      ? `${result.suggested}.ilymmd.com`
+      ? result.hostname
       : "";
     status.textContent = result.available
-      ? `${result.suggested}.ilymmd.com is available. Registration will claim it; routing activation is pending.`
+      ? `${result.hostname} is available. Registration will claim it; routing activation is pending.`
       : C(
           "That household address is unavailable or invalid. Enter a different household name.",
         );
@@ -919,10 +910,7 @@ function topActions(event) {
   if (["card-editor", "card-preview"].includes(state.view))
     return tools.cardTopbar();
   const role = state.session?.role;
-  if (role === "admin" || (role === "host" && state.adminMode))
-    return adminTopbar(
-      state.view === "management" && state.managementKind === "cards",
-    );
+  if (role === "host" && state.adminMode) return topbar({ back: "page-back" });
   if (event)
     return eventTopbar(
       state.session,
@@ -931,7 +919,7 @@ function topActions(event) {
   return "";
 }
 function settingsPage() {
-  return ui`<section class="panel"><h1>Settings</h1>${state.session.role === "admin" ? ui`<form data-form="admin-password">${field(H("Current password"), "currentPassword", "", "password", "required")}${field(H("New password"), "password", "", "password", 'required minlength="12"')}${formError}${editorActions("Change Password", "page-back")}</form>` : ""}${button("logout", H("Sign Out"))}</section>`;
+  return ui`<section class="panel"><h1>Settings</h1>${button("logout", H("Sign Out"))}</section>`;
 }
 function patchHomeCollections() {
   const main = $("#main");
@@ -1374,7 +1362,7 @@ function render(target = $("#app"), example = false) {
   )
     content = personal.page();
   else if (state.view === "firebase-enrollment") content = passwordless.page();
-  else if (role === "admin-pending" || state.view === "passwordless-security")
+  else if (state.view === "passwordless-security")
     content = passwordless.securityPage();
   else if (role === "visitor" && state.view === "recipient-access")
     content = recipientAccessTopbar() + recipientAccessContent(state.hostOnly);
@@ -1412,18 +1400,15 @@ function render(target = $("#app"), example = false) {
         ? family.renderExample(state.exampleRecord)
         : family.render() +
           (role === "family" ? button("my-account", H("My account")) : "");
-  } else if (role === "admin" || (role === "host" && state.adminMode)) {
+  } else if (
+    role === "host" &&
+    state.session.platformAdmin &&
+    ["admin-approvals", "admin-hosts"].includes(state.view)
+  ) {
     content =
-      state.view === "admin-approvals"
-        ? ui`<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section>`
-        : state.view === "admin-hosts"
-          ? ui`<section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
-            hostAdmin.transitionPage() +
-            tools.cleanupPanel() +
-            (role === "host"
-              ? ui`<section class="panel"><h2>Old administrator accounts</h2>${(state.data.legacyAdministrators || []).map((a) => ui`<p>${escape(a.email)} ${button("retire-legacy-admin", H("Remove old administrator"), `data-email="${escape(a.email)}"`, "danger")}</p>`).join("") || M("<p>No old administrator accounts remain.</p>")}</section>`
-              : "")
-          : adminHomeContent(active.layouts?.introText);
+      ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
+      hostAdmin.transitionPage() +
+      tools.cleanupPanel();
   } else {
     event = [...state.data.events, ...(state.data.receivedEvents || [])].find(
       (e) => (e.invitationKey || e.id) === state.event,
@@ -1472,12 +1457,10 @@ function render(target = $("#app"), example = false) {
         : ui`<section class="hero"><p class="eyebrow">${role === "host" ? C("Your gathering place") : C("Welcome")}</p><h1>${escape(role === "guest" ? state.data.personal?.person.name || fullName(state.data.guest) : state.data.household.name)}</h1>${role === "guest" ? M('<p class="muted">Your invitations, all in one place.</p>') : ""}</section>${role === "guest" ? personal.homeActions() : ""}${homeEventCollections(role, state.data.household, state.data.events).home}`;
     }
   }
-  if (role === "admin" && state.session.platformAdmin && state.view === "home")
-    content += variableReferences();
   const handoffs = state.session?.administratorInheritance || [];
   if (state.session?.platformAdmin && state.view === "admin-hosts") {
     const scheduled = handoffs.find((handoff) => handoff.successor);
-    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-biography-archive", H("Family History"))}</section>`;
+    content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${scheduled ? ui`<p>${C(scheduled.accepted ? "Successor accepted" : "Nominated successor")} · ${escape(scheduled.successor)} · ${escape(scheduled.date)} (${escape(scheduled.timeZone)})</p>${button("administrator-inheritance-cancel", H(scheduled.accepted ? "Revoke successor access" : "Cancel succession"))}` : ""}${scheduled?.accepted ? "" : button("administrator-inheritance-schedule", H(scheduled ? "Choose another successor" : "Schedule succession"))}${button("family-history-open", H("Family History"))}</section>`;
   }
   if (standardHome) {
     const incoming = handoffs.filter((handoff) => !handoff.successor);
@@ -1527,6 +1510,7 @@ function render(target = $("#app"), example = false) {
           guestNeedsUsername,
           home: standardHome,
           eventPage: standardEvent,
+          hostOnly: state.hostOnly,
         })
       : "");
   if (!example && !rolePreview && target === $("#app"))
@@ -1853,6 +1837,8 @@ function modal(title, content, form = "", save = C("Save"), popup = false) {
     state.view = "management";
     render();
   }
+  if (inline)
+    dialog.classList.remove("gather-popup", "event-popup-page-scroll");
   dialog.classList.toggle("inline-management", !!inline);
   dialog.classList.toggle("centered-popup", popup);
   dialog.setAttribute("role", inline ? "region" : "dialog");
@@ -1869,7 +1855,11 @@ const closeModal = () => {
   dialog.close();
   document.body.append(dialog);
   dialog.replaceChildren();
-  dialog.classList.remove("inline-management", "centered-popup");
+  dialog.classList.remove(
+    "inline-management",
+    "centered-popup",
+    "gather-popup",
+  );
   state.actionEvent = null;
   if (inline) {
     state.view = state.managementReturn || "home";
@@ -2053,7 +2043,7 @@ function hostSettingsContent() {
     if (state.session.platformAdmin)
       return {
         title: "Administrator Tools",
-        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Approvals"), action: "admin-approvals", symbol: "contacts" })}${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-biography-archive", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
+        content: ui`<div class="panel"><ul class="browse-rows">${row({ title: C("Hosts"), action: "admin-hosts", symbol: "contacts" })}${row({ title: C("Family History"), action: "family-history-open", symbol: "pages" })}${row({ title: C("Templates"), action: "admin-templates", symbol: "list" })}${row({ title: C("Defaults"), action: "global-defaults", symbol: "edit" })}</ul></div>${variableReferences()}`,
       };
     if (state.session.adminStepUpAvailable)
       return {
@@ -2341,10 +2331,36 @@ function adoptInvitationSnapshot(snapshot, household) {
 }
 function contactsInviteTools() {
   if (state.eventInviteDraft)
-    return ui`<section class="contacts-invite-tools"><div class="row contacts-selection-actions">${button("event-invite-apply", H("Use selected guests"))}${button("event-invite-cancel", H("Cancel"))}</div><p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
+    return ui`<section class="contacts-invite-tools">${temporaryActions(
+      [
+        { label: "Cancel", command: "cancel", action: "event-invite-cancel" },
+        {
+          label: "Use selected guests",
+          command: "save",
+          action: "event-invite-apply",
+        },
+      ],
+      { className: "contacts-selection-actions" },
+    )}<p>${contactInviteSelection.size} ${C("contacts selected")}</p></section>`;
   const selectedCount = contactSelectionTargets().size;
-  const disabled = contactInviteSaving ? "disabled" : "";
-  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${selectedCount ? ui`<div class="row contacts-selection-actions">${button("contacts-invite", H("Invite"), disabled)}${button("contacts-uninvite", H("Uninvite"), disabled)}</div>` : ""}${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${selectedCount} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
+  return ui`<section class="contacts-invite-tools" aria-busy="${contactInviteSaving}" aria-label="${H("Guest invitations")}">${contactsSyncTools()}${
+    selectedCount
+      ? temporaryActions(
+          [
+            { label: "Invite", command: "save", action: "contacts-invite" },
+            {
+              label: "Uninvite",
+              command: "cancel",
+              action: "contacts-uninvite",
+            },
+          ],
+          {
+            className: "contacts-selection-actions",
+            disabled: contactInviteSaving,
+          },
+        )
+      : ""
+  }${state.data.integrations?.anylist ? ui`<p class="small" role="status" aria-live="polite" id="contacts-sync-status">${anyListStatusMessage(state.data.integrations.anylistStatus)}</p>` : ""}<p class="contacts-invite-status" role="status">${selectedCount} ${C("contacts selected")}</p>${contactInviteEventsOpen ? ui`<p>${contactUninvite ? C("Uninviting removes selected people from this event’s RSVP lists and releases their menu claims. Other events and contacts stay unchanged.") : C("Existing invitations and responses stay saved. No messages are sent.")}</p>` : ""}${contactInviteError ? ui`<p role="alert">${escape(contactInviteError)}</p>` : ""}</section>`;
 }
 function anyListStatusMessage(status) {
   return (
@@ -2737,7 +2753,7 @@ function dishesFromMenus() {
   return [...dishes].sort(([, a], [, b]) => a.name.localeCompare(b.name));
 }
 function dishPreferenceItem(dish, status) {
-  return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} <button type="button" class="quiet" data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}">Remove</button></li>`;
+  return ui`<li data-dish-name="${escape(dish)}" data-dish-status="${status}">${escape(dish)} · ${C(dishStatuses[status])} ${button("remove-food-dish", H("Remove"), `data-remove-food-dish aria-label="${H("Remove dish preference")}: ${escape(dish)}"`, "quiet")}</li>`;
 }
 function foodPreferenceFields(preferences = {}) {
   const id = "food-dishes-" + crypto.randomUUID();
@@ -2924,7 +2940,7 @@ function informationEditor(
       ],
     ],
   ];
-  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-image-controls hidden><div class="form-grid"><label>Image width (%)<input data-image-width type="number" min="10" max="100" step="1"></label><label>Image position<select data-image-position><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Image description<input data-image-alt maxlength="200"></label><label>Image link<input data-image-link maxlength="2048"></label></div><div class="row"><button type="button" data-information-layout-action="move-image">Move image to cursor</button><button type="button" data-information-layout-action="remove-image">Remove image</button></div></div><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
+  return ui`<fieldset data-information-editor><legend>${C(popup || secondary ? label : "Information · optional")}</legend><template data-information-toolbar><div class="appearance-actions information-primary" role="toolbar" aria-label="${H(popup ? "Pop-up formatting" : secondary ? "Second information formatting" : "Information formatting")}">${groups.map(([key, title]) => ui`<button type="button" data-information-group="${key}" aria-expanded="false">${C(title)}</button>`).join("")}<select data-information-format="fontName" aria-label="${H("Text font")}"><option value="">Text font</option>${fontOptions.map((font) => `<option>${escape(font)}</option>`).join("")}</select><select data-information-format="fontSize" aria-label="${H("Text size")}"><option value="">Text size</option>${informationSizes.map((size) => `<option value="${size}">${size} px</option>`).join("")}</select><div data-information-image-controls hidden><input data-image-width type="number" min="10" max="100" step="1" aria-label="${H("Image width (%)")}" title="${H("Image width (%)")}"><select data-image-position aria-label="${H("Image position")}"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select><input data-image-alt maxlength="200" aria-label="${H("Image description")}" placeholder="${H("Description")}"><input data-image-link maxlength="2048" aria-label="${H("Image link")}" placeholder="${H("Link")}"><button type="button" data-information-layout-action="move-image" aria-label="${H("Move image to cursor")}" title="${H("Move image to cursor")}">${C("Move")}</button><button type="button" data-information-layout-action="remove-image" aria-label="${H("Remove image")}" title="${H("Remove image")}">${C("Remove")}</button></div></div>${groups.map(([key, title, options]) => ui`<div class="appearance-actions information-options" role="group" aria-label="${H(title)}" data-information-options="${key}" hidden>${options.map(([action, option, compact, kind]) => ui`<button type="button" ${kind === "layout" ? "data-information-layout-action" : "data-information-action"}="${action}" aria-label="${H(option)}" title="${H(option)}">${C(compact || option)}</button>`).join("")}</div>`).join("")}</template><input type="file" data-information-image-file accept="image/png,image/jpeg,image/webp" hidden><div data-information-links hidden><label>${C("Link URL or email")}<input type="text" maxlength="2048" aria-label="${H("Link URL or email")}"></label><div class="row"><button type="button" data-information-action="apply-link">${C("Apply link")}</button><button type="button" data-information-action="cancel-link">${C("Cancel link")}</button></div></div>${!popup ? ui`<div data-information-popups hidden>${informationEditor([], "Pop-up text", true)}<div class="row"><button type="button" data-information-action="apply-popup">${C("Apply pop-up")}</button><button type="button" data-information-action="remove-popup">${C("Remove pop-up")}</button><button type="button" data-information-action="cancel-popup">${C("Cancel pop-up")}</button></div></div>` : ""}<div class="information-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${H(label)}" data-rich-text-input ${popup ? "data-confirmation-input" : secondary ? "data-secondary-information-input" : "data-information-input"} data-host-content>${renderInformation(value, true)}</div><p class="information-error" role="alert" data-information-error></p></fieldset>`;
 }
 const eventSettingsSections = [
   ["details", "Event Details", "list"],
@@ -3426,6 +3442,7 @@ async function submit(form) {
     await saved("Owner password reset. Share the new password privately.");
     return;
   }
+  if (await familyHistory.submit(form)) return;
   if (await family.submit(form, kind)) return;
   if (await personal.submit(form, kind)) return;
   if (kind === "unified-login") {
@@ -3549,27 +3566,12 @@ async function submit(form) {
       method: "POST",
       data: value,
     });
+    if (state.hostOnly) await hostAdmin.open();
     await saved(
       C(
-        "Administrator tools enabled. Sign in to that host account again before removing the old administrator.",
+        "Administrator tools enabled. Sign in to that host account again to use them.",
       ),
     );
-    return;
-  }
-  if (kind === "retire-legacy-admin") {
-    if (value.confirmEmail !== state.retiringAdmin)
-      throw new Error(C("Confirm the old administrator email."));
-    if (
-      !confirm(String(C("Permanently remove this old administrator sign-in?")))
-    )
-      return;
-    await api("/api/admin/retire-legacy", { method: "POST", data: value });
-    await saved(C("Old administrator removed. Setup remains closed."));
-    return;
-  }
-  if (kind === "admin-password") {
-    await api("/api/admin/password", { method: "PUT", data: value });
-    await saved(C("Password changed. Sign in again."));
     return;
   }
   if (kind === "household") {
@@ -3954,10 +3956,10 @@ document.addEventListener("input", (event) => {
   tools.input(event);
   const form = event.target.closest("form");
   if (form?.dataset.form === "register" && event.target.name === "name") {
-    form.querySelector("#household-address").textContent = suggestLabel(
-      event.target.value,
-    )
-      ? `${suggestLabel(event.target.value)}.ilymmd.com`
+    const suffix = state.householdSuffix || ".ilymmd.com";
+    const label = suggestLabel(event.target.value, 63 - suffix.indexOf("."));
+    form.querySelector("#household-address").textContent = label
+      ? label + suffix
       : "";
     form.querySelector("#subdomain-status").textContent = "Checking address…";
     clearTimeout(addressTimer);
@@ -4039,6 +4041,7 @@ async function runAction(target) {
         "settings",
         "event-settings-section",
         "family-preferences",
+        "family-history-open",
         "family-members",
         "host-account",
         "passwordless-admin-open",
@@ -4199,7 +4202,6 @@ async function runAction(target) {
           approvals: admin.approvals,
           hosts: admin.hosts,
           deletions: admin.deletions,
-          legacyAdministrators: admin.legacyAdministrators,
         });
       }
       state.adminMode = true;
@@ -4271,23 +4273,7 @@ async function runAction(target) {
       );
       return;
     }
-    if (action === "family-biography-archive") {
-      const biographies = await api(
-        `/api/${state.session.role === "admin" ? "admin" : "host"}/family-biography-archive`,
-      );
-      if (!target.isConnected) return;
-      modal(
-        C("Family History"),
-        biographies
-          .map(
-            ({ name, content, addresses, members, events }) =>
-              ui`<section><h3>${escape(name)}</h3><div class="event-additional-content">${renderInformation(content)}</div>${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}</section>`,
-          )
-          .join("") ||
-          ui`<p>${C("No family biographies have been archived yet.")}</p>`,
-      );
-      return;
-    }
+    if (await familyHistory.action(action, key)) return;
     if (action === "family-biography-edit") {
       const biography = await api("/api/host/family-biography");
       if (!target.isConnected) return;
@@ -4300,7 +4286,10 @@ async function runAction(target) {
       return;
     }
     if (action === "grant-platform-access") {
-      const host = state.data.hosts.find((h) => h.id === key);
+      const host = (
+        state.hostOnly ? hostAdmin.directory() : state.data.hosts
+      ).find((h) => h.id === key);
+      if (!host) return;
       state.promotingHost = host;
       modal(
         C("Make host administrator"),
@@ -4309,20 +4298,12 @@ async function runAction(target) {
       );
       return;
     }
-    if (action === "retire-legacy-admin") {
-      state.retiringAdmin = target.dataset.email;
-      modal(
-        C("Remove old administrator"),
-        ui`<p>Continue only after signing in to the promoted host and checking administrator tools. This removes the old sign-in and revokes its sessions. Household data is preserved.</p>${field(H("Confirm old administrator email"), "confirmEmail", "", "email", "required")}${field(H("Your current host password"), "password", "", "password", "required")}`,
-        "retire-legacy-admin",
-        C("Remove old administrator"),
-      );
-      return;
-    }
     if (action === "admin-approvals" || action === "admin-hosts") {
-      if (action === "admin-hosts") await ensureTools();
+      await ensureTools();
+      if (state.hostOnly) await hostAdmin.open();
+      if (!target.isConnected) return;
       closeModal();
-      state.view = action;
+      state.view = "admin-hosts";
       render();
       return;
     }
@@ -6149,6 +6130,16 @@ const recipients = recipientManagementUI({
   load,
   notify,
 });
+const familyHistory = familyHistoryUI({
+  state,
+  api,
+  escape,
+  modal,
+  closeModal,
+  button,
+  select,
+  notify,
+});
 const hostAdmin = hostAdminUI({
   select,
   state,
@@ -6456,24 +6447,6 @@ function applyLayoutDOM(event, role, target = $("#app")) {
           panel.append(el);
     }
   }
-  if (role === "admin") {
-    const grid = main.querySelector(".grid");
-    if (grid) {
-      const panels = [...grid.children];
-      move(
-        grid,
-        [
-          { id: "intro", element: main.querySelector(".hero") },
-          { id: "defaults", element: panels[0] },
-          { id: "approvals", element: panels[1] },
-          { id: "templates", element: panels[2] },
-          { id: "hosts", element: panels[3] },
-        ],
-        config.layouts.admin,
-        "admin",
-      );
-    }
-  }
 }
 
 // Render synthetic examples through exactly the same page functions and DOM layout pass.
@@ -6484,7 +6457,11 @@ function renderDefaultExample(view, config) {
   const root = document.createElement("div");
   root.id = "app";
   try {
-    Object.assign(state, { adminMode: false }, exampleState(view, config));
+    Object.assign(
+      state,
+      { adminMode: view === "adminHosts" },
+      exampleState(view, config),
+    );
     render(root, true);
     annotateExample(root, config);
     return { markup: root.innerHTML, style: root.getAttribute("style") || "" };

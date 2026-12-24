@@ -1,8 +1,17 @@
 import { openAddressBook } from "./reader.js";
 import { applyContactPlan } from "./writer.js";
-const origin = "https://events.kassandraraudman.workers.dev",
+const origin =
+    process.env.ANYLIST_CALLBACK_ORIGIN ||
+    "https://events.kassandraraudman.workers.dev",
   syncId = process.env.SYNC_ID;
 async function report(data) {
+  if (
+    ![
+      "https://events.kassandraraudman.workers.dev",
+      "https://dev.ilymmd.com",
+    ].includes(origin)
+  )
+    throw Error("Unsupported callback origin.");
   const response = await fetch(origin + "/api/integrations/anylist/import", {
     method: "POST",
     headers: {
@@ -19,6 +28,13 @@ async function report(data) {
 }
 let prepared = false;
 async function run() {
+  if (
+    ![
+      "https://events.kassandraraudman.workers.dev",
+      "https://dev.ilymmd.com",
+    ].includes(origin)
+  )
+    throw Error("Unsupported callback origin.");
   for (const key of [
     "ANYLIST_EMAIL",
     "ANYLIST_PASSWORD",
@@ -44,6 +60,7 @@ async function run() {
       prepare: true,
       groupId: snapshot.groupId,
       addresses: snapshot.addresses,
+      protectedRecords: snapshot.protectedRecords,
     });
   if (plan.state === "prepared") {
     prepared = true;

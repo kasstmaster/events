@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { listWire } from "./wire.js";
 import { randomUUID } from "node:crypto";
 import protobuf from "protobufjs";
-import { convertAddressBook } from "./convert.js";
+import { convertAddressBook, protectedAddressRecords } from "./convert.js";
 
 // Read-only wire field mapping from the MIT-licensed codetheweb/anylist 0.8.6
 // definitions (see THIRD-PARTY-NOTICES.md). Ignore unrelated account/list data.
@@ -124,6 +124,10 @@ export async function openAddressBook(
         items: lists[0].items || [],
         categories,
         addresses: convertAddressBook(data, selectedList),
+        protectedRecords: protectedAddressRecords(
+          categories,
+          lists[0].items || [],
+        ),
         wireItems: wire.items,
         fingerprint: createHash("sha256")
           .update(wire.list)

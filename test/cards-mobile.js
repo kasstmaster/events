@@ -470,7 +470,8 @@ try {
   ).body;
   const adminView = await device(adminCookie, 1440),
     a = adminView.p;
-  await a.locator('.toolbar [data-action="cards"]').click();
+  await a.getByLabel("Sorting and options", { exact: true }).click();
+  await a.getByRole("menuitem", { name: "Templates", exact: true }).click();
   await a
     .locator("li")
     .filter({ hasText: "Shared example" })

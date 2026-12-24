@@ -60,6 +60,7 @@ export function featureTools(ctx) {
     editingCard,
     cardContext = {},
     dragIndex = null;
+  const previewHeights = { 390: 844, 768: 1024, 1440: 900 };
   const role = () =>
     state.session.role === "host" &&
     state.session.platformAdmin &&
@@ -98,7 +99,6 @@ export function featureTools(ctx) {
           guestLoginSuffix: "Guest sign-in · suffix revealed",
           familyLogin: "Family member sign-in",
           contacts: "Address Book",
-          adminApprovals: "Administrator approvals",
           adminHosts: "Administrator hosts",
           adminSettings: "Administrator Settings",
           hostSettings: "Host Settings",
@@ -190,11 +190,13 @@ export function featureTools(ctx) {
       wrapper = frame?.parentElement;
     if (!frame || !wrapper) return;
     const width = Number(document.querySelector("[name=exampleWidth]").value),
-      height = 900;
+      height = previewHeights[width];
     const scale = Math.min(1, wrapper.clientWidth / width);
     frame.style.width = width + "px";
     frame.style.height = height + "px";
     frame.style.transform = `scale(${scale})`;
+    frame.style.left =
+      Math.max(0, (wrapper.clientWidth - width * scale) / 2) + "px";
     wrapper.style.height = height * scale + "px";
     const doc = frame.contentDocument;
     if (doc?.documentElement) {
@@ -229,6 +231,28 @@ export function featureTools(ctx) {
       doc.addEventListener("click", (event) => {
         if (!event.target.closest?.("summary")) event.preventDefault();
       });
+      doc.addEventListener(
+        "wheel",
+        (event) => {
+          if (event.ctrlKey || !event.deltaY) return;
+          const scrolling = doc.scrollingElement;
+          const atEdge =
+            event.deltaY < 0
+              ? scrolling.scrollTop <= 0
+              : scrolling.scrollTop + scrolling.clientHeight >=
+                scrolling.scrollHeight - 1;
+          if (!atEdge) return;
+          event.preventDefault();
+          const multiplier =
+            event.deltaMode === 1
+              ? 16
+              : event.deltaMode === 2
+                ? innerHeight
+                : 1;
+          window.scrollBy(0, event.deltaY * multiplier);
+        },
+        { passive: false },
+      );
       doc.addEventListener("submit", (event) => {
         event.preventDefault();
       });
@@ -390,19 +414,18 @@ export function featureTools(ctx) {
   }
 
   async function chooseScope(preview = false) {
-    const data =
-      role() === "admin"
-        ? await api("/api/admin/households")
-        : [
-            {
-              id: state.data.household.id,
-              name: state.data.household.name,
-              events: state.data.events.map((e) => ({
-                id: e.id,
-                title: e.title,
-              })),
-            },
-          ];
+    const data = state.session.platformAdmin
+      ? await api("/api/admin/households")
+      : [
+          {
+            id: state.data.household.id,
+            name: state.data.household.name,
+            events: state.data.events.map((e) => ({
+              id: e.id,
+              title: e.title,
+            })),
+          },
+        ];
     state.previewHouseholds = data;
     modal(
       preview ? C("Preview guest pages") : C("Choose an editing scope"),
@@ -1407,8 +1430,9 @@ export function featureTools(ctx) {
       }
       if (kind === "admin-preview") {
         state.preview = {
-          endpoint:
-            role() === "admin" ? "/api/admin/preview" : "/api/host/preview",
+          endpoint: state.session.platformAdmin
+            ? "/api/admin/preview"
+            : "/api/host/preview",
           household: fd.get("previewHousehold"),
           event:
             fd.get("previewEvent") === "__login__"

@@ -1,3 +1,4 @@
+import { deployment } from "../server/deployment-settings.js";
 import { universalRoutingEnabled } from "../server/gather-flags.js";
 import {
   createHash,
@@ -9,7 +10,11 @@ import { Buffer } from "node:buffer";
 import { configuredHosts, hostnameLabel } from "../server/household-domains.js";
 
 export const upstreamOrigin = (value) => {
-  if (!/^https:\/\/events\.[a-z0-9-]+\.workers\.dev$/.test(value || ""))
+  if (
+    !new RegExp(
+      `^https://${deployment.workerName}\\.[a-z0-9-]+\\.workers\\.dev$`,
+    ).test(value || "")
+  )
     throw new Error("Configure the verified, exact events workers.dev origin.");
   return value;
 };
@@ -21,6 +26,9 @@ export function unavailable(status = 404) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        ...(!deployment.indexable
+          ? { "X-Robots-Tag": "noindex, nofollow" }
+          : {}),
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "no-referrer",
@@ -33,7 +41,12 @@ export const displayMediaRequest = (request) =>
   /^\/api\/display-media\/(?:host|event|entry|platform)\//.test(
     new URL(request.url).pathname,
   );
-const optionalHeaders = new Set(["x-events-routing-probe", "if-none-match"]);
+const canonicalHeaders = ["x-events-import-secret", "x-twilio-signature"];
+const optionalHeaders = new Set([
+  "x-events-routing-probe",
+  "if-none-match",
+  ...canonicalHeaders,
+]);
 const forwardedHeaders = [
   "content-type",
   "if-match",
@@ -42,6 +55,7 @@ const forwardedHeaders = [
   "x-events-client-ip",
   "x-events-routing-probe",
   "if-none-match",
+  ...canonicalHeaders,
 ];
 async function digest(request) {
   if (!request.body) return createHash("sha256").update("").digest("hex");
@@ -74,7 +88,8 @@ async function signature(request, secret) {
 export async function forwardRequest(request, env) {
   const url = new URL(request.url);
   const hosts = configuredHosts(env.HOUSEHOLD_HOSTS);
-  if (universalRoutingEnabled(env)) hosts.add("gather.ilymmd.com");
+  if (universalRoutingEnabled(env))
+    hosts.add(new URL(deployment.gatherOrigin).hostname);
   if (url.protocol !== "https:" || url.port || !hosts.has(url.hostname))
     return null;
   if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) return null;
@@ -88,6 +103,8 @@ export async function forwardRequest(request, env) {
   for (const key of forwardedHeaders)
     if (
       key !== "x-events-client-ip" &&
+      (!canonicalHeaders.includes(key) ||
+        url.origin === deployment.gatherOrigin) &&
       request.headers.has(key) &&
       (key !== "if-none-match" ||
         (displayMediaRequest(request) &&
@@ -122,7 +139,8 @@ export async function verifyRequest(request, env) {
   if (
     !hostname ||
     !(
-      (universalRoutingEnabled(env) && hostname === "gather.ilymmd.com") ||
+      (universalRoutingEnabled(env) &&
+        hostname === new URL(deployment.gatherOrigin).hostname) ||
       configuredHosts(env.HOUSEHOLD_HOSTS).has(hostname) ||
       (env.HOUSEHOLD_ROUTING_ENABLED === "true" && hostnameLabel(hostname))
     )

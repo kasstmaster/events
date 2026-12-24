@@ -140,7 +140,7 @@ await test(
       },
     ]);
     await page.goto(origin);
-    await page.getByRole("button", { name: "Hosts", exact: true }).click();
+    await clickNavigation(page, "Hosts");
     await page
       .getByRole("button", { name: "Account Recovery", exact: true })
       .click();

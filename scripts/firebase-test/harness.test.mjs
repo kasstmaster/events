@@ -198,7 +198,7 @@ test("isolated fixtures seed one invited identity, two contexts, block unapprove
   try {
     assert.equal(
       f.store.all("SELECT id FROM users WHERE role='host'").length,
-      2,
+      3,
     );
     assert.equal(
       f.store.all("SELECT DISTINCT identity FROM guest_identity_links").length,

@@ -43,6 +43,12 @@ const paths = {
   plus: "M12 4v16M4 12h16",
   share: "M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8",
 };
+export const removalSymbol = (action) =>
+  /(?:^|-)(?:delete|remove|unassign|archive)(?:-|$)/.test(action) ||
+  action === "retire-legacy-admin"
+    ? "trash"
+    : "";
+
 export function icon(action) {
   const key = paths[action]
     ? action

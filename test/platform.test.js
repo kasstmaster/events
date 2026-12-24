@@ -159,7 +159,7 @@ test("administrator approval, password hashing, role separation and CSRF", async
     403,
   );
   assert.equal((await f.request("/api/admin")).status, 401);
-  assert.equal((await f.request("/api/host", { cookie: f.admin })).status, 403);
+  assert.equal((await f.request("/api/host", { cookie: f.admin })).status, 200);
   assert.equal(
     (
       await f.request("/api/host/household", {
@@ -979,7 +979,7 @@ test("malformed menus, dates, styles and registry IDs fail validation without st
         { id: '"><script>', title: "Bad", url: "https://example.test" },
       ],
     },
-    { design: { backgroundImage: "https://outside.test/tracking.png" } },
+    { design: { containerImage: "https://outside.test/tracking.png" } },
   ]) {
     const result = await f.request("/api/host/events/" + event.id, {
       method: "PUT",
@@ -1011,7 +1011,7 @@ test("administrator CLI bootstraps a private persisted database and rejects dupl
     encoding: "utf8",
   });
   assert.equal(first.status, 0, first.stderr);
-  assert.match(first.stdout, /Administrator created/);
+  assert.match(first.stdout, /Host administrator created/);
   assert.equal(first.stdout.includes(password), false);
   const duplicate = spawnSync(process.execPath, ["server/admin.js"], {
     env,
@@ -1024,7 +1024,7 @@ test("administrator CLI bootstraps a private persisted database and rejects dupl
       "SELECT role FROM users WHERE email=?",
       "operator@example.test",
     ).role,
-    "admin",
+    "host",
   );
   reopened.db.close();
 });
@@ -1038,10 +1038,10 @@ test("large records round-trip atomically and retain indexed household/template 
   let record = store.put("household", household, household, {
     name: "Large design",
     slug: "stable-test-slug",
-    design: { backgroundImage: large },
+    design: { containerImage: large },
   });
   assert.equal(
-    store.publicHousehold("stable-test-slug").design.backgroundImage,
+    store.publicHousehold("stable-test-slug").design.containerImage,
     large,
   );
   assert.ok(store.one("SELECT count(*) AS total FROM record_chunks").total > 1);
@@ -1050,7 +1050,7 @@ test("large records round-trip atomically and retain indexed household/template 
     { status: 409 },
   );
   assert.equal(
-    store.get("household", household, household).design.backgroundImage,
+    store.get("household", household, household).design.containerImage,
     large,
   );
   record = store.put(
@@ -1147,7 +1147,7 @@ test("competing administrator setup attempts create one hashed account and a per
     results.find((result) => result.status === "rejected").reason.status,
     410,
   );
-  const user = store.one("SELECT * FROM users WHERE role='admin'");
+  const user = store.one("SELECT * FROM users WHERE role='host'");
   assert.ok(await checkPassword(password, user.password));
   assert.notEqual(user.password, password);
   store.db.close();

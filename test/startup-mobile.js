@@ -54,10 +54,10 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
         footer: controls(".toolbar > [data-action]"),
         header: controls("#top-navigation [data-action]"),
         actions: controls("[data-event-actions] :is(button, a)"),
+        guestActions: controls(".guest-event-choices :is(button, a)"),
         theme: [
           "--bg",
           "--panel-solid",
-          "--background-image",
           "--container-image",
           "--title-font",
           "--ink",
@@ -245,7 +245,7 @@ test(
     const eventTheme = {
       background: "#35482c",
       container: "#f6eed9",
-      backgroundImage: image,
+      backgroundImage: image, // Legacy input is ignored.
       containerImage: image,
       titleFont: "Arial",
       textColor: "#3a4858",
@@ -695,17 +695,15 @@ test(
         );
         assert.deepEqual(
           direct.before.actions.map(([id]) => id),
-          [
-            "rsvp",
-            event.uploadURL,
-            "https://example.test/registry",
-            event.viewURL,
-          ],
+          [event.uploadURL, event.viewURL],
+        );
+        assert.deepEqual(
+          direct.before.guestActions.map(([id]) => id),
+          ["rsvp", "https://example.test/registry"],
         );
         assert.deepEqual(direct.before.theme, [
           eventTheme.background,
           eventTheme.container,
-          `url("${image}")`,
           `url("${image}")`,
           eventTheme.titleFont,
           eventTheme.textColor,
@@ -1158,16 +1156,16 @@ test("initial household event and Home controls follow the authenticated role", 
   }
   const admin = await f.request("/", { cookie: f.admin });
   assert.equal(admin.status, 200);
-  assert.match(admin.body, /data-gather-initial="admin"/);
+  assert.match(admin.body, /data-gather-initial="host"/);
   assert.match(admin.body, /data-action="admin-hosts"/);
   assert.match(admin.body, /data-action="global-defaults"/);
-  const adminAPI = await f.request("/api/admin", { cookie: f.admin });
   const embedded = (document) =>
     JSON.parse(
       document.match(/id="gather-public-event"[^>]*>([^<]*)<\/script>/)[1],
     );
-  const { templates: _templates, ...compactAdmin } = adminAPI.body;
-  assert.deepEqual(embedded(admin.body).admin, compactAdmin);
+  assert.equal(embedded(admin.body).session.platformAdmin, true);
+  assert.ok(embedded(admin.body).host.household.id);
+  assert.equal(embedded(admin.body).admin, undefined);
   for (const [cookie, query] of [
     [f.admin, "?view=home"],
     [f.admin, "?view=home&sessionOnly=1"],
@@ -1176,10 +1174,7 @@ test("initial household event and Home controls follow the authenticated role", 
   ]) {
     const startup = await f.request("/api/startup" + query, { cookie });
     assert.equal(startup.status, 200);
-    assert.deepEqual(
-      startup.body.admin,
-      cookie === f.admin && query === "?view=home" ? compactAdmin : undefined,
-    );
+    assert.equal(startup.body.admin, undefined);
   }
   assert.equal(embedded((await f.request("/")).body).admin, undefined);
 

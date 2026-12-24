@@ -444,7 +444,7 @@ test("host records versioned RSVPs after deadline without guest enrollment; note
     409,
   );
   assert.equal((await f.request(path, { cookie: other.cookie })).status, 404);
-  assert.equal((await f.request(path, { cookie: f.admin })).status, 403);
+  assert.equal((await f.request(path, { cookie: f.admin })).status, 404);
   const login = await f.guestLogin(host, a);
   assert.equal((await f.request(path, { cookie: login.cookie })).status, 403);
   const guestView = await f.request("/api/guest", { cookie: login.cookie });

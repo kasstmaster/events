@@ -15,23 +15,21 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: events-meyer-anylist
+  group: events-anylist-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   sync:
+    if: github.ref_protected && (github.ref_name == 'main' || github.ref_name == 'dev')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-        if: inputs.sync_mode != 'recipes'
         with:
-          ref: 925c25ad0f89b6deb85838ae36f13d168444b1d0
+          ref: 0c28beb72fa24ac6f1ac57d14e561355e0fa42bf
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@v5
-        if: inputs.sync_mode == 'recipes'
-        with:
-          ref: eb5e02c56cde4470fc0e32c3edde04d34eea9f1d
-          persist-credentials: false
+      - name: Verify the adapter descends from the approved application
+        run: git merge-base --is-ancestor 925c25ad0f89b6deb85838ae36f13d168444b1d0 HEAD
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -42,8 +40,9 @@ jobs:
         env:
           SYNC_ID: ${{ inputs.sync_id }}
           SYNC_MODE: ${{ inputs.sync_mode }}
-          ANYLIST_EMAIL: ${{ secrets.ANYLIST_EMAIL }}
-          ANYLIST_PASSWORD: ${{ secrets.ANYLIST_PASSWORD }}
-          ANYLIST_IMPORT_SECRET: ${{ secrets.ANYLIST_IMPORT_SECRET }}
-          ANYLIST_LIST_NAME: ${{ vars.ANYLIST_LIST_NAME || 'Address Book' }}
+          ANYLIST_EMAIL: ${{ secrets[github.ref_name == 'dev' && 'DEV_ANYLIST_EMAIL' || 'ANYLIST_EMAIL'] }}
+          ANYLIST_PASSWORD: ${{ secrets[github.ref_name == 'dev' && 'DEV_ANYLIST_PASSWORD' || 'ANYLIST_PASSWORD'] }}
+          ANYLIST_IMPORT_SECRET: ${{ secrets[github.ref_name == 'dev' && 'DEV_ANYLIST_IMPORT_SECRET' || 'ANYLIST_IMPORT_SECRET'] }}
+          ANYLIST_LIST_NAME: ${{ vars[github.ref_name == 'dev' && 'DEV_ANYLIST_LIST_NAME' || 'ANYLIST_LIST_NAME'] || 'Address Book' }}
+          ANYLIST_CALLBACK_ORIGIN: ${{ github.ref_name == 'dev' && 'https://dev.ilymmd.com' || 'https://events.kassandraraudman.workers.dev' }}
         run: node sync.js

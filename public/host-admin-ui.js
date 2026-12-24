@@ -15,6 +15,7 @@ export function hostAdminUI({
     invitations = [],
     plan = null,
     signupURL = "",
+    addingHost = false,
     selected = null,
     filter = "",
     sort = "name",
@@ -29,10 +30,26 @@ export function hostAdminUI({
     );
   return {
     directory: () => hosts,
+    async open() {
+      addingHost = false;
+      signupURL = "";
+      selected = pendingInvite = null;
+      const [directory, links] = await Promise.all([
+        api("/api/admin/host-management", { method: "POST", data: {} }),
+        api("/api/admin/host-signup-invitations", {
+          method: "POST",
+          data: { operation: "list" },
+        }),
+      ]);
+      hosts = directory.hosts;
+      invitations = links.invitations;
+    },
     page() {
-      if (state.view === "admin-approvals")
-        return ui`${topbar({ title: C("Host registration"), back: "home" })}<section class="panel"><h2>Issue a temporary registration link</h2><form data-form="host-admin-invite">${field(H("Invited email address"), "email", "", "email", "required")}${select(H("Existing household · adult host member only"), "household", [["", "New household"], ...[...new Map((state.data.hosts || []).map((h) => [h.household, h])).values()].map((h) => [h.household, h.householdName || h.name || h.email])], "")}${select(H("Existing adult family entry · optional"), "rosterMember", [["", "Create a new family entry"], ...hosts.flatMap((h) => h.members.filter((m) => !m.child).map((m) => [m.id, h.name + " · " + [m.first, m.last].filter(Boolean).join(" ")]))], "")}${field(H("Approved adult member name"), "memberName", "", "text")}${checkbox(C("I explicitly approve this adult to manage the selected household."), "approvedAdult")}${passwordField()}${formError}<button>Create registration link</button></form>${pendingInvite ? ui`<form data-form="host-admin-revoke-invite"><p>Revoke ${escape(pendingInvite.email)} registration link?</p>${passwordField()}${formError}<button>Revoke registration link</button></form>` : ""}${signupURL ? ui`<p>Share this link privately. Email ownership verification is still required.</p>${field(H("Registration link"), "issuedSignupLink", signupURL, "text", "readonly")}` : ""}</section><section class="panel"><h2>Load household family members</h2><form data-form="host-admin-directory">${passwordField()}${formError}<button>Load household family members</button></form><h2>Registration links</h2><form data-form="host-admin-invite-list">${passwordField()}${formError}<button>Load links</button></form><ul class="browse-rows">${invitations.map((item) => row({ title: escape(item.email) + (item.used ? " · used" : item.revoked ? " · revoked" : item.expires < Date.now() ? " · expired" : " · pending"), action: "host-admin-revoke-invite", id: item.id, symbol: "contacts" })).join("")}</ul></section>${this.transitionPage()}`;
-      return ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><form data-form="host-admin-directory">${passwordField()}${formError}<button>Load registered hosts</button></form>${hosts.length ? button("wedding-import-open", H("Import existing wedding content")) : ""}${field(H("Search registered hosts"), "hostDirectorySearch", filter, "search")}<label>Sort<select name="hostDirectorySort"><option value="name" ${sort === "name" ? "selected" : ""}>Household</option><option value="email" ${sort === "email" ? "selected" : ""}>Email</option></select></label><ul class="browse-rows">${hosts
+      const registration = addingHost
+        ? ui`<h2>Issue a temporary registration link</h2><form data-form="host-admin-invite">${field(H("Invited email address"), "email", "", "email", "required")}${select(H("Existing household · adult host member only"), "household", [["", "New household"], ...[...new Map((state.data.hosts || []).map((h) => [h.household, h])).values()].map((h) => [h.household, h.householdName || h.name || h.email])], "")}${select(H("Existing adult family entry · optional"), "rosterMember", [["", "Create a new family entry"], ...hosts.flatMap((h) => h.members.filter((m) => !m.child).map((m) => [m.id, h.name + " · " + [m.first, m.last].filter(Boolean).join(" ")]))], "")}${field(H("Approved adult member name"), "memberName", "", "text")}${checkbox(C("I explicitly approve this adult to manage the selected household."), "approvedAdult")}${formError}<button>Create registration link</button></form>${signupURL ? ui`<p>Share this link privately. Email ownership verification is still required.</p>${field(H("Registration link"), "issuedSignupLink", signupURL, "text", "readonly")}` : ""}${button("host-admin-close-invite", H("Close registration form"))}`
+        : button("host-admin-add", H("Add a new host"));
+      const registrationLinks = ui`<h2>Registration links</h2><form data-form="host-admin-invite-list">${formError}<button>Load links</button></form>${pendingInvite ? ui`<form data-form="host-admin-revoke-invite"><p>Revoke ${escape(pendingInvite.email)} registration link?</p>${formError}<button>Revoke registration link</button></form>` : ""}<ul class="browse-rows">${invitations.map((item) => row({ title: escape(item.email) + (item.used ? " · used" : item.revoked ? " · revoked" : item.expires < Date.now() ? " · expired" : " · pending"), action: "host-admin-revoke-invite", id: item.id, symbol: "contacts" })).join("")}</ul>`;
+      return ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel">${registration}</section><section class="panel">${registrationLinks}</section><section class="panel"><h2>Registered hosts</h2><form data-form="host-admin-directory">${formError}<button>Refresh registered hosts</button></form>${hosts.length ? button("wedding-import-open", H("Import existing wedding content")) : ""}${field(H("Search registered hosts"), "hostDirectorySearch", filter, "search")}<label>Sort<select name="hostDirectorySort"><option value="name" ${sort === "name" ? "selected" : ""}>Household</option><option value="email" ${sort === "email" ? "selected" : ""}>Email</option></select></label><ul class="browse-rows">${hosts
         .filter((h) =>
           (h.name + " " + h.email + " " + h.subdomain)
             .toLowerCase()
@@ -49,15 +66,24 @@ export function hostAdminUI({
             action: "host-admin-edit",
             id: h.id,
             symbol: "contacts",
+            controls: h.platformAdmin
+              ? C("Administrator tools enabled")
+              : button(
+                  "grant-platform-access",
+                  H("Make administrator"),
+                  `data-id="${escape(h.id)}"`,
+                ),
           }),
         )
-        .join("")}</ul></section>${selected ? this.hostPage(selected) : ""}`;
+        .join(
+          "",
+        )}</ul></section>${selected ? this.hostPage(selected) : ""}${this.transitionPage()}`;
     },
     transitionPage() {
       return ui`<section class="panel"><h2>Prepare host-only transition</h2><p>This prepares recoverable local Address Books and strong recipient IDs. It does not enable replacement mode or deploy anything. Existing printed short IDs require reissuance.</p><form data-form="host-admin-transition">${plan ? ui`<p>Review each current adult host account. Existing owners must remain approved.</p>${plan.households.map((h) => ui`<fieldset><legend>${escape(h.name)}</legend>${h.users.map((u) => ui`${checkbox(escape(u.email), "approvedAdults", { value: u.id, checked: u.id === h.owner })}`).join("")}</fieldset>`).join("")}${field(H("Type PREPARE HOST-ONLY TRANSITION"), "confirm", "", "text", "required")}` : ""}${passwordField()}${formError}<button>${plan ? "Prepare reviewed transition" : "Review transition"}</button></form></section>`;
     },
     hostPage(host) {
-      return ui`<section class="panel"><h2>${escape(host.name)}</h2><p>${escape(host.email)} · ${escape(host.subdomain || "")}.ilymmd.com</p><ul>${host.members.map((m) => ui`<li>${escape(memberName({ ...m, parent: m.child }, true, host.name))}${m.child ? " · child" : m.phone ? " · " + escape(m.phone) : ""}</li>`).join("")}</ul><form data-form="host-admin-member"><label>Action<select name="operation"><option value="revoke">Sign out all host devices</option><option value="membership">${host.enabled ? "Disable host access" : "Restore approved host access"}</option><option value="recover">Recover this host account</option></select></label>${field(H("Confirm registered host email"), "confirmEmail", "", "email", "required")}${passwordField()}${field(H("New password · for recovery"), "newPassword", "", "password", 'minlength="12" autocomplete="new-password"')}${field(H("Confirm new password"), "confirmPassword", "", "password", 'autocomplete="new-password"')}${checkbox(C("Disconnect Google during recovery"), "disconnectGoogle")}${formError}<button>Confirm account action</button></form><form data-form="host-admin-identity">${field(H("Household name"), "name", host.name, "text", "required")}${field(H("Household domain label"), "subdomain", host.subdomain || "", "text")}${passwordField()}${formError}${editorActions("Save household identity", "host-admin-cancel")}</form></section>`;
+      return ui`<section class="panel"><h2>${escape(host.name)}</h2><p>${escape(host.email)} · ${escape(host.hostname || "")}</p><ul>${host.members.map((m) => ui`<li>${escape(memberName({ ...m, parent: m.child }, true, host.name))}${m.child ? " · child" : m.phone ? " · " + escape(m.phone) : ""}</li>`).join("")}</ul><form data-form="host-admin-member"><label>Action<select name="operation"><option value="revoke">Sign out all host devices</option><option value="membership">${host.enabled ? "Disable host access" : "Restore approved host access"}</option><option value="recover">Recover this host account</option></select></label>${field(H("Confirm registered host email"), "confirmEmail", "", "email", "required")}${passwordField()}${field(H("New password · for recovery"), "newPassword", "", "password", 'minlength="12" autocomplete="new-password"')}${field(H("Confirm new password"), "confirmPassword", "", "password", 'autocomplete="new-password"')}${checkbox(C("Disconnect Google during recovery"), "disconnectGoogle")}${formError}<button>Confirm account action</button></form><form data-form="host-admin-identity">${field(H("Household name"), "name", host.name, "text", "required")}${field(H("Household domain label"), "subdomain", host.subdomain || "", "text")}${passwordField()}${formError}${editorActions("Save household identity", "host-admin-cancel")}</form></section>`;
     },
     async submit(form) {
       const kind = form.dataset.form,
@@ -68,7 +94,6 @@ export function hostAdminUI({
         await api("/api/admin/host-signup-invitations", {
           method: "POST",
           data: {
-            password: values.password,
             operation: "revoke",
             id: pendingInvite.id,
             version: pendingInvite.version,
@@ -86,12 +111,13 @@ export function hostAdminUI({
           },
         });
         signupURL = result.url;
+        invitations = [result.invitation, ...invitations];
       }
       if (kind === "host-admin-invite-list") {
         invitations = (
           await api("/api/admin/host-signup-invitations", {
             method: "POST",
-            data: { password: values.password, operation: "list" },
+            data: { operation: "list" },
           })
         ).invitations;
       }
@@ -168,11 +194,26 @@ export function hostAdminUI({
           "Household identity saved; existing routing safeguards remain in place.",
         );
       }
-      form.querySelector('[name="password"]').value = "";
+      const password = form.elements.namedItem("password");
+      if (password) password.value = "";
       render();
       return true;
     },
     async action(action, target) {
+      if (action === "host-admin-add" || action === "host-admin-close-invite") {
+        pendingInvite = null;
+        addingHost = action === "host-admin-add";
+        signupURL = "";
+        render();
+        document
+          .querySelector(
+            addingHost
+              ? '[data-form="host-admin-invite"] [name="email"]'
+              : '[data-action="host-admin-add"]',
+          )
+          ?.focus();
+        return true;
+      }
       if (action === "host-admin-cancel") {
         selected = null;
         render();
@@ -185,9 +226,9 @@ export function hostAdminUI({
       }
       if (action === "host-admin-revoke-invite") {
         const item = invitations.find((i) => i.id === target.dataset.id);
-        if (item.used || item.revoked) return true;
+        if (!item || item.used || item.revoked || item.expires <= Date.now())
+          return true;
         selected = null;
-        state.view = "admin-approvals";
         pendingInvite = item;
         render();
         return true;

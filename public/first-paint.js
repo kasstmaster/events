@@ -1,4 +1,10 @@
-import { addressBookHome, bottom, topbar } from "./browse-ui.js";
+import { icon, removalSymbol } from "./icons.js";
+import {
+  addressBookHome,
+  bottom,
+  temporaryActions,
+  topbar,
+} from "./browse-ui.js";
 import {
   dateLabel,
   eventIntroduction,
@@ -19,8 +25,10 @@ import {
 } from "./ui-runtime.js";
 import { order } from "./ui-system.js";
 
-export const button = (action, label, extra = "", className = "secondary") =>
-  ui`<button type="button" class="${className}" data-action="${action}" ${extra}>${label}</button>`;
+export function button(action, label, extra = "", className = "secondary") {
+  const symbol = removalSymbol(action);
+  return ui`<button type="button" class="${className}" data-action="${action}" ${symbol ? 'data-action-icon="trash"' : ""} ${extra}>${symbol ? icon(symbol) : ""}${label}</button>`;
+}
 
 export const homeSectionTitle = (title, id = "", level = 2) =>
   ui`<p class="eyebrow"${id ? ui` id="${id}" role="heading" aria-level="${level}"` : ""}>${C(title)}</p>`;
@@ -29,7 +37,6 @@ export const mainContent = (content, sync = true, layout = "") =>
   ui`<main id="main"${layout ? ` data-layout="${layout}"` : ""}>${content}${sync ? '<p id="sync-status" class="connection" role="status" aria-live="polite"></p>' : ""}</main>`;
 
 const administratorMenuItems = [
-  { action: "admin-approvals", label: "Approvals" },
   { action: "admin-hosts", label: "Hosts" },
   { action: "global-defaults", label: "Defaults" },
   { action: "admin-templates", label: "Templates" },
@@ -45,40 +52,6 @@ export function homeTopbar(platformAdmin) {
         ]
       : [],
   });
-}
-
-export function adminTopbar(templateEditor = false, showCreate = true) {
-  return topbar({
-    title: "",
-    plus: !showCreate
-      ? []
-      : templateEditor
-        ? [{ action: "new-card", label: "Create shared template" }]
-        : [{ action: "admin-approvals", label: "Approve host" }],
-    labeledCreate: true,
-    sort: [{ action: "preview-guest", label: "Preview guest experience" }],
-  });
-}
-
-export function adminHomeContent(layout = []) {
-  const intro = orderedMarkup(
-    [
-      [
-        "eyebrow",
-        ui`<p class="eyebrow" data-layout-item="eyebrow">Administrator</p>`,
-      ],
-      [
-        "title",
-        ui`<h1 data-layout-item="title">Open the door<br>for your next host.</h1>`,
-      ],
-      [
-        "description",
-        ui`<p data-layout-item="description">Approve email addresses and manage shared invitation artwork. No emails are sent.</p>`,
-      ],
-    ],
-    layout,
-  );
-  return ui`<section class="hero" data-layout="introText">${intro}</section><section class="panel"><h2>Administration</h2><p>Use the toolbar to manage approvals, hosts, templates and shared page defaults.</p></section>`;
 }
 
 export function eventTopbar(session, back = false) {
@@ -144,6 +117,7 @@ export function pageToolbar(
     home,
     create,
     eventPage = !!event,
+    hostOnly = false,
   },
   complete = false,
 ) {
@@ -177,6 +151,7 @@ export function pageToolbar(
       "Main navigation",
       guestEvent ? eventSummary(event, "guest") : "",
       guestEvent ? "guest-event-bottom-toolbar" : "",
+      guestEvent && eventPage ? guestToolbarActions(event, role, hostOnly) : "",
     );
   };
   if (preview)
@@ -200,14 +175,6 @@ export function pageToolbar(
         : event && !eventPage
           ? [{ action: "print", label: "Print", icon: "print" }]
           : []),
-    ]);
-  if (role === "admin")
-    return render([
-      { action: "home", label: "Home", icon: "home" },
-      { action: "admin-approvals", label: "Approvals", icon: "contacts" },
-      { action: "admin-hosts", label: "Hosts", icon: "contacts" },
-      { action: "global-defaults", label: "Defaults", icon: "edit" },
-      { action: "cards", label: "Templates", icon: "list" },
     ]);
   return render([
     { action: "home", label: "Home", icon: "home" },
@@ -325,7 +292,7 @@ export function eventHasPassed(event) {
 }
 
 export function hostHomeWorkspaceCards(hostOnly) {
-  return ui`<div class="home-workspace-cards">${addressBookHome(button, "addresses", true, hostOnly)}<section class="panel" data-home-card="cards" aria-label="${H("Cards & Invites")}"><p>Create invitations, cards and reusable templates.</p>${button("cards", H(hostOnly ? "Cards & Invites" : "Open Cards & Invites"))}</section><section class="panel" data-home-card="family" aria-label="${H("Family Workspace")}"><p>Share lists, tasks, records and chores with your household.</p>${button("family-workspace", H(hostOnly ? "Family Workspace" : "Open Family Workspace"))}</section><section class="panel" data-home-card="history" aria-label="${H("Family History")}"><p>Browse family biographies, addresses and past gatherings.</p>${button("family-biography-archive", H("Family History"))}</section></div>`;
+  return ui`<div class="home-workspace-cards">${addressBookHome(button, "addresses", true, hostOnly)}<section class="panel" data-home-card="cards" aria-label="${H("Cards & Invites")}"><p>Create invitations, cards and reusable templates.</p>${button("cards", H(hostOnly ? "Cards & Invites" : "Open Cards & Invites"))}</section><section class="panel" data-home-card="family" aria-label="${H("Family Workspace")}"><p>Share lists, tasks, records and chores with your household.</p>${button("family-workspace", H(hostOnly ? "Family Workspace" : "Open Family Workspace"))}</section><section class="panel" data-home-card="history" aria-label="${H("Family History")}"><p>Browse family biographies, addresses and past gatherings.</p>${button("family-history-open", H("Family History"))}</section></div>`;
 }
 
 export function hostHomeContent(
@@ -437,7 +404,7 @@ function registryAction(registry) {
   );
 }
 
-export function eventActions(event, { role, hostOnly, layouts }) {
+function eventRSVPAction(event, role, hostOnly) {
   const archived = eventHasPassed(event);
   const publicRSVP = role === "visitor" && hostOnly;
   const rsvpLabel = C(
@@ -446,18 +413,36 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       : "RSVP",
   );
   const rsvpClass = publicRSVP ? "secondary" : "button";
+  return (publicRSVP ? recipientRSVPOpen(event) : !archived)
+    ? hasInformation(popupRuns(event.rsvpConfirmation))
+      ? confirmEventAction(
+          rsvpLabel,
+          event.rsvpConfirmation,
+          button("rsvp", C("OK"), "data-confirm-event-action", ""),
+          rsvpClass,
+        )
+      : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
+    : publicRSVP && !event.recipientVerified
+      ? button("recipient-pages-access", C("View household pages"))
+      : "";
+}
+
+function guestToolbarActions(event, role, hostOnly) {
+  const rsvp = eventRSVPAction(event, role, hostOnly);
+  const verifiedDoor =
+    role === "visitor" && hostOnly && !recipientRSVPOpen(event);
+  const registry = (event.registries || []).map(registryAction).join("");
+  if ((!rsvp || verifiedDoor) && !registry) return "";
+  return ui`<div class="guest-event-choices" aria-label="RSVP and gift registries">${verifiedDoor ? "" : rsvp}${registry ? ui`<div class="registry-buttons" aria-label="Gift registries">${registry}</div>` : ""}</div>`;
+}
+
+export function eventActions(event, { role, hostOnly, layouts }) {
+  const publicRSVP = role === "visitor" && hostOnly;
+  const guestToolbar = guestEventToolbar(event, role);
   const actionItems = {
-    rsvp: (publicRSVP ? recipientRSVPOpen(event) : !archived)
-      ? hasInformation(popupRuns(event.rsvpConfirmation))
-        ? confirmEventAction(
-            rsvpLabel,
-            event.rsvpConfirmation,
-            button("rsvp", C("OK"), "data-confirm-event-action", ""),
-            rsvpClass,
-          )
-        : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
-      : publicRSVP && !event.recipientVerified
-        ? button("recipient-pages-access", C("View household pages"))
+    rsvp:
+      !guestToolbar || (publicRSVP && !recipientRSVPOpen(event))
+        ? eventRSVPAction(event, role, hostOnly)
         : "",
     "recipient-family":
       publicRSVP && event.recipientVerified
@@ -489,9 +474,10 @@ export function eventActions(event, { role, hostOnly, layouts }) {
         ),
       )
       .join(""),
-    registries: (event.registries || []).length
-      ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map(registryAction).join("")}</div>`
-      : "",
+    registries:
+      !guestToolbar && (event.registries || []).length
+        ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map(registryAction).join("")}</div>`
+        : "",
     uploads: event.uploadURL
       ? ui`<a class="button" data-event-edit="uploadURL" href="${escape(event.uploadURL)}" target="_blank" rel="noopener noreferrer">Upload Photos & Videos</a>`
       : "",
@@ -612,7 +598,19 @@ export function eventPage(
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
   const previewControl = rolePreviewName
-    ? ui`<div class="event-role-preview-control no-print"><span>${C("Viewing as")} ${escape(rolePreviewName)}</span>${button("event-role-preview-cancel", C("Cancel"))}</div>`
+    ? temporaryActions(
+        [
+          {
+            label: "Cancel",
+            command: "cancel",
+            action: "event-role-preview-cancel",
+          },
+        ],
+        {
+          className: "event-role-preview-control",
+          status: ui`<span>${C("Viewing as")} ${escape(rolePreviewName)}</span>`,
+        },
+      )
     : includePrintSummary &&
         role === "host" &&
         hostOnly &&

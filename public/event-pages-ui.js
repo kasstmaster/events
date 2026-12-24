@@ -61,13 +61,26 @@ export function eventPagesUI({
         member: person || undefined,
       },
     });
-  const lookup = () => state.data.guests || [];
+  const lookup = () => [
+    ...new Map(
+      [...(state.data.guests || []), ...(state.data.hostFamily || [])].map(
+        (person) => [person.id, person],
+      ),
+    ).values(),
+  ];
+  const canonicalRolePerson = (key) => {
+    const aliases = roleCatalog?.aliases || {};
+    return Object.hasOwn(aliases, key) ? aliases[key] : key;
+  };
+  const roleCandidates = () =>
+    lookup().filter(({ id }) => canonicalRolePerson(id) === id);
   function matches(query) {
-    return lookup()
+    return roleCandidates()
       .filter(
         (p) =>
-          !editingRole.members.includes(p.id) &&
-          names(p).toLowerCase().includes(query),
+          !editingRole.members.some(
+            (key) => canonicalRolePerson(key) === p.id,
+          ) && names(p).toLowerCase().includes(query),
       )
       .slice(0, 12);
   }
@@ -87,7 +100,7 @@ export function eventPagesUI({
         ? matches(query)
             .map(
               (p) =>
-                ui`<li>${button("event-role-assign", escape(names(p)), `data-id="${escape(p.id)}"`, "quiet")}${p.address ? ui`<small> ${escape(state.data.addresses?.find((address) => address.id === p.address)?.label || "")}</small>` : ""}</li>`,
+                ui`<li>${button("event-role-assign", escape(names(p)), `data-id="${escape(p.id)}"`, "quiet")}${p.hostFamily ? ui`<small> ${C("My Family")}</small>` : p.address ? ui`<small> ${escape(state.data.addresses?.find((address) => address.id === p.address)?.label || "")}</small>` : ""}</li>`,
             )
             .join("") || ui`<li>${C("No matching contacts.")}</li>`
         : "";
@@ -248,29 +261,25 @@ export function eventPagesUI({
     return ui`<div data-page-button>${field(H("Button label"), "buttonLabel", link.label || "", "text", 'required maxlength="80"')}${field(H("Button link"), "buttonURL", link.url || "", "url", 'required maxlength="2048"')}${button("event-page-button-remove", H("Remove button"))}</div>`;
   }
   function rolesSection() {
-    const assigned = new Map(
-      [...lookup(), ...(state.data.hostFamily || [])].map((p) => [p.id, p]),
-    );
-    return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role, search your Address Book, and select the guests to assign. Choose those roles in a page’s access settings to share it with that group.</p>${
+    const assigned = new Map(lookup().map((p) => [p.id, p]));
+    const orderedMembers = [
+      ...new Set(editingRole?.members.map(canonicalRolePerson)),
+    ].filter((key) => assigned.has(key));
+    return ui`<section class="panel">${eventContainerTitle("Event roles")}<p>Create roles for groups like your wedding party. Open a role and select people from your Address Book or My Family. Choose those roles in a page’s access settings to share it with that group.</p>${
       editingRole
-        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${editingRole.members
-            .filter((key) => assigned.has(key))
-            .map((key) =>
+        ? ui`<form data-form="event-role">${field(H("Role name"), "roleName", editingRole.name, "text", 'required maxlength="100"')}${field(H("Find a contact"), "roleContact", "", "search", 'autocomplete="off" aria-controls="event-role-matches"')}<ul id="event-role-matches" class="browse-rows" data-role-matches aria-live="polite"></ul><ul class="browse-rows">${orderedMembers
+            .map((key, index) =>
               row({
                 title: escape(names(assigned.get(key))),
+                meta: assigned.get(key).hostFamily ? C("My Family") : "",
                 symbol: "contacts",
-                controls: tool(
-                  "event-role-unassign",
-                  "Remove assignment",
-                  key,
-                  "close",
-                ),
+                controls: ui`${tool("event-role-member-up", "Move member up", key, "up", index === 0 ? "disabled" : "")}${tool("event-role-member-down", "Move member down", key, "down", index === orderedMembers.length - 1 ? "disabled" : "")}${tool("event-role-unassign", "Remove assignment", key)}`,
               }),
             )
             .join(
               "",
             )}</ul>${formError}${editorActions("Save role", "event-role-cancel")}</form>`
-        : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id), "trash") })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
+        : ui`<ul class="browse-rows">${roleCatalog.roles.map((role) => row({ title: escape(role.name), action: "event-role-edit", id: escape(role.id), symbol: "contacts", controls: tool("event-role-remove", "Delete role", escape(role.id)) })).join("") || ui`<li class="browse-empty">${C("No roles yet.")}</li>`}</ul>`
     }</section>`;
   }
   function pageContent(page) {
@@ -302,20 +311,16 @@ export function eventPagesUI({
         const { roles } = await api(rolePreviewPath(id));
         if (state.event !== id || state.view !== "home" || !target.isConnected)
           return true;
-        if (!roles.length) {
-          modal(
-            C("View as Role"),
-            ui`<p>Create an event role in Event Pages & Roles to preview it here.</p>`,
-          );
-          return true;
-        }
         modal(
           C("View as Role"),
           select(
             H("Event role"),
             "eventRole",
-            roles.map(({ id, name }) => [id, name]),
-            roles[0].id,
+            [
+              ["guests", C("Guests")],
+              ...roles.map(({ id, name }) => [id, name]),
+            ],
+            "guests",
           ),
           "event-role-preview",
           C("View"),
@@ -510,7 +515,7 @@ export function eventPagesUI({
                     .join(
                       "",
                     )}</fieldset>${informationEditor(editing.content || [])}${formError}${editorActions("Save page", "event-page-cancel")}${editing.id ? button("event-page-archive", H("Archive page"), "", "danger") : ""}</form>`
-                : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id, "trash")}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
+                : ui`<ul class="browse-rows">${catalog.pages.map((p, index) => row({ title: escape(p.title), meta: pageAudience(p), action: "event-page-edit", id: p.id, symbol: "pages", attributes: ui`data-page-sort="${escape(p.id)}" draggable="true"`, controls: ui`${tool("event-page-up", "Move page up", p.id, "up", index === 0 ? "disabled" : "")}${tool("event-page-down", "Move page down", p.id, "down", index === catalog.pages.length - 1 ? "disabled" : "")}${tool("event-page-archive", "Remove page", p.id)}` })).join("") || ui`<li class="browse-empty">${C("No event pages yet.")}</li>`}</ul>${previousLinks()}`
             }</section>`
       }${editing ? "" : rolesSection()}`;
     },
@@ -573,14 +578,56 @@ export function eventPagesUI({
         const key = target.dataset.id;
         if (
           action === "event-role-assign" &&
-          !editingRole.members.includes(key) &&
-          lookup().some((contact) => contact.id === key)
+          !editingRole.members.some((id) => canonicalRolePerson(id) === key) &&
+          roleCandidates().some((contact) => contact.id === key)
         )
           editingRole.members.push(key);
         else if (action === "event-role-unassign")
-          editingRole.members = editingRole.members.filter((id) => id !== key);
+          editingRole.members = editingRole.members.filter(
+            (id) => canonicalRolePerson(id) !== key,
+          );
         render();
         document.querySelector('[name="roleContact"]')?.focus();
+        return true;
+      }
+      if (
+        action === "event-role-member-up" ||
+        action === "event-role-member-down"
+      ) {
+        const key = target.dataset.id;
+        const assigned = new Set(lookup().map(({ id }) => id));
+        const members = editingRole.members.map((id) => ({
+          id,
+          person: canonicalRolePerson(id),
+        }));
+        const visible = [
+          ...new Set(members.map(({ person }) => person)),
+        ].filter((person) => assigned.has(person));
+        const index = visible.indexOf(key);
+        const neighbor =
+          visible[index + (action === "event-role-member-up" ? -1 : 1)];
+        if (index < 0 || !neighbor) return true;
+        const otherIndex = visible.indexOf(neighbor);
+        [visible[index], visible[otherIndex]] = [
+          visible[otherIndex],
+          visible[index],
+        ];
+        const ordered = visible
+          .flatMap((person) =>
+            members.filter((member) => member.person === person),
+          )
+          .values();
+        editingRole.members = members.map((member) =>
+          assigned.has(member.person) ? ordered.next().value.id : member.id,
+        );
+        render();
+        const controls = document.querySelectorAll(
+          `[data-id="${CSS.escape(key)}"][data-action^="event-role-member-"]:not(:disabled)`,
+        );
+        (
+          [...controls].find((control) => control.dataset.action === action) ||
+          controls[0]
+        )?.focus();
         return true;
       }
       if (action === "event-role-cancel") {
@@ -757,15 +804,12 @@ export function eventPagesUI({
         return true;
       }
       if (kind === "event-role") {
-        const valid = new Set(
-          [...lookup(), ...(state.data.hostFamily || [])].map((p) => p.id),
-        );
         roleCatalog = await api(hostPath("roles"), {
           method: "POST",
           data: {
             id: editingRole.id,
             name: values.roleName,
-            members: editingRole.members.filter((key) => valid.has(key)),
+            members: editingRole.members,
             version: roleCatalog.version,
           },
         });

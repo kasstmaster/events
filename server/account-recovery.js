@@ -1,3 +1,4 @@
+import { deployment } from "./deployment-settings.js";
 import { randomToken } from "./tokens.js";
 import { assertInheritanceTarget } from "./platform-access.js";
 import { verifiedGuestContact } from "./guest-auth.js";
@@ -316,7 +317,7 @@ export async function accountRecoveryAPI(ctx) {
   json(ctx.res, {
     ok: true,
     ...(grant
-      ? { recoveryURL: "https://gather.ilymmd.com/#recover=" + grant }
+      ? { recoveryURL: deployment.gatherOrigin + "/#recover=" + grant }
       : {}),
   });
   return true;
