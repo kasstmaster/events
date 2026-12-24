@@ -88,10 +88,17 @@ try {
       const screenshots = await Promise.all(
         pairs.map(async ({ page }) => {
           await page.evaluate(() => document.fonts.ready);
-          return page.locator(selector).screenshot({
+          const region = page.locator(selector);
+          const pixelOffset = await region.evaluate((el) => {
+            const y = el.getBoundingClientRect().y;
+            return Math.round(y) - y;
+          });
+          return region.screenshot({
             animations: "disabled",
             caret: "hide",
-            style,
+            style:
+              style +
+              `${selector} { position: relative; top: ${pixelOffset}px; }`,
           });
         }),
       );

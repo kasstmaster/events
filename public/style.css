@@ -4057,3 +4057,10 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+.event-role-preview-control {
+  pointer-events: none;
+}
+.event-role-preview-control > button {
+  pointer-events: auto;
+}
