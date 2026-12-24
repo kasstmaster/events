@@ -1335,21 +1335,30 @@ try {
         actionWidths.every((value) => Math.abs(value - actionWidths[0]) < 1),
       );
       await page.evaluate(() => {
-        window.eviteTest = { copies: [], shares: [] };
-        Object.defineProperty(navigator, "clipboard", {
-          configurable: true,
-          value: {
-            writeText: async (text) => window.eviteTest.copies.push(text),
-          },
-        });
+        window.eviteTest = { shares: [], labels: [], supported: true };
+        const fillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (
+          label,
+          ...args
+        ) {
+          window.eviteTest.labels.push(label);
+          return fillText.call(this, label, ...args);
+        };
         Object.defineProperty(navigator, "canShare", {
           configurable: true,
-          value: () => true,
+          value: () => window.eviteTest.supported,
         });
         Object.defineProperty(navigator, "share", {
           configurable: true,
-          value: async ({ text, files }) =>
-            window.eviteTest.shares.push({ text, fileCount: files.length }),
+          value: async ({ text, files }) => {
+            const image = await createImageBitmap(files[0]);
+            window.eviteTest.shares.push({
+              text,
+              fileCount: files.length,
+              height: image.height,
+            });
+            image.close();
+          },
         });
       });
       await evite
@@ -1359,52 +1368,59 @@ try {
         name: "Send Evite",
         exact: true,
       });
-      const sms = await drafts
-        .getByRole("link", { name: "Open text", exact: true })
-        .getAttribute("href");
-      assert.match(
-        decodeURIComponent(sms),
-        /^sms:5550100100[\s\S]*Synthetic event[\s\S]*RSVP:/,
-      );
-      const message = decodeURIComponent(sms).split("body=")[1];
-      assert.match(message, /Hi Casey Example,/);
-      assert.match(message, /Household ID: \d{4}/);
-      const copy = drafts.getByRole("button", {
-        name: "Copy message",
-        exact: true,
+      const shareImage = drafts.getByRole("button", {
+        name: "Share Evite with image",
       });
-      const warning = drafts.getByText(
-        /Each guest has a different Evite message/,
+      const warning = drafts.getByText(/Each Evite image includes the guest/);
+      assert.equal(
+        await drafts.getByRole("button", { name: "Copy message" }).count(),
+        0,
       );
-      await copy.click();
+      assert.equal(
+        await drafts.getByRole("link", { name: "Open text" }).count(),
+        0,
+      );
+      await shareImage.click();
       await warning.waitFor();
       await drafts.getByRole("button", { name: "Cancel sharing" }).click();
       assert.equal(
-        await page.evaluate(() => window.eviteTest.copies.length),
+        await page.evaluate(() => window.eviteTest.shares.length),
         0,
       );
-      await copy.click();
+      await shareImage.click();
       await drafts
         .getByRole("button", { name: "Continue", exact: true })
         .click();
-      await page.waitForFunction(() => window.eviteTest.copies.length === 1);
-      assert.deepEqual(await page.evaluate(() => window.eviteTest.copies), [
-        message,
-      ]);
-      await drafts
-        .getByRole("button", { name: "Share Evite with image" })
-        .click();
       await page.waitForFunction(() => window.eviteTest.shares.length === 1);
-      assert.deepEqual(await page.evaluate(() => window.eviteTest.shares), [
-        { text: message, fileCount: 1 },
+      const { shortCode: eviteID } = recipientHouseholdID(
+        store,
+        host.household,
+        guest.id,
+        true,
+      );
+      const {
+        shares: [shared],
+        labels,
+      } = await page.evaluate(() => window.eviteTest);
+      assert.equal(shared.fileCount, 1);
+      assert.match(
+        shared.text,
+        /Hi Casey Example,[\s\S]*Synthetic event[\s\S]*RSVP:/,
+      );
+      assert.ok(shared.text.includes(`Household ID: ${eviteID}`));
+      assert.deepEqual(labels.slice(-2), [
+        "For Casey Example",
+        `Household ID: ${eviteID}`,
       ]);
       assert.equal(await warning.isVisible(), false);
       const artwork = drafts.getByRole("img", { name: "Invitation image" });
-      await artwork.waitFor();
-      await artwork.evaluate((image) => image.decode());
-      await drafts
-        .getByRole("link", { name: "Download invitation image" })
-        .waitFor();
+      assert.ok(
+        shared.height >
+          (await artwork.evaluate((image) => image.naturalHeight)),
+      );
+      await page.evaluate(() => {
+        window.eviteTest.supported = false;
+      });
       await drafts
         .getByRole("button", { name: "Edit invitation", exact: true })
         .waitFor();
@@ -1419,6 +1435,16 @@ try {
       });
       await websiteArtwork.waitFor();
       await websiteArtwork.evaluate((image) => image.decode());
+      const downloaded = page.waitForEvent("download");
+      await drafts
+        .getByRole("button", { name: "Download invitation image" })
+        .click();
+      assert.equal((await downloaded).suggestedFilename(), "Invitation.png");
+      assert.deepEqual(
+        await page.evaluate(() => window.eviteTest.labels.slice(-2)),
+        ["For Casey Example", `Household ID: ${eviteID}`],
+      );
+
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
 
