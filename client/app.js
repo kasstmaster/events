@@ -3276,7 +3276,7 @@ async function share(event = selectedEvent()) {
   );
 }
 let eviteAttachment;
-function openEvite(event) {
+function openEvite(event, website = false) {
   const invited = new Set(event.invited);
   const responders = new Set(
     state.data.guests
@@ -3319,6 +3319,7 @@ function openEvite(event) {
     C("Send Evite"),
     ui`
     <img class="evite-artwork" data-evite-preview hidden alt="${H("Invitation image")}">
+    <div class="row">${button("evite-image-design", H(website ? "Use invitation template" : "Use website design"), `data-id="${escape(event.id)}" data-website="${!website}"`)}${button("evite-edit-invitation", H("Edit invitation"), `data-id="${escape(event.id)}" data-website="${website}"`)}</div>
     <p class="evite-message">${escape(body)}</p>
     <p>${C("Open an individual draft for each guest, then send it in Messages.")}</p>
     <ul class="browse-rows">${guests.map((guest) => ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div><div class="row" data-evite-message="${escape(messageFor(guest))}">${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(messageFor(guest)))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div></li>`).join("") || ui`<li>${C("No invited adult guests.")}</li>`}</ul>
@@ -3327,7 +3328,7 @@ function openEvite(event) {
   `,
   );
   const controls = document.querySelector("[data-evite-image-actions]");
-  prepareEviteImage(event)
+  prepareEviteImage(event, website)
     .then(async (file) => {
       if (!controls.isConnected || !file) return;
       eviteAttachment = { files: [file], text: body };
@@ -3356,9 +3357,9 @@ function openEvite(event) {
         controls.textContent = C("Invitation image could not be prepared.");
     });
 }
-async function prepareEviteImage(event) {
+async function prepareEviteImage(event, website) {
   const editor = await ensureTools();
-  const image = await editor.invitationImage(event);
+  const image = await editor.invitationImage(event, website);
   return new File([image], "Invitation.png", { type: "image/png" });
 }
 
@@ -5422,6 +5423,26 @@ async function runAction(target) {
       await share();
       return;
     }
+    if (action === "evite-image-design" || action === "evite-edit-invitation") {
+      const event = state.data.events.find(({ id }) => id === key);
+      if (
+        event &&
+        state.session.role === "host" &&
+        !state.preview &&
+        target.closest("#editor[open]")
+      ) {
+        const website = target.dataset.website === "true";
+        if (action === "evite-image-design") openEvite(event, website);
+        else {
+          const editor = await ensureTools();
+          if (target.isConnected) {
+            await editor.editInvitation(event, website);
+            closeModal();
+          }
+        }
+      }
+      return;
+    }
     if (action === "send-evite") {
       const event = state.data.events.find(({ id }) => id === key);
       if (
@@ -6329,6 +6350,7 @@ const toolActions = new Set([
   "layout-down",
   "delete-host",
   "card-preview-edit",
+  "card-website-design",
   "card-design-switch",
   "card-design-remove",
   "card-save",

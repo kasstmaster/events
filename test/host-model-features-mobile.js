@@ -1357,6 +1357,20 @@ try {
       await drafts
         .getByRole("link", { name: "Download invitation image" })
         .waitFor();
+      await drafts
+        .getByRole("button", { name: "Edit invitation", exact: true })
+        .waitFor();
+      await drafts
+        .getByRole("button", { name: "Use website design", exact: true })
+        .click();
+      await drafts
+        .getByRole("button", { name: "Use invitation template", exact: true })
+        .waitFor();
+      const websiteArtwork = drafts.getByRole("img", {
+        name: "Invitation image",
+      });
+      await websiteArtwork.waitFor();
+      await websiteArtwork.evaluate((image) => image.decode());
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
 
