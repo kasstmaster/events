@@ -4008,6 +4008,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   flex-direction: column;
   align-items: stretch;
   height: auto;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
 }
 .event-toolbar-row {
   display: grid;
@@ -4015,12 +4016,12 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   grid-auto-columns: minmax(44px, 1fr);
   gap: 0;
   align-items: stretch;
-  min-height: var(--guest-toolbar-row-height);
   overflow-x: auto;
 }
 .event-toolbar-row > :is(.nav-control, .event-toolbar-spacer) {
   width: 100%;
   min-width: 0;
+  margin: 0;
   text-decoration: none;
 }
 .event-toolbar-row > .nav-control span {
