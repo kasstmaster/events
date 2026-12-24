@@ -1933,7 +1933,10 @@ function embeddedHostSettings(event) {
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
   }
-  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? eventContainerTitle("Settings", 'id="page-settings-title"') : homeSectionTitle("Settings", "page-settings-title")}<div class="panel" data-settings-buttons>${family.hostSettingsMarkup()}</div>${settingsAppearanceContent()}${inlineHouseholdDetails()}</section>`;
+  const heading = event
+    ? eventContainerTitle("Settings", 'id="page-settings-title"')
+    : homeSectionTitle("Settings", "page-settings-title");
+  return ui`<section class="no-print" id="page-settings" aria-labelledby="page-settings-title" tabindex="-1">${event ? "" : heading}<div class="panel" data-settings-buttons>${event ? heading : ""}${family.hostSettingsMarkup()}</div>${settingsAppearanceContent()}${inlineHouseholdDetails()}</section>`;
 }
 function mountEmbeddedHostSettings() {
   const main = document.querySelector("#main");

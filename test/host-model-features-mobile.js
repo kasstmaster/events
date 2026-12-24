@@ -840,6 +840,10 @@ try {
         .getByRole("heading", { name: event.title, exact: true })
         .waitFor();
     }
+    await page
+      .locator("#page-settings [data-settings-buttons]")
+      .getByRole("heading", { name: "Settings", exact: true })
+      .waitFor();
     await page.locator("#page-settings").scrollIntoViewIfNeeded();
     assert.equal(await background(page), "#554422");
     if (width === 390) {
@@ -1268,6 +1272,44 @@ try {
       ),
     );
     assert.ok(buttons.every(({ y }) => Math.abs(y - buttons[0].y) < 1));
+    const excessHeight = await hostActions.evaluate((row) => {
+      const controls = [...row.querySelectorAll(":scope > .nav-control")];
+      const needed = controls.map((control) => {
+        const style = getComputedStyle(control);
+        const contentHeight = [...control.children].reduce(
+          (sum, child) => sum + child.getBoundingClientRect().height,
+          0,
+        );
+        return Math.max(
+          parseFloat(style.minHeight),
+          contentHeight +
+            parseFloat(style.rowGap) +
+            parseFloat(style.paddingTop) +
+            parseFloat(style.paddingBottom),
+        );
+      });
+      return row.clientHeight - Math.max(...needed);
+    });
+    assert.ok(
+      excessHeight <= 1,
+      "The toolbar row fits its controls without extra space",
+    );
+    const labelStyles = await hostActions
+      .locator(":scope > .nav-control > span")
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const { fontSize, fontFamily, fontWeight, fontStyle, color } =
+            getComputedStyle(label);
+          return [fontSize, fontFamily, fontWeight, fontStyle, color];
+        }),
+      );
+    assert.ok(
+      labelStyles.every(
+        (style) => style.join("|") === labelStyles[0].join("|"),
+      ),
+      "All event toolbar labels share the same formatting",
+    );
+
     await page
       .locator('.event-role-preview-control [data-action="print"]')
       .waitFor({ state: "attached" });
