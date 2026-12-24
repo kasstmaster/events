@@ -6,6 +6,7 @@ import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
 import {
   newCard,
+  websiteInvitationCard,
   renderCard,
   snapCardElement,
   cardBounds,
@@ -120,6 +121,62 @@ async function fixture(t, env = {}) {
     baseURL: "http://127.0.0.1:" + server.address().port,
   };
 }
+
+test("website invitation cards share event styling and reserve a QR only for print", () => {
+  const image = "data:image/png;base64,AAAAAAAA";
+  const event = {
+    id: "synthetic-event",
+    title: "Example invitation",
+    date: "2099-06-01",
+    deadline: "2099-05-10",
+    time: "5 p.m.",
+    address: "Example Hall",
+    icon: image,
+    information: [
+      { text: "Please arrive early." },
+      { columns: [[{ text: "Parking" }], [{ text: "Accessibility" }]] },
+    ],
+    ui: {
+      design: {
+        container: "#123456",
+        containerImage: image,
+        textColor: "#abcdef",
+        eventTitleVisibility: "hide",
+      },
+    },
+  };
+  const print = websiteInvitationCard(event);
+  assert.equal(print.background, image);
+  assert.equal(print.color, "#123456");
+  assert.equal(print.elements[0].image, image);
+  const text = print.elements.filter(({ field }) => field === "text");
+  assert.ok(text.every(({ color }) => color === "#abcdef"));
+  assert.match(
+    text.map(({ text }) => text).join("\n"),
+    /When[\s\S]+5 p.m.[\s\S]+Where[\s\S]+Example Hall[\s\S]+RSVP by[\s\S]+Please arrive early.[\s\S]+Parking[\s\S]+Accessibility/,
+  );
+  assert.ok(text.every(({ text }) => !text.includes(event.title)));
+  const qr = print.elements.at(-1);
+  assert.equal(qr.field, "qr");
+  qr.x = 40;
+  assert.equal(cardInput(print).elements.at(-1).x, 40);
+  assert.doesNotMatch(
+    renderCard({ ...print, includeQR: false }, {}, image),
+    /data-qr-modules/,
+  );
+  const evite = websiteInvitationCard(
+    { ...event, ui: { design: {} } },
+    { includeQR: false },
+  );
+  assert.equal(
+    evite.elements.find(({ field }) => field === "text").text,
+    event.title,
+  );
+  assert.equal(
+    evite.elements.some(({ field }) => field === "qr"),
+    false,
+  );
+});
 
 test("global positions and wording apply to all pages while existing tenant formatting is preserved", async (t) => {
   const f = await fixture(t),

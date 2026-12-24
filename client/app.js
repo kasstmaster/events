@@ -3254,6 +3254,15 @@ async function share(event = selectedEvent()) {
       state.data.household.shareUrl || location.origin,
     ).href;
     state.shareURL = link;
+    state.eviteRecipients = {
+      event: event.id,
+      householdIDs: new Map(
+        prepared.recipients.map(({ guest, householdID }) => [
+          guest,
+          householdID,
+        ]),
+      ),
+    };
     const qr = "/api/host/qr?event=" + encodeURIComponent(event.id);
     modal(
       C("Invite"),
@@ -3275,16 +3284,12 @@ async function share(event = selectedEvent()) {
     ui`<p>${escape(state.data.household.name)}</p><img class="qr" src="/api/host/qr" alt="Household sign-in QR code"><p class="share-link">${escape(link)}</p><div class="row">${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="/api/host/qr" download="household-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open guest page</a></div><p class="small muted">Your link stays the same when you add events or change your design. A new web address is used after activation. Existing /h/ links always keep working. Guests sign in with their names and address invite code.</p>`,
   );
 }
-let eviteAttachment;
-function openEvite(event) {
+let eviteDraft;
+function openEvite(event, website = false, warningAccepted = false) {
   const invited = new Set(event.invited);
-  const responders = new Set(
-    state.data.guests
-      .filter((guest) => invited.has(guest.id) && !guest.deceased)
-      .map((guest) => guest.parent || guest.id),
-  );
+  const householdIDs = state.eviteRecipients.householdIDs;
   const guests = state.data.guests.filter(
-    (guest) => responders.has(guest.id) && !guest.parent && !guest.deceased,
+    (guest) => householdIDs.has(guest.id) && !guest.parent && !guest.deceased,
   );
   const link = state.shareURL;
   const details = [event.date && dateLabel(event.date), event.time]
@@ -3306,32 +3311,44 @@ function openEvite(event) {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
       ? "&"
       : "?";
-  const validPhone = (phone) => /^\+[1-9]\d{7,14}$/.test(phone || "");
   const messageFor = (guest) =>
     [
+      `Hi ${fullName(guest)},`,
       invitationMessage(invited.has(guest.id)),
-      guest.inviteCode && "Household ID: " + guest.inviteCode,
-    ]
-      .filter(Boolean)
-      .join("\n");
-  eviteAttachment = null;
+      "Household ID: " + householdIDs.get(guest.id),
+    ].join("\n");
+  const draft = { warningAccepted, attachment: null, pending: null };
+  eviteDraft = draft;
   modal(
     C("Send Evite"),
     ui`
     <img class="evite-artwork" data-evite-preview hidden alt="${H("Invitation image")}">
+    <div class="row">${button("evite-image-design", H(website ? "Use invitation template" : "Use website design"), `data-id="${escape(event.id)}" data-website="${!website}"`)}${button("evite-edit-invitation", H("Edit invitation"), `data-id="${escape(event.id)}" data-website="${website}"`)}</div>
     <p class="evite-message">${escape(body)}</p>
-    <p>${C("Open an individual draft for each guest, then send it in Messages.")}</p>
-    <ul class="browse-rows">${guests.map((guest) => ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${validPhone(guest.phone) ? ui`<p>${escape(guest.phone)}</p>` : ui`<p>${C("No textable phone number")}</p>`}</div><div class="row" data-evite-message="${escape(messageFor(guest))}">${validPhone(guest.phone) ? ui`<a class="button" href="sms:${guest.phone}${separator}body=${escape(encodeURIComponent(messageFor(guest)))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div></li>`).join("") || ui`<li>${C("No invited adult guests.")}</li>`}</ul>
+    <p>${C("Open an individual draft for each recipient, then send it in Messages.")}</p>
+    <section class="panel" data-evite-privacy hidden>${eventContainerTitle("Check the recipient")}<p>${C("Each guest has a different Evite message with their own name and Household ID. Every time you copy or share a message, check that you selected the right guest and send it only to that person.")}</p><div class="row">${button("evite-privacy-confirm", H("Continue"))}${button("evite-privacy-cancel", H("Cancel sharing"))}</div></section>
+    <ul class="browse-rows">${
+      guests
+        .map((guest) => {
+          const savedPhone = guest.phone?.trim() || "";
+          const dialNumber = savedPhone.replace(/[\s().-]/g, "");
+          const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
+          const householdID = householdIDs.get(guest.id);
+          const message = householdID ? messageFor(guest) : "";
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${escape(savedPhone)}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${message ? ui`<div class="row" data-evite-message="${escape(message)}">${textable ? ui`<a class="button" href="sms:${dialNumber}${separator}body=${escape(encodeURIComponent(message))}">${C("Open text")}</a>` : ""}${button("copy-evite-message", H("Copy message"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
+        })
+        .join("") || ui`<li>${C("No invitation recipients.")}</li>`
+    }</ul>
     <div data-evite-image-actions></div>
     <div class="row">${button("close", H("Cancel"))}</div>
   `,
   );
   const controls = document.querySelector("[data-evite-image-actions]");
-  prepareEviteImage(event)
+  prepareEviteImage(event, website)
     .then(async (file) => {
       if (!controls.isConnected || !file) return;
-      eviteAttachment = { files: [file], text: body };
-      const canShare = navigator.canShare?.(eviteAttachment);
+      draft.attachment = file;
+      const canShare = navigator.canShare?.({ files: [file] });
       const image = await readImageData(file);
       if (!controls.isConnected) return;
       const url = URL.createObjectURL(file);
@@ -3343,7 +3360,7 @@ function openEvite(event) {
         .addEventListener("close", () => URL.revokeObjectURL(url), {
           once: true,
         });
-      controls.innerHTML = ui`<div class="row"><a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div><p class="small">${C("If your browser can’t share the image to Messages, download it and attach it to the text. If the draft is empty, use Copy message and paste it.")}</p>`;
+      controls.innerHTML = ui`<div class="row"><a class="button secondary" href="${escape(url)}" download="${escape(file.name)}">${C("Download invitation image")}</a></div><p class="small">${C("To open a draft addressed to the guest, download the image, choose Open text, and attach the image in Messages. If the draft opens empty, use Copy message and paste it. When using Share Evite with image, choose the guest in your device’s share sheet.")}</p>`;
       if (canShare && navigator.share)
         for (const row of document.querySelectorAll("[data-evite-message]"))
           row.insertAdjacentHTML(
@@ -3356,9 +3373,35 @@ function openEvite(event) {
         controls.textContent = C("Invitation image could not be prepared.");
     });
 }
-async function prepareEviteImage(event) {
+async function deliverEvite(action, row) {
+  if (!row?.isConnected) return;
+  const text = row.dataset.eviteMessage;
+  if (action === "share-evite-image" && eviteDraft?.attachment) {
+    try {
+      await navigator.share({ files: [eviteDraft.attachment], text });
+    } catch (error) {
+      if (error.name !== "AbortError") throw error;
+    }
+  } else if (action === "copy-evite-message") {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(C("Evite message copied."));
+    } catch {
+      const fallback =
+        row.querySelector("textarea") || document.createElement("textarea");
+      fallback.value = text;
+      fallback.readOnly = true;
+      fallback.setAttribute("aria-label", String(C("Evite message")));
+      row.append(fallback);
+      fallback.select();
+      notify(C("Copy the selected message."));
+    }
+  }
+}
+
+async function prepareEviteImage(event, website) {
   const editor = await ensureTools();
-  const image = await editor.invitationImage(event);
+  const image = await editor.invitationImage(event, website);
   return new File([image], "Invitation.png", { type: "image/png" });
 }
 
@@ -5422,40 +5465,66 @@ async function runAction(target) {
       await share();
       return;
     }
+    if (action === "evite-image-design" || action === "evite-edit-invitation") {
+      const event = state.data.events.find(({ id }) => id === key);
+      if (
+        event &&
+        state.session.role === "host" &&
+        !state.preview &&
+        target.closest("#editor[open]")
+      ) {
+        const website = target.dataset.website === "true";
+        if (action === "evite-image-design")
+          openEvite(event, website, eviteDraft?.warningAccepted);
+        else {
+          const editor = await ensureTools();
+          if (target.isConnected) {
+            await editor.editInvitation(event, website);
+            closeModal();
+          }
+        }
+      }
+      return;
+    }
     if (action === "send-evite") {
       const event = state.data.events.find(({ id }) => id === key);
       if (
         event &&
         state.shareURL &&
+        state.eviteRecipients?.event === event.id &&
         state.session.role === "host" &&
         !state.preview
       )
         openEvite(event);
       return;
     }
-    if (action === "copy-evite-message") {
+    if (["copy-evite-message", "share-evite-image"].includes(action)) {
       const row = target.closest("[data-evite-message]");
-      const message = row.dataset.eviteMessage;
-      try {
-        await navigator.clipboard.writeText(message);
-        notify(C("Evite message copied."));
-      } catch {
-        const fallback = document.createElement("textarea");
-        fallback.value = message;
-        fallback.readOnly = true;
-        fallback.setAttribute("aria-label", H("Evite message"));
-        row.append(fallback);
-        fallback.select();
-        notify(C("Copy the selected message."));
+      const warning = row
+        ?.closest("#editor[open]")
+        ?.querySelector("[data-evite-privacy]");
+      if (!warning || !eviteDraft) return;
+      if (eviteDraft.warningAccepted) await deliverEvite(action, row);
+      else {
+        eviteDraft.pending = { action, row, target };
+        warning.hidden = false;
+        warning.querySelector("button")?.focus();
       }
       return;
     }
-    if (action === "share-evite-image" && eviteAttachment) {
-      const text = target.closest("[data-evite-message]").dataset.eviteMessage;
-      try {
-        await navigator.share({ files: eviteAttachment.files, text });
-      } catch (error) {
-        if (error.name !== "AbortError") throw error;
+    if (
+      action === "evite-privacy-confirm" ||
+      action === "evite-privacy-cancel"
+    ) {
+      const warning = target.closest("[data-evite-privacy]");
+      const pending = eviteDraft?.pending;
+      if (!warning || !pending) return;
+      warning.hidden = true;
+      eviteDraft.pending = null;
+      pending.target.focus();
+      if (action === "evite-privacy-confirm") {
+        eviteDraft.warningAccepted = true;
+        await deliverEvite(pending.action, pending.row);
       }
       return;
     }
@@ -6329,6 +6398,7 @@ const toolActions = new Set([
   "layout-down",
   "delete-host",
   "card-preview-edit",
+  "card-website-design",
   "card-design-switch",
   "card-design-remove",
   "card-save",

@@ -86,7 +86,7 @@ store.put(
 const guest = store.put("guest", "test-recipient", host.household, {
   first: "Casey",
   last: "Example",
-  phone: "+15550100100",
+  phone: "(555) 010-0100",
   suffix: "",
   address: "",
   foodPreferences: { allergens: ["citrus", "dairy"] },
@@ -1334,6 +1334,24 @@ try {
       assert.ok(
         actionWidths.every((value) => Math.abs(value - actionWidths[0]) < 1),
       );
+      await page.evaluate(() => {
+        window.eviteTest = { copies: [], shares: [] };
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text) => window.eviteTest.copies.push(text),
+          },
+        });
+        Object.defineProperty(navigator, "canShare", {
+          configurable: true,
+          value: () => true,
+        });
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async ({ text, files }) =>
+            window.eviteTest.shares.push({ text, fileCount: files.length }),
+        });
+      });
       await evite
         .getByRole("button", { name: "Send Evite", exact: true })
         .click();
@@ -1346,17 +1364,61 @@ try {
         .getAttribute("href");
       assert.match(
         decodeURIComponent(sms),
-        /^sms:\+15550100100.*Synthetic event[\s\S]*RSVP:/,
+        /^sms:5550100100[\s\S]*Synthetic event[\s\S]*RSVP:/,
       );
+      const message = decodeURIComponent(sms).split("body=")[1];
+      assert.match(message, /Hi Casey Example,/);
+      assert.match(message, /Household ID: \d{4}/);
+      const copy = drafts.getByRole("button", {
+        name: "Copy message",
+        exact: true,
+      });
+      const warning = drafts.getByText(
+        /Each guest has a different Evite message/,
+      );
+      await copy.click();
+      await warning.waitFor();
+      await drafts.getByRole("button", { name: "Cancel sharing" }).click();
+      assert.equal(
+        await page.evaluate(() => window.eviteTest.copies.length),
+        0,
+      );
+      await copy.click();
       await drafts
-        .getByRole("button", { name: "Copy message", exact: true })
-        .waitFor();
+        .getByRole("button", { name: "Continue", exact: true })
+        .click();
+      await page.waitForFunction(() => window.eviteTest.copies.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.eviteTest.copies), [
+        message,
+      ]);
+      await drafts
+        .getByRole("button", { name: "Share Evite with image" })
+        .click();
+      await page.waitForFunction(() => window.eviteTest.shares.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.eviteTest.shares), [
+        { text: message, fileCount: 1 },
+      ]);
+      assert.equal(await warning.isVisible(), false);
       const artwork = drafts.getByRole("img", { name: "Invitation image" });
       await artwork.waitFor();
       await artwork.evaluate((image) => image.decode());
       await drafts
         .getByRole("link", { name: "Download invitation image" })
         .waitFor();
+      await drafts
+        .getByRole("button", { name: "Edit invitation", exact: true })
+        .waitFor();
+      await drafts
+        .getByRole("button", { name: "Use website design", exact: true })
+        .click();
+      await drafts
+        .getByRole("button", { name: "Use invitation template", exact: true })
+        .waitFor();
+      const websiteArtwork = drafts.getByRole("img", {
+        name: "Invitation image",
+      });
+      await websiteArtwork.waitFor();
+      await websiteArtwork.evaluate((image) => image.decode());
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
 
@@ -1777,6 +1839,11 @@ try {
     if (width === 390) {
       await review.getByRole("button", { name: "Edit", exact: true }).click();
       const family = q.locator('form[data-form="recipient-family"]');
+      await family
+        .locator("[data-recipient-family-member]")
+        .first()
+        .getByLabel("Phone number", { exact: true })
+        .fill("+15550100100");
       await family
         .getByRole("button", { name: "Add family member", exact: true })
         .click();

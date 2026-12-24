@@ -3,6 +3,7 @@ import { ui, M, C, H, formError, checkbox } from "/ui-runtime.js";
 import { layouts, roleDefaults, viewLabels } from "./ui-system.js";
 import {
   newCard,
+  websiteInvitationCard,
   cardFields,
   cardFonts,
   renderCard,
@@ -507,6 +508,11 @@ export function featureTools(ctx) {
           role() === "host" &&
           editingCard?.event
             ? [["rsvp-card-open", "RSVP cards", "invite"]]
+            : []),
+          ...(role() === "host" &&
+          editingCard?.kind === "invitation" &&
+          editingCard.event
+            ? [["card-website-design", "Use website design", "palette"]]
             : []),
           ["download-card", "Download SVG", "download"],
           ["download-png", "Download PNG", "download"],
@@ -1036,16 +1042,50 @@ export function featureTools(ctx) {
       C("Permanently delete host"),
     );
   }
-  async function eventInvitationCard(event, shared = false) {
+  async function inlineInvitationArtwork(source) {
+    if (!source || source.startsWith("data:")) return source || "";
+    if (!source.startsWith("/api/display-media/"))
+      throw new Error("Invitation artwork is unavailable.");
+    const response = await fetch(source, { credentials: "same-origin" });
+    if (!response.ok)
+      throw new Error("Invitation artwork could not be loaded.");
+    return fileData({ files: [await response.blob()] });
+  }
+  async function websiteInvitation(event, includeQR) {
+    const card = websiteInvitationCard(event, { includeQR });
+    const artwork = card.elements.find(({ field }) => field === "image");
+    const [background, image] = await Promise.all([
+      inlineInvitationArtwork(card.background),
+      inlineInvitationArtwork(artwork?.image),
+    ]);
+    card.background = background;
+    if (artwork) artwork.image = image;
+    return card;
+  }
+  async function eventInvitationCard(
+    event,
+    shared = false,
+    website = false,
+    includeQR = true,
+  ) {
+    const templateKey = website ? "website-design" : event.template || "";
     const records = await api("/api/host/cards");
     const saved = records.findLast(
       (card) =>
         card.event === event.id &&
         card.kind === "invitation" &&
         (!shared || !card.recipient) &&
-        card.sourceTemplate === (event.template || ""),
+        card.sourceTemplate === templateKey,
     );
     if (saved) return { card: saved, source: false };
+    if (website)
+      return {
+        card: {
+          ...(await websiteInvitation(event, includeQR)),
+          sourceTemplate: templateKey,
+        },
+        source: false,
+      };
     const template = state.templates.find(
       (entry) => entry.id === event.template,
     );
@@ -1070,30 +1110,24 @@ export function featureTools(ctx) {
       const { card, source } = await eventInvitationCard(selectedEvent());
       await cardPreview(card, source);
     },
-    async invitationImage(event) {
-      const invitation = await eventInvitationCard(event, true);
-      const card = normalizeCard(invitation.card);
-      const context = {
-        event,
-        household: { name: state.data.household.name },
-      };
-      const qrPath = cardQRPath(card);
-      let qr = "";
-      if (qrPath && card.includeQR) {
-        const response = await fetch(qrPath, { credentials: "same-origin" });
-        if (response.ok)
-          qr = "data:image/svg+xml;base64," + btoa(await response.text());
-      }
+    async editInvitation(event, website = false) {
+      const { card, source } = await eventInvitationCard(event, true, website);
+      await cardEditor(card, source);
+    },
+    async invitationImage(event, website = false) {
+      const card = normalizeCard(
+        (await eventInvitationCard(event, true, website, false)).card,
+      );
       return cardPNG(
         renderCard(
           {
             ...card,
+            includeQR: false,
             elements: card.elements.filter(
               (field) => !field.field.startsWith("recipient."),
             ),
           },
-          context,
-          qr,
+          { event, household: { name: state.data.household.name } },
         ),
         card,
       );
@@ -1157,6 +1191,14 @@ export function featureTools(ctx) {
         return true;
       }
       const key = target.dataset.id;
+      if (action === "card-website-design") {
+        const event = state.data.events.find(
+          ({ id }) => id === editingCard?.event,
+        );
+        if (event && role() === "host" && !state.preview)
+          await this.editInvitation(event, true);
+        return true;
+      }
       if (action === "card-preview-edit") {
         await cardEditor(
           editingCard,
