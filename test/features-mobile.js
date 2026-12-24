@@ -253,7 +253,9 @@ try {
         await example.locator("[data-action=event-details]").count(),
         0,
       );
-      await example.locator(".guest-event-choices .registry-buttons").waitFor();
+      await example
+        .locator('.guest-event-choices > [data-icon="gift"]')
+        .waitFor();
       await example
         .getByRole("link", { name: "Upload Photos & Videos", exact: true })
         .waitFor();
@@ -664,7 +666,7 @@ try {
     await guest.page.setViewportSize({ width, height: 900 });
     const controls = guest.page.locator(".guest-event-choices");
     await controls.getByRole("button", { name: "RSVP", exact: true }).waitFor();
-    assert.equal(await controls.locator(".registry-button").count(), 0);
+    assert.equal(await controls.locator('[data-icon="gift"]').count(), 0);
   }
   assert.equal(
     await guest.page

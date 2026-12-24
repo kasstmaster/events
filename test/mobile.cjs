@@ -374,16 +374,20 @@ const { existsSync, mkdirSync } = require("node:fs");
       "rgb(255, 241, 235)",
     );
     assert.deepEqual(
-      await guest.page.locator(".registry-button").allTextContents(),
+      await guest.page
+        .locator('.guest-event-choices > [data-icon="gift"]')
+        .allTextContents(),
       ["Wedding Registry", "Amazon Registry"],
     );
-    const order = await guest.page.evaluate(() => {
-      const toolbar = document.querySelector(".guest-event-choices");
-      const rsvp = toolbar.querySelector("[data-action=rsvp]");
-      const registries = toolbar.querySelector(".registry-buttons");
-      return registries.previousElementSibling === rsvp;
-    });
-    assert.ok(order, "registries follow RSVP in the guest bottom toolbar");
+    assert.deepEqual(
+      await guest.page
+        .locator(".guest-event-choices > .nav-control")
+        .evaluateAll((controls) =>
+          controls.map((control) => control.dataset.icon),
+        ),
+      ["rsvp", "gift", "gift"],
+      "registry controls follow RSVP in the guest bottom toolbar",
+    );
     mkdirSync("test-results", { recursive: true });
     await guest.page.screenshot({
       path: "test-results/guest-mobile.png",
@@ -397,12 +401,17 @@ const { existsSync, mkdirSync } = require("node:fs");
       await guest.page.getByText("Food preferences", { exact: true }).count(),
       0,
     );
-    const registry = guest.page.locator(".registry-button").first();
+    const registry = guest.page
+      .locator('.guest-event-choices > [data-icon="gift"]')
+      .first();
     const registryDialog = guest.page.getByRole("dialog", {
       name: "Wedding Registry",
     });
     assert.equal(
-      await guest.page.locator(".registry-button").nth(1).getAttribute("href"),
+      await guest.page
+        .locator('.guest-event-choices > [data-icon="gift"]')
+        .nth(1)
+        .getAttribute("href"),
       "https://example.test/amazon",
     );
     await registry.click();
@@ -511,7 +520,9 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByRole("button", { name: "Our wedding wishes", exact: true })
       .waitFor({ timeout: 15000 });
     assert.deepEqual(
-      await secondDevice.page.locator(".registry-button").allTextContents(),
+      await secondDevice.page
+        .locator('.guest-event-choices > [data-icon="gift"]')
+        .allTextContents(),
       ["Amazon Registry", "Our wedding wishes"],
     );
     await click(alpha.page, "Settings");
@@ -547,7 +558,12 @@ const { existsSync, mkdirSync } = require("node:fs");
         );
         throw e;
       });
-    assert.equal(await guest.page.locator(".registry-buttons").count(), 0);
+    assert.equal(
+      await guest.page
+        .locator('.guest-event-choices > [data-icon="gift"]')
+        .count(),
+      0,
+    );
     await guest.page.getByText("Lemonade × 2", { exact: true }).waitFor();
     assert.equal(await beta.page.locator(".card").count(), 0);
     assert.equal(
