@@ -3,6 +3,8 @@ import {
   addressBookHome,
   bottom,
   temporaryActions,
+  tool,
+  toolLink,
   topbar,
 } from "./browse-ui.js";
 import {
@@ -388,30 +390,42 @@ export const eventHouseholdID = (code) =>
     ? ui`<small class="rsvp-household-id">${C("Household ID")} · <code>${escape(code)}</code></small>`
     : "";
 
-function confirmEventAction(label, message, action, triggerClass = "") {
-  return ui`<button type="button" class="${triggerClass}" aria-haspopup="dialog" data-open-event-confirmation>${label}</button><dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
+const confirmationTrigger =
+  'aria-haspopup="dialog" data-open-event-confirmation';
+
+function confirmEventAction(label, message, action, trigger) {
+  return ui`${trigger}<dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
 }
 
-function registryAction(registry) {
+function registryAction(registry, toolbar = false) {
   const { title, url, confirmation } = registry;
   if (!hasInformation(popupRuns(confirmation)))
-    return ui`<a class="button registry-button" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a>`;
+    return toolbar
+      ? toolLink(
+          title,
+          "gift",
+          escape(url),
+          'target="_blank" rel="noopener noreferrer"',
+        )
+      : ui`<a class="button registry-button" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(title)}</a>`;
   return confirmEventAction(
     escape(title),
     confirmation,
     ui`<a class="button" href="${escape(url)}" target="_blank" rel="noopener noreferrer" data-confirm-event-action>${C("OK")}</a>`,
-    "registry-button",
+    toolbar
+      ? tool("", title, "", "gift", confirmationTrigger)
+      : ui`<button type="button" class="registry-button" ${confirmationTrigger}>${escape(title)}</button>`,
   );
 }
 
-function eventRSVPAction(event, role, hostOnly) {
+function eventRSVPAction(event, role, hostOnly, toolbar = false) {
   const archived = eventHasPassed(event);
   const publicRSVP = role === "visitor" && hostOnly;
-  const rsvpLabel = C(
+  const label =
     publicRSVP && event.recipientVerified && recipientHasRSVP(event)
       ? "Edit RSVP"
-      : "RSVP",
-  );
+      : "RSVP";
+  const rsvpLabel = C(label);
   const rsvpClass = publicRSVP ? "secondary" : "button";
   return (publicRSVP ? recipientRSVPOpen(event) : !archived)
     ? hasInformation(popupRuns(event.rsvpConfirmation))
@@ -419,21 +433,27 @@ function eventRSVPAction(event, role, hostOnly) {
           rsvpLabel,
           event.rsvpConfirmation,
           button("rsvp", C("OK"), "data-confirm-event-action", ""),
-          rsvpClass,
+          toolbar
+            ? tool("", label, "", "rsvp", confirmationTrigger)
+            : ui`<button type="button" class="${rsvpClass}" ${confirmationTrigger}>${rsvpLabel}</button>`,
         )
-      : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
+      : toolbar
+        ? tool("rsvp", label, "", "rsvp")
+        : button("rsvp", rsvpLabel, "", publicRSVP ? "secondary" : "")
     : publicRSVP && !event.recipientVerified
       ? button("recipient-pages-access", C("View household pages"))
       : "";
 }
 
 function guestToolbarActions(event, role, hostOnly) {
-  const rsvp = eventRSVPAction(event, role, hostOnly);
+  const rsvp = eventRSVPAction(event, role, hostOnly, true);
   const verifiedDoor =
     role === "visitor" && hostOnly && !recipientRSVPOpen(event);
-  const registry = (event.registries || []).map(registryAction).join("");
+  const registry = (event.registries || [])
+    .map((entry) => registryAction(entry, true))
+    .join("");
   if ((!rsvp || verifiedDoor) && !registry) return "";
-  return ui`<div class="guest-event-choices" aria-label="RSVP and gift registries">${verifiedDoor ? "" : rsvp}${registry ? ui`<div class="registry-buttons" aria-label="Gift registries">${registry}</div>` : ""}</div>`;
+  return ui`<div class="guest-event-choices" aria-label="RSVP and gift registries">${verifiedDoor ? "" : rsvp}${registry}</div>`;
 }
 
 export function eventActions(event, { role, hostOnly, layouts }) {
@@ -476,7 +496,7 @@ export function eventActions(event, { role, hostOnly, layouts }) {
       .join(""),
     registries:
       !guestToolbar && (event.registries || []).length
-        ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map(registryAction).join("")}</div>`
+        ? ui`<div class="registry-buttons" aria-label="Gift registries">${event.registries.map((entry) => registryAction(entry)).join("")}</div>`
         : "",
     uploads: event.uploadURL
       ? ui`<a class="button" data-event-edit="uploadURL" href="${escape(event.uploadURL)}" target="_blank" rel="noopener noreferrer">Upload Photos & Videos</a>`

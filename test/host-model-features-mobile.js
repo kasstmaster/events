@@ -105,6 +105,12 @@ const event = store.put("event", "test-event", host.household, {
   requireMenuSelectionForCustomItems: true,
   registries: [
     { id: "gifts", title: "Registry", url: "https://example.test/gifts" },
+    {
+      id: "books",
+      title: "Book registry",
+      url: "https://example.test/books",
+      confirmation: [{ text: "A note about books" }],
+    },
   ],
   uploadURL: "https://example.test/uploads",
   information: [{ text: "Additional event information" }],
@@ -1632,10 +1638,33 @@ try {
       .locator(".event-hero")
       .getByText("Santa Rosa, CA", { exact: true })
       .waitFor();
-    await q
-      .locator(".guest-event-choices")
-      .getByRole("button", { name: /^(Edit )?RSVP$/ })
-      .waitFor();
+    const guestTools = q.locator(".toolbar .guest-event-choices");
+    const rsvpTool = guestTools.getByRole("button", { name: /^(Edit )?RSVP$/ });
+    assert.equal(await rsvpTool.getAttribute("data-icon"), "rsvp");
+    assert.equal(await rsvpTool.locator("svg").count(), 1);
+    const registryTool = guestTools.getByRole("link", {
+      name: "Registry",
+      exact: true,
+    });
+    assert.equal(await registryTool.getAttribute("data-icon"), "gift");
+    assert.equal(
+      await registryTool.getAttribute("href"),
+      "https://example.test/gifts",
+    );
+    assert.equal(await registryTool.locator("svg").count(), 1);
+    const bookTool = guestTools.getByRole("button", {
+      name: "Book registry",
+      exact: true,
+    });
+    assert.equal(await bookTool.getAttribute("data-icon"), "gift");
+    await bookTool.click();
+    const books = q.getByRole("dialog", { name: "Book registry", exact: true });
+    assert.equal(
+      await books.getByRole("link", { name: "OK" }).getAttribute("href"),
+      "https://example.test/books",
+    );
+    await books.getByRole("button", { name: "Cancel" }).click();
+    await books.waitFor({ state: "hidden" });
     assert.equal(await q.locator(".event-summary").count(), 0);
     const publicEvent = await q.request.get(
       origin + "/api/public/events/" + reference,
