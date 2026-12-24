@@ -115,6 +115,9 @@ try {
     await page.goto(origin);
     await page.getByRole("button", { name: "View Event", exact: true }).click();
     await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Select invitees", exact: true })
+      .click();
     await page.locator("[data-contact-invite]").first().waitFor();
     assert.equal(await page.locator("[data-contact-invite]").count(), 2);
     assert.deepEqual(

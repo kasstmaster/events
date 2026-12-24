@@ -111,6 +111,11 @@ try {
   );
   const previewFrame = admin.page.locator("#page-example-frame");
   const screenSize = admin.page.getByLabel("Example screen size");
+  assert.equal(await screenSize.inputValue(), "fit");
+  await previewFrame.evaluate((frame) => {
+    if (frame.offsetWidth !== frame.parentElement.clientWidth)
+      throw new Error("The default example must fill its container.");
+  });
   for (const [width, height] of [
     [390, 844],
     [768, 1024],

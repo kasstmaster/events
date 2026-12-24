@@ -258,7 +258,6 @@ async function footer(p, names) {
           (e) =>
             ![
               "settings",
-              "share-details",
               "family-mine",
               "contacts-select",
               "contacts-invite",
@@ -843,6 +842,7 @@ try {
   await footer(p, [
     "Home",
     "Invite",
+    "Print",
     "RSVP",
     "Family",
     "Contacts",
@@ -851,7 +851,7 @@ try {
   ]);
   assert.equal(await p.locator(".top-shell [data-action=print]").count(), 0);
   assert.equal(
-    await p.locator(".event-role-preview-control [data-action=print]").count(),
+    await p.locator(".event-toolbar-row > [data-action=print]").count(),
     1,
   );
   stage("event appearance independence and description coverage");

@@ -813,7 +813,10 @@ try {
       .waitFor();
     assert.equal(await background(page), "#554422");
     if (width === 390) {
-      await page.locator('.toolbar [data-action="invite-guests"]').click();
+      await page.locator('.toolbar [data-action="share-details"]').click();
+      await page
+        .getByRole("button", { name: "Select invitees", exact: true })
+        .click();
       const invitedContact = page
         .locator("[data-contact-already-invited]")
         .filter({
@@ -1256,7 +1259,7 @@ try {
           return { action: control.dataset.action, center: x + width / 2, y };
         }),
       );
-    assert.ok(buttons.some(({ action }) => action === "invite-guests"));
+    assert.equal(buttons.at(-1).action, "print");
     assert.ok(buttons.some(({ action }) => action === "share-details"));
     assert.ok(
       Math.abs(
@@ -1311,11 +1314,26 @@ try {
     );
 
     await page
-      .locator('.event-role-preview-control [data-action="print"]')
+      .locator('.event-toolbar-row > [data-action="print"]')
       .waitFor({ state: "attached" });
     if (width === 390) {
       await page.locator('[data-action="share-details"]').click();
-      const evite = page.getByRole("dialog", { name: "Evite", exact: true });
+      const evite = page.getByRole("dialog", { name: "Invite", exact: true });
+      assert.equal(await evite.locator(".qr, .share-link").count(), 0);
+      const previewLink = evite.getByRole("link", {
+        name: "Preview Event",
+        exact: true,
+      });
+      await previewLink.waitFor();
+      const inviteActions = evite.locator(".invite-dialog-actions");
+      const actionWidths = await inviteActions
+        .locator("button, a")
+        .evaluateAll((controls) =>
+          controls.map((control) => control.getBoundingClientRect().width),
+        );
+      assert.ok(
+        actionWidths.every((value) => Math.abs(value - actionWidths[0]) < 1),
+      );
       await evite
         .getByRole("button", { name: "Send Evite", exact: true })
         .click();
@@ -1671,7 +1689,7 @@ try {
     q.setDefaultTimeout(12000);
     q.on("pageerror", (e) => errors.push(e.message));
     await q.goto(origin + "/event/" + reference);
-    const print = q.locator(".event-role-preview-control [data-action=print]");
+    const print = q.locator(".event-toolbar-row > [data-action=print]");
     await print.waitFor();
     const initialPrint = await print.boundingBox();
     assert.ok(initialPrint.x + initialPrint.width > width - 25);
@@ -1700,7 +1718,7 @@ try {
     assert.equal(await registryTool.locator("svg").count(), 1);
     for (const control of [rsvpTool, registryTool]) {
       const bounds = await control.boundingBox();
-      assert.ok(bounds.y > initialPrint.y + initialPrint.height);
+      assert.ok(Math.abs(bounds.y - initialPrint.y) < 1);
     }
     const bookTool = guestTools.getByRole("button", {
       name: "Book registry",

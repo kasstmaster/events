@@ -147,6 +147,8 @@ export function pageToolbar(
         );
       }
     }
+    if (eventControls)
+      items.push({ action: "print", label: "Print", icon: "print" });
     return bottom(
       eventControls
         ? [...eventToolbarActions(event, role, hostOnly), ...items]
@@ -174,11 +176,8 @@ export function pageToolbar(
     return render([
       { action: "home", label: "Home", icon: "home" },
       ...(home ? [{ action: "new-event", label: "Create", icon: "plus" }] : []),
-      ...(event && !event.invitingHousehold
-        ? [{ action: "invite-guests", label: "Invite", icon: "invite" }]
-        : []),
       ...(eventPage && !guestEvent
-        ? [{ action: "share-details", label: "Evite", icon: "share" }]
+        ? [{ action: "share-details", label: "Invite", icon: "invite" }]
         : event && !eventPage
           ? [{ action: "print", label: "Print", icon: "print" }]
           : []),
@@ -611,15 +610,9 @@ export function eventPage(
     parts.splice(parts.indexOf(plans), 1);
     parts.splice(parts.findIndex(({ id }) => id === "actions") + 1, 0, plans);
   }
-  const printControl = includePrintSummary
-    ? button("print", ui`${icon("print")} ${C("Print")}`)
-    : "";
   const previewControl = rolePreviewName
     ? temporaryActions(
         [
-          ...(includePrintSummary
-            ? [{ label: "Print", command: "print", action: "print" }]
-            : []),
           {
             label: "Cancel",
             command: "cancel",
@@ -635,10 +628,8 @@ export function eventPage(
         role === "host" &&
         hostOnly &&
         !event.invitingHousehold
-      ? ui`<div class="event-role-preview-control no-print">${printControl}${button("event-role-preview-open", C("View as Role"), `data-id="${escape(event.id)}"`)}</div>`
-      : printControl
-        ? ui`<div class="event-role-preview-control no-print">${printControl}</div>`
-        : "";
+      ? ui`<div class="event-role-preview-control no-print">${button("event-role-preview-open", C("View as Role"), `data-id="${escape(event.id)}"`)}</div>`
+      : "";
   return (
     (includePrintSummary ? eventPrintSummary(event) : "") +
     previewControl +

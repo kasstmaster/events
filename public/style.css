@@ -3362,6 +3362,7 @@ label.contact-household-select {
     .appearance-actions,
     .appearance-controls,
     .appearance-content-actions,
+    .invite-dialog-actions,
     .card-variable-list,
     .registry-buttons
   )
@@ -3878,6 +3879,17 @@ form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
     > #main:has(> .event-role-preview-control, .editor-actions) {
     padding-top: calc(44px + 1.5em);
   }
+}
+
+.invite-dialog-actions {
+  display: grid;
+  gap: var(--action-gap);
+}
+.invite-dialog-actions .evite-primary {
+  margin: 0;
+}
+.invite-dialog-actions > a {
+  text-align: center;
 }
 
 .evite-primary {
