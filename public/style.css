@@ -4008,14 +4008,15 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   height: auto;
 }
 .event-toolbar-row {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(44px, 1fr);
   align-items: stretch;
   min-height: var(--guest-toolbar-row-height);
   overflow-x: auto;
 }
 .event-toolbar-row > :is(.nav-control, .event-toolbar-spacer) {
-  flex: 1 0 44px;
-  min-width: 44px;
+  min-width: 0;
   text-decoration: none;
 }
 .event-toolbar-row > .nav-control span {
