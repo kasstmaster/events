@@ -248,9 +248,7 @@ export function appearanceEditor({
           .join(""),
         contentActions: textOpen
           ? ui`<div class="appearance-subcategories appearance-actions" role="toolbar" aria-label="${H("Text sections")}">${textCategories.map((c) => ui`<button type="button" data-action="appearance-text-category" data-id="${c}" aria-pressed="${category === c}">${C(c === "Text" ? "Page" : c)}</button>`).join("")}</div>`
-          : editing.contentActions?.length
-            ? ui`<div class="appearance-content-actions" role="toolbar" aria-label="Event content">${editing.contentActions.map((item) => ui`<button type="button" data-action="${item.action}">${C(item.label)}</button>`).join("")}</div>`
-            : "",
+          : "",
         actions: category
           ? actions.map((a) => button("action", a, a)).join("")
           : "",
