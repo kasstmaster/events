@@ -2486,7 +2486,7 @@ body
 body
   #app
   :is(.toolbar, .browse-menu, [role="menu"])
-  :is(button, .button, summary):not(:where(.guest-event-choices dialog *)) {
+  :is(button, .button, summary):not(:where(.event-toolbar-row dialog *)) {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4001,61 +4001,34 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   margin-inline-end: 0.35em;
 }
 
-.guest-event-choices {
+#app .toolbar.guest-event-bottom-toolbar:has(> .event-toolbar-row) {
   display: flex;
-  align-items: flex-start;
-  align-self: center;
-  grid-column: 2 / 5;
-  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+}
+.event-toolbar-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--guest-toolbar-row-height);
   overflow-x: auto;
 }
-.guest-event-bottom-toolbar:not(
-    :has(> [data-action="home"], > [data-action="exit-preview"])
-  )
-  > .guest-event-choices {
-  grid-column-start: 1;
-}
-.guest-event-choices > .nav-control {
-  flex: 1 0 50px;
-  max-width: 110px;
+.event-toolbar-row > :is(.nav-control, .event-toolbar-spacer) {
+  flex: 1 0 44px;
+  min-width: 44px;
   text-decoration: none;
 }
-.guest-event-choices > .nav-control span {
+.event-toolbar-row > .nav-control span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-#app .toolbar.guest-event-bottom-toolbar:has(> .guest-event-choices) {
-  height: auto;
+.guest-event-bottom-toolbar:has(> .event-toolbar-row) > .event-summary {
+  width: 100%;
 }
-.guest-event-bottom-toolbar:has(> .guest-event-choices)
-  :is(.event-summary, .event-summary .totals) {
-  display: contents;
-}
-#app
-  .toolbar.guest-event-bottom-toolbar:has(> .guest-event-choices):has(
-    :is([data-event-total="attending"], [data-event-total="items-needed"])
-  ) {
-  grid-template-rows: auto var(--guest-toolbar-row-height);
-}
-.guest-event-bottom-toolbar:has(> .guest-event-choices):has(
-    :is([data-event-total="attending"], [data-event-total="items-needed"])
-  )
-  :is(
-    .nav-control,
-    .guest-event-choices,
-    [data-event-total="invited"],
-    [data-event-total="your-items"]
-  ) {
-  grid-row: 2;
-}
-.guest-event-bottom-toolbar:has(> .guest-event-choices)
-  .event-summary
-  [data-event-total] {
-  align-self: center;
-  text-align: center;
-  overflow-wrap: anywhere;
+.guest-event-bottom-toolbar:has(> .event-toolbar-row) > .event-summary .totals {
+  padding-block: 4px;
 }
 
 .event-role-preview-control {

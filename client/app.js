@@ -1504,15 +1504,20 @@ function render(target = $("#app"), example = false) {
     }) +
     mainContent(content, role && state.view !== "card-editor", pageLayout) +
     (role || state.preview
-      ? pageToolbar(event, {
-          role,
-          preview: state.preview,
-          guestNeedsUsername,
-          home: standardHome,
-          eventPage: standardEvent,
-          hostOnly: state.hostOnly,
-          embeddedSettings: hasEmbeddedHostSettings(),
-        })
+      ? pageToolbar(
+          event,
+          {
+            role,
+            preview: state.preview,
+            guestNeedsUsername,
+            recipientGrant: state.visitor?.grant,
+            home: standardHome,
+            eventPage: standardEvent,
+            hostOnly: state.hostOnly,
+            embeddedSettings: hasEmbeddedHostSettings(),
+          },
+          standardEvent,
+        )
       : "");
   if (!example && !rolePreview && target === $("#app"))
     mountEmbeddedHostSettings();
@@ -1635,13 +1640,14 @@ function render(target = $("#app"), example = false) {
       ))
         if (!details.querySelector('[role="menu"]')?.children.length)
           details.remove();
-      for (const { action, label, icon } of pageToolbarExtras(
-        role,
-        state.visitor?.grant,
-        guestNeedsUsername,
-        hasEmbeddedHostSettings(),
-      ))
-        footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
+      if (!standardEvent)
+        for (const { action, label, icon } of pageToolbarExtras(
+          role,
+          state.visitor?.grant,
+          guestNeedsUsername,
+          hasEmbeddedHostSettings(),
+        ))
+          footer.insertAdjacentHTML("beforeend", tool(action, label, "", icon));
       const home = footer.querySelector(':scope > [data-action="home"]');
       if (home) {
         const controls = () =>

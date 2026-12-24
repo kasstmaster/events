@@ -375,13 +375,15 @@ const { existsSync, mkdirSync } = require("node:fs");
     );
     assert.deepEqual(
       await guest.page
-        .locator('.guest-event-choices > [data-icon="gift"]')
+        .locator('.event-toolbar-row > [data-icon="gift"]')
         .allTextContents(),
       ["Registry", "Amazon Registry"],
     );
     assert.deepEqual(
       await guest.page
-        .locator(".guest-event-choices > .nav-control")
+        .locator(
+          '.event-toolbar-row > :is([data-icon="rsvp"], [data-icon="gift"])',
+        )
         .evaluateAll((controls) =>
           controls.map((control) => control.dataset.icon),
         ),
@@ -402,14 +404,14 @@ const { existsSync, mkdirSync } = require("node:fs");
       0,
     );
     const registry = guest.page
-      .locator('.guest-event-choices > [data-icon="gift"]')
+      .locator('.event-toolbar-row > [data-icon="gift"]')
       .first();
     const registryDialog = guest.page.getByRole("dialog", {
       name: "Registry",
     });
     assert.equal(
       await guest.page
-        .locator('.guest-event-choices > [data-icon="gift"]')
+        .locator('.event-toolbar-row > [data-icon="gift"]')
         .nth(1)
         .getAttribute("href"),
       "https://example.test/amazon",
@@ -523,7 +525,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       .waitFor({ timeout: 15000 });
     assert.deepEqual(
       await secondDevice.page
-        .locator('.guest-event-choices > [data-icon="gift"]')
+        .locator('.event-toolbar-row > [data-icon="gift"]')
         .allTextContents(),
       ["Amazon Registry", "Our wedding wishes"],
     );
@@ -562,7 +564,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       });
     assert.equal(
       await guest.page
-        .locator('.guest-event-choices > [data-icon="gift"]')
+        .locator('.event-toolbar-row > [data-icon="gift"]')
         .count(),
       0,
     );

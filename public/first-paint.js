@@ -134,7 +134,7 @@ export function pageToolbar(
           embeddedSettings,
         ),
       );
-      if (items[0]?.action === "home") {
+      if (!eventControls && items[0]?.action === "home") {
         const center = Math.floor((items.length - 1) / 2);
         const homeControl = items.shift();
         const createIndex = items.findIndex((item) => item.icon === "plus");
@@ -148,11 +148,13 @@ export function pageToolbar(
       }
     }
     return bottom(
-      items,
+      eventControls
+        ? [...eventToolbarActions(event, role, hostOnly), ...items]
+        : items,
       "Main navigation",
       guestEvent ? eventSummary(event, "guest") : "",
       eventControls || guestEvent ? "guest-event-bottom-toolbar" : "",
-      eventControls ? eventToolbarActions(event, role, hostOnly) : "",
+      eventControls,
     );
   };
   if (preview)
@@ -450,9 +452,12 @@ function eventToolbarActions(event, role, hostOnly) {
   const rsvp = eventRSVPAction(event, role, hostOnly, true);
   const verifiedDoor =
     role === "visitor" && hostOnly && !recipientRSVPOpen(event);
-  const registry = (event.registries || []).map(registryAction).join("");
-  if ((!rsvp || verifiedDoor) && !registry) return "";
-  return ui`<div class="guest-event-choices" aria-label="RSVP and gift registries">${verifiedDoor ? "" : rsvp}${registry}</div>`;
+  return [
+    ...(!verifiedDoor && rsvp ? [{ markup: rsvp }] : []),
+    ...(event.registries || []).map((registry) => ({
+      markup: registryAction(registry),
+    })),
+  ];
 }
 
 export function eventActions(event, { role, hostOnly, layouts }) {

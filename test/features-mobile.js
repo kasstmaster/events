@@ -254,7 +254,7 @@ try {
         0,
       );
       await example
-        .locator('.guest-event-choices > [data-icon="gift"]')
+        .locator('.event-toolbar-row > [data-icon="gift"]')
         .waitFor();
       await example
         .getByRole("link", { name: "Upload Photos & Videos", exact: true })
@@ -664,7 +664,7 @@ try {
   );
   for (const width of [390, 768, 1440]) {
     await guest.page.setViewportSize({ width, height: 900 });
-    const controls = guest.page.locator(".guest-event-choices");
+    const controls = guest.page.locator(".event-toolbar-row");
     await controls.getByRole("button", { name: "RSVP", exact: true }).waitFor();
     assert.equal(await controls.locator('[data-icon="gift"]').count(), 0);
   }
