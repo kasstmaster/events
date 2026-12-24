@@ -279,11 +279,13 @@ try {
         "OK",
       ]);
       await page.evaluate(() => {
+        const printEvent = window.print;
         window.print = () => {
           window.printedConfirmation = document.querySelector(
             ".event-confirmation-print",
           )?.textContent;
           window.dispatchEvent(new Event("afterprint"));
+          window.print = printEvent;
         };
       });
       await confirmation
