@@ -1840,6 +1840,11 @@ try {
       await review.getByRole("button", { name: "Edit", exact: true }).click();
       const family = q.locator('form[data-form="recipient-family"]');
       await family
+        .locator("[data-recipient-family-member]")
+        .first()
+        .getByLabel("Phone number", { exact: true })
+        .fill("+15550100100");
+      await family
         .getByRole("button", { name: "Add family member", exact: true })
         .click();
       const newMember = family.locator("[data-recipient-family-member]").last();
