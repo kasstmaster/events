@@ -328,9 +328,13 @@ const { existsSync, mkdirSync } = require("node:fs");
     );
     await saveAppearance(alpha.page);
     await click(alpha.page, "Household link and QR");
-    const link = await alpha.page.locator(".share-link").textContent();
+    const invite = alpha.page.getByRole("dialog", { name: "Invite" });
+    const link = await invite
+      .getByRole("link", { name: "Open guest page" })
+      .getAttribute("href");
     assert.ok(link.startsWith(origin + "/h/"));
-    await alpha.page.locator(".qr").waitFor();
+    assert.equal(await invite.locator(".share-link, .qr").count(), 0);
+    await invite.getByRole("link", { name: "Download QR" }).waitFor();
     await click(alpha.page, "✕");
     const guest = await device(),
       secondDevice = await device(1440, 1000);
@@ -377,7 +381,7 @@ const { existsSync, mkdirSync } = require("node:fs");
       await guest.page
         .locator('.event-toolbar-row > [data-icon="gift"]')
         .allTextContents(),
-      ["Registry", "Amazon Registry"],
+      ["Registry"],
     );
     assert.deepEqual(
       await guest.page
@@ -387,7 +391,7 @@ const { existsSync, mkdirSync } = require("node:fs");
         .evaluateAll((controls) =>
           controls.map((control) => control.dataset.icon),
         ),
-      ["rsvp", "gift", "gift"],
+      ["rsvp", "gift"],
       "registry controls follow RSVP in the guest bottom toolbar",
     );
     mkdirSync("test-results", { recursive: true });
@@ -403,21 +407,34 @@ const { existsSync, mkdirSync } = require("node:fs");
       await guest.page.getByText("Food preferences", { exact: true }).count(),
       0,
     );
-    const registry = guest.page
-      .locator('.event-toolbar-row > [data-icon="gift"]')
-      .first();
+    await guest.page.locator('.event-toolbar-row > [data-icon="gift"]').click();
+    const registryList = guest.page.getByRole("dialog", {
+      name: "Gift registries",
+    });
+    const registry = registryList.getByRole("button", {
+      name: "Registry",
+      exact: true,
+    });
     const registryDialog = guest.page.getByRole("dialog", {
       name: "Registry",
+      exact: true,
     });
     assert.equal(
-      await guest.page
-        .locator('.event-toolbar-row > [data-icon="gift"]')
-        .nth(1)
+      await registryList
+        .getByRole("link", { name: "Amazon Registry", exact: true })
         .getAttribute("href"),
       "https://example.test/amazon",
     );
     await registry.click();
     await registryDialog.waitFor();
+    assert.deepEqual(
+      await registryDialog
+        .locator(".dialog-foot")
+        .locator("button, a")
+        .allTextContents(),
+      ["Print", "Cancel", "OK"],
+    );
+
     assert.deepEqual(await registryDialog.locator("strong").evaluate(styles), [
       "700",
       "italic",
@@ -446,13 +463,19 @@ const { existsSync, mkdirSync } = require("node:fs");
     await registryTab.waitForLoadState();
     assert.equal(registryTab.url(), "https://example.test/wedding");
     await registryTab.close();
+    await registryList
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    const registryTool = guest.page.locator(
+      '.event-toolbar-row > [data-icon="gift"]',
+    );
     assert.equal(
-      await registry.evaluate((el) => getComputedStyle(el).color),
+      await registryTool.evaluate((el) => getComputedStyle(el).color),
       await guest.page
         .locator('.toolbar [data-icon="rsvp"]')
         .evaluate((el) => getComputedStyle(el).color),
     );
-    assert.ok((await registry.boundingBox()).height >= 44);
+    assert.ok((await registryTool.boundingBox()).height >= 44);
     await noOverflow(guest.page);
     await click(guest.page, "RSVP");
     await guest.page
@@ -521,14 +544,17 @@ const { existsSync, mkdirSync } = require("node:fs");
     await secondDevice.page.reload();
     await click(secondDevice.page, "View Event");
     await secondDevice.page
+      .locator('.event-toolbar-row > [data-icon="gift"]')
+      .click();
+    const updatedRegistries = secondDevice.page.getByRole("dialog", {
+      name: "Gift registries",
+    });
+    await updatedRegistries
+      .getByRole("link", { name: "Amazon Registry", exact: true })
+      .waitFor();
+    await updatedRegistries
       .getByRole("button", { name: "Our wedding wishes", exact: true })
-      .waitFor({ timeout: 15000 });
-    assert.deepEqual(
-      await secondDevice.page
-        .locator('.event-toolbar-row > [data-icon="gift"]')
-        .allTextContents(),
-      ["Amazon Registry", "Our wedding wishes"],
-    );
+      .waitFor();
     await click(alpha.page, "Settings");
     await alpha.page
       .getByRole("button", { name: "Remove registry", exact: true })

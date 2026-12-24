@@ -609,7 +609,7 @@ test(
           .click();
         assert.equal(
           await home.page
-            .locator(".toolbar [data-action=invite-guests]")
+            .locator(".toolbar [data-action=share-details]")
             .count(),
           1,
         );
@@ -649,7 +649,7 @@ test(
         );
         assert.deepEqual(
           privateEvent.before.footer.map(([id]) => id),
-          ["home", "invite-guests", "share-details"],
+          ["home", "share-details", "print"],
         );
         assert.ok(
           !privateEvent.before.actions.some(
@@ -695,7 +695,7 @@ test(
         );
         assert.deepEqual(
           direct.before.footer.map(([id]) => id),
-          [],
+          ["print"],
         );
         assert.deepEqual(
           direct.before.actions.map(([id]) => id),
