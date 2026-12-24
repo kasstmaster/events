@@ -313,6 +313,28 @@ test("trusted evidence selection requires successful release job, exact owner me
     await assert.rejects(selectEvidence(g.read));
   }
 });
+test("dev releases can resolve a missing commit-to-PR association through the closed promotions list", async () => {
+  const fixture = ghFixture();
+  fixture.run.head_branch = "dev";
+  const read = (path) => {
+    if (path.startsWith("/commits/"))
+      return [{ number: 98, base: { ref: "dev" } }];
+    if (
+      path === "/pulls?state=closed&base=main&head=kasstmaster:dev&per_page=100"
+    )
+      return [{ ...fixture.pr, head: { sha: "c".repeat(40) } }, fixture.pr];
+    return fixture.read(path);
+  };
+  assert.equal(
+    (await selectEvidence(read)).release,
+    fixture.pr.merge_commit_sha,
+  );
+  fixture.pr.merged_by.login = "other";
+  await assert.rejects(
+    selectEvidence(read),
+    /SUCCESSFUL_RUN_OWNER_MERGE_UNPROVEN/,
+  );
+});
 test("one-time recovery requires the pinned successful run, artifact and owner approval", async () => {
   const fixture = () => {
     const base = ghFixture();
