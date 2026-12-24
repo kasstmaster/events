@@ -281,7 +281,6 @@ async function footer(p, names) {
           (e) =>
             ![
               "settings",
-              "share-details",
               "family-mine",
               "contacts-select",
               "contacts-invite",
@@ -1195,6 +1194,7 @@ try {
   await footer(p, [
     "Home",
     "Invite",
+    "Print",
     "RSVP",
     "Family",
     "Contacts",
@@ -1204,7 +1204,7 @@ try {
   assert.equal(await p.locator(".event-summary").count(), 1);
   assert.equal(await p.locator('.toolbar [data-action="share"]').count(), 0);
   assert.equal(
-    await p.getByRole("button", { name: "Evite", exact: true }).count(),
+    await p.getByRole("button", { name: "Invite", exact: true }).count(),
     1,
   );
   for (const width of [320, 390, 1440]) {
@@ -1449,7 +1449,7 @@ try {
     0,
     "Host cannot edit shared interface wording",
   );
-  await footer(g, ["Home", "RSVP", "Sign Out"]);
+  await footer(g, ["Home", "Print", "RSVP", "Sign Out"]);
   assert.equal(await g.locator(".event-summary").count(), 1);
   assert.equal(
     await g.getByRole("button", { name: "Edit Event", exact: true }).count(),

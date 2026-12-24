@@ -1469,7 +1469,7 @@ function render(target = $("#app"), example = false) {
   }
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
-  if (standardEvent && !example)
+  if (standardEvent)
     target.dataset.pageChrome = role === "visitor" ? "visitor" : "host-event";
   else target.removeAttribute("data-page-chrome");
   const guestNeedsUsername =
@@ -3283,12 +3283,20 @@ async function share(event = selectedEvent()) {
     state.shareURL = link;
     const qr = "/api/host/qr?event=" + encodeURIComponent(event.id);
     modal(
-      C("Evite"),
-      ui`<p>${escape(event.title)}</p><img class="qr" src="${escape(qr)}" alt="Event QR code"><p class="share-link">${escape(link)}</p><div class="row evite-primary">${button("send-evite", H("Send Evite"), `data-id="${escape(event.id)}"`)}</div><div class="row">${button("copy-link", H("Copy link"))}<a class="button secondary" href="${escape(qr)}" download="event-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open event</a></div><p class="small muted">Guests open this event without signing in. Share each recipient household's ID on its QR enclosure for RSVP.</p>`,
+      C("Invite"),
+      ui`<p>${escape(event.title)}</p><div class="invite-dialog-actions">${button("invite-guests", H("Select invitees"))}<div class="evite-primary">${button("send-evite", H("Send Evite"), `data-id="${escape(event.id)}"`)}</div>${button("copy-link", H("Copy link"))}<a class="button secondary" href="${escape(qr)}" download="event-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Preview Event</a></div><p class="small muted">Guests open this event without signing in. Share each recipient household's ID on its QR enclosure for RSVP.</p>`,
     );
     return;
   }
   const link = householdShareUrl();
+  if (event && !event.invitingHousehold) {
+    state.shareURL = link;
+    modal(
+      C("Invite"),
+      ui`<p>${escape(event.title)}</p><div class="invite-dialog-actions">${button("invite-guests", H("Select invitees"))}${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="/api/host/qr" download="household-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open guest page</a></div>`,
+    );
+    return;
+  }
   modal(
     C("One link for every gathering"),
     ui`<p>${escape(state.data.household.name)}</p><img class="qr" src="/api/host/qr" alt="Household sign-in QR code"><p class="share-link">${escape(link)}</p><div class="row">${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="/api/host/qr" download="household-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open guest page</a></div><p class="small muted">Your link stays the same when you add events or change your design. A new web address is used after activation. Existing /h/ links always keep working. Guests sign in with their names and address invite code.</p>`,
@@ -5269,6 +5277,7 @@ async function runAction(target) {
         state.settingsOpen = false;
       } else {
         const originEvent = selectedEvent();
+        if (target.closest("#editor")) closeModal();
         resetContactInvites();
         if (originEvent && !originEvent.invitingHousehold)
           contactInviteOriginEvent = originEvent.id;
@@ -6478,7 +6487,11 @@ function renderDefaultExample(view, config) {
     );
     render(root, true);
     annotateExample(root, config);
-    return { markup: root.innerHTML, style: root.getAttribute("style") || "" };
+    return {
+      markup: root.innerHTML,
+      style: root.getAttribute("style") || "",
+      pageChrome: root.dataset.pageChrome || "",
+    };
   } finally {
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, previous);

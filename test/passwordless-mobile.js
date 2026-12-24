@@ -317,7 +317,7 @@ await test(
       .getByText("Beta celebration", { exact: true })
       .waitFor();
     assert.equal(
-      await page.locator('.toolbar [data-action="invite-guests"]').count(),
+      await page.locator('.toolbar [data-action="share-details"]').count(),
       0,
     );
     await page.getByRole("button", { name: "RSVP", exact: true }).click();

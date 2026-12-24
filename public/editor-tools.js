@@ -139,11 +139,12 @@ export function featureTools(ctx) {
         H("Example screen size"),
         "exampleWidth",
         [
+          ["fit", C("Fit to container")],
           ["390", C("Phone")],
           ["768", C("Tablet")],
           ["1440", C("Desktop")],
         ],
-        "390",
+        "fit",
       )}<p class="small muted">These are the real page layouts with sample information. Select elements to edit defaults; example buttons do not change data.</p><div id="page-example" class="page-example"><iframe id="page-example-frame" title="Example page" sandbox="allow-same-origin"></iframe></div><section id="visual-inspector" hidden><h3>Selected element</h3><p id="selected-element"></p><div id="selected-wording"></div><p>Appearance is edited with the five categories in the top toolbar. These controls change shared wording and layout only.</p><div class="row">${button("visual-up", H("Move up"))}${button("visual-down", H("Move down"))}</div></section>`,
       "ui-settings",
     );
@@ -189,8 +190,10 @@ export function featureTools(ctx) {
     const frame = document.querySelector("#page-example-frame"),
       wrapper = frame?.parentElement;
     if (!frame || !wrapper) return;
-    const width = Number(document.querySelector("[name=exampleWidth]").value),
-      height = previewHeights[width];
+    const size = document.querySelector("[name=exampleWidth]").value;
+    const fit = size === "fit";
+    const width = fit ? Math.max(1, wrapper.clientWidth) : Number(size);
+    const height = fit ? previewHeights[1440] : previewHeights[width];
     const scale = Math.min(1, wrapper.clientWidth / width);
     frame.style.width = width + "px";
     frame.style.height = height + "px";
@@ -333,7 +336,7 @@ export function featureTools(ctx) {
       );
       sizeExample();
     };
-    frame.srcdoc = `<!doctype html><html lang="en" style="${escape(rendered.style)}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body data-defaults-example><div id="app">${rendered.markup}</div></body></html>`;
+    frame.srcdoc = `<!doctype html><html lang="en" style="${escape(rendered.style)}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body data-defaults-example><div id="app"${rendered.pageChrome ? ` data-page-chrome="${escape(rendered.pageChrome)}"` : ""}>${rendered.markup}</div></body></html>`;
     sizeExample();
   }
   function styleExample() {
