@@ -136,15 +136,25 @@ export async function selectEvidence(read) {
   need(/^[a-f0-9]{40}$/.test(run.head_sha || ""), "RELEASE_HEAD_INVALID");
   const prs = await read(`/commits/${run.head_sha}/pulls?per_page=100`);
   need(
-    Array.isArray(prs) && prs.length > 0 && prs.length < 100,
+    Array.isArray(prs) && prs.length < 100,
     "RUN_PULL_REQUEST_INVENTORY_INVALID",
   );
-  const candidates = prs.filter(
-    (p) =>
-      p.head?.sha === run.head_sha &&
-      p.base?.ref === "main" &&
-      Number.isSafeInteger(p.number),
-  );
+  const matches = (p) =>
+    p.head?.sha === run.head_sha &&
+    p.base?.ref === "main" &&
+    Number.isSafeInteger(p.number);
+  let candidates = prs.filter(matches);
+  if (!candidates.length && run.head_branch === "dev") {
+    // GitHub may only associate a dev merge commit with its feature PR.
+    const promotions = await read(
+      "/pulls?state=closed&base=main&head=kasstmaster:dev&per_page=100",
+    );
+    need(
+      Array.isArray(promotions) && promotions.length < 100,
+      "RUN_PULL_REQUEST_INVENTORY_INVALID",
+    );
+    candidates = promotions.filter(matches);
+  }
   need(
     candidates.length > 0 && candidates.length <= 10,
     "RUN_PULL_REQUEST_INVENTORY_INVALID",
