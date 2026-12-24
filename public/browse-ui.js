@@ -97,9 +97,30 @@ export function bottom(
   label = "Main navigation",
   summary = "",
   className = "",
-  actions = "",
+  balanced = false,
 ) {
-  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${actions}${summary}${items.map((i) => tool(i.action, i.label, i.id || "", i.icon || i.action, i.current ? 'aria-current="page"' : "")).join("")}</nav>`;
+  const render = (item) =>
+    item.markup ??
+    tool(
+      item.action,
+      item.label,
+      item.id || "",
+      item.icon || item.action,
+      item.current ? 'aria-current="page"' : "",
+    );
+  if (!balanced)
+    return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${summary}${items.map(render).join("")}</nav>`;
+  const home = items.find(({ action }) => action === "home");
+  const others = items.filter((item) => item !== home);
+  const middle = Math.floor(others.length / 2);
+  const ordered = home
+    ? [...others.slice(0, middle), home, ...others.slice(middle)]
+    : others;
+  const spacer =
+    home && others.length % 2
+      ? '<span class="event-toolbar-spacer" aria-hidden="true"></span>'
+      : "";
+  return ui`<nav class="toolbar no-print ${className}" aria-label="${H(label)}">${summary}<div class="event-toolbar-row">${spacer}${ordered.map(render).join("")}</div></nav>`;
 }
 export function row({
   title,

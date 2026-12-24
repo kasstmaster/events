@@ -126,7 +126,7 @@ try {
     await page.locator('.toolbar [data-action="home"]').click();
     await page.getByRole("button", { name: "View Event", exact: true }).click();
     await page
-      .locator('.toolbar .guest-event-choices [data-icon="rsvp"]')
+      .locator('.toolbar .event-toolbar-row [data-icon="rsvp"]')
       .waitFor();
     assert.equal(await page.locator('#main [data-action="rsvp"]').count(), 0);
     await page.locator('.toolbar [data-action="home"]').click();

@@ -51,10 +51,14 @@ async function firstFrame(context, url, width, title, kind, beforeHydration) {
         geometry: selectors.map((selector) =>
           position(document.querySelector(selector)),
         ),
-        footer: controls(".toolbar > [data-action]"),
+        footer: controls(
+          '.toolbar > [data-action], .event-toolbar-row > [data-action]:not([data-icon="rsvp"])',
+        ),
         header: controls("#top-navigation [data-action]"),
         actions: controls("[data-event-actions] :is(button, a)"),
-        guestActions: controls(".guest-event-choices :is(button, a)"),
+        guestActions: controls(
+          '.event-toolbar-row > :is([data-icon="rsvp"], [data-icon="gift"])',
+        ),
         theme: [
           "--bg",
           "--panel-solid",
@@ -645,7 +649,7 @@ test(
         );
         assert.deepEqual(
           privateEvent.before.footer.map(([id]) => id),
-          ["invite-guests", "home", "share-details"],
+          ["home", "invite-guests", "share-details"],
         );
         assert.ok(
           !privateEvent.before.actions.some(

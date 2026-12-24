@@ -1233,9 +1233,7 @@ try {
         ),
       "Summary words fit without clipping",
     );
-    await p
-      .locator('.toolbar .guest-event-choices [data-icon="rsvp"]')
-      .waitFor();
+    await p.locator('.toolbar .event-toolbar-row [data-icon="rsvp"]').waitFor();
     assert.equal(
       await p
         .locator(
@@ -1341,7 +1339,7 @@ try {
     "Shared content stays equivalent when guest RSVP moves to the toolbar",
   );
   assert.equal(
-    await g.locator(".guest-event-choices [data-action=rsvp]").count(),
+    await g.locator(".event-toolbar-row [data-action=rsvp]").count(),
     1,
   );
   assert.doesNotMatch(
@@ -1471,7 +1469,7 @@ try {
     /Not attending|No response/,
   );
   await g.locator(".event-hero").getByText("Where", { exact: true }).waitFor();
-  await g.locator(".guest-event-choices [data-action=rsvp]").click();
+  await g.locator(".event-toolbar-row [data-action=rsvp]").click();
   await g.getByLabel("Casey Example", { exact: true }).selectOption("yes");
   await g.getByLabel("Quantity for Salad").fill("1");
   await g

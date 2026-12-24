@@ -1132,7 +1132,7 @@ try {
     .getByRole("button", { name: "Exit read-only preview", exact: true })
     .waitFor();
   const responseCount = store.list("response", host.household).length;
-  await promoted.locator(".guest-event-choices [data-action=rsvp]").click();
+  await promoted.locator(".event-toolbar-row [data-action=rsvp]").click();
   assert.equal(store.list("response", host.household).length, responseCount);
   await click(promoted, "Exit read-only preview");
   await promoted.getByLabel("Sorting and options", { exact: true }).waitFor();
