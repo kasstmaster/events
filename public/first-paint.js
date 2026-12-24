@@ -400,7 +400,7 @@ const confirmationTrigger =
   'aria-haspopup="dialog" data-open-event-confirmation';
 
 function confirmEventAction(label, message, action, trigger) {
-  return ui`${trigger}<dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
+  return ui`${trigger}<dialog class="centered-popup" aria-label="${label}" data-event-confirmation>${dialogBody(`<div class="information-popup-content">${renderInformation(popupRuns(message))}</div>`)}<div class="dialog-foot"><button type="button" class="secondary" data-print-event-confirmation>${C("Print")}</button><form method="dialog"><button class="secondary" autofocus>Cancel</button></form>${action}</div></dialog>`;
 }
 
 function registryAction({ title, url, confirmation }, toolbar = true) {

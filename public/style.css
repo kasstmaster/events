@@ -3638,6 +3638,28 @@ body
   margin-block: var(--action-gap);
 }
 
+.event-confirmation-print {
+  display: none;
+}
+
+@media print {
+  body:has(> .event-confirmation-print) > :not(.event-confirmation-print) {
+    display: none !important;
+  }
+  body > .event-confirmation-print {
+    display: block;
+  }
+  .event-confirmation-print,
+  .event-confirmation-print * {
+    color: black !important;
+    -webkit-text-fill-color: black !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+
 .event-print-summary {
   display: none;
 }
