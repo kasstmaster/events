@@ -956,6 +956,14 @@ test(
         releaseModules();
       }
       await slowPage.locator('form[data-form="host-login"]').waitFor();
+      await slowPage
+        .getByRole("button", { name: "Connect an existing host account" })
+        .waitFor();
+      await slowPage
+        .getByText(
+          "New host accounts require an administrator-issued registration link.",
+        )
+        .waitFor();
       await slowPage.close();
       // A revoked account must not get a private snapshot through the combined endpoint.
       disabled = true;
@@ -1111,6 +1119,23 @@ test(
       assert.equal(expired.url(), central + "/signin");
       assert.deepEqual(apps, [central]);
       assert.equal(calls.length, 8);
+      await expired.goto(alpha + "/signin");
+      await expired.locator('form[data-form="host-login"]').waitFor();
+      assert.equal(
+        await expired
+          .getByRole("button", { name: "Connect an existing host account" })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await expired
+          .getByText(
+            "New host accounts require an administrator-issued registration link.",
+          )
+          .count(),
+        0,
+      );
+
       await c.close();
     } finally {
       await browser.close();
