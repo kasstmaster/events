@@ -19,7 +19,7 @@ import {
 import { accessFor, accessCandidates } from "./guest-access.js";
 import { saveAddressResponse } from "./address-rsvp.js";
 import { addressInput } from "./addresses.js";
-import { contactPhone } from "./features.js";
+import { addressBookPhone, contactPhone } from "./features.js";
 const PLATFORM = "platform";
 const normalizedAddress = (value) =>
   String(value || "")
@@ -811,7 +811,7 @@ export function savePersonalProfile(store, session, input, expected) {
           session.role === "host"
             ? text(p.relationship ?? old?.relationship ?? "", 40)
             : old?.relationship || "",
-        phone: p.parent ? "" : contactPhone(p.phone || ""),
+        phone: p.parent ? "" : addressBookPhone(p.phone || ""),
         parent: text(p.parent || "", 100),
       };
     });

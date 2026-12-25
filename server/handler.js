@@ -138,7 +138,7 @@ import {
   effectiveUI,
   safeEvent,
   webURL,
-  contactPhone,
+  addressBookPhone,
 } from "./features.js";
 import { cancelReminders, verifyTwilio, processTwilio } from "./reminders.js";
 import { suggestLabel } from "./household-domains.js";
@@ -286,7 +286,9 @@ function guestInput(input, store, household, existing) {
       ? existing?.plusOne === true
       : input.plusOne === true;
   const nextPhone =
-      local && parent ? "" : contactPhone(input.phone ?? existing?.phone ?? ""),
+      local && parent
+        ? ""
+        : addressBookPhone(input.phone ?? existing?.phone ?? ""),
     phoneChanged = existing && nextPhone !== existing.phone;
   return {
     position: Number.isFinite(Number(input.position))

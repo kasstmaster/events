@@ -1,3 +1,4 @@
+import { usContactDigits } from "../public/address-system.js";
 import { fail, text, design, image, id } from "./model.js";
 import { layouts, validLayout, resolveUI } from "../public/ui-system.js";
 import {
@@ -71,6 +72,10 @@ export function contactPhone(value = "") {
   if (phone && !/^\+[1-9]\d{7,14}$/.test(phone))
     fail(400, "Use an international phone number, such as +15551234567.");
   return phone;
+}
+export function addressBookPhone(value = "") {
+  const digits = usContactDigits(value);
+  return contactPhone(digits ? "+1" + digits : value);
 }
 export function cardInput(input, enclosure = false) {
   const card = {

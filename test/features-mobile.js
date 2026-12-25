@@ -439,9 +439,12 @@ try {
   await click(h.page, "＋ Add adult or child");
   await h.page.getByLabel("First name", { exact: true }).fill("Casey");
   await h.page.getByLabel("Last name", { exact: true }).fill("Example");
-  await h.page
-    .getByLabel("Phone number (international)", { exact: true })
-    .fill("+15551234567");
+  const contactPhone = h.page.getByLabel("Phone number (international)", {
+    exact: true,
+  });
+  await contactPhone.fill("5551234567");
+  await contactPhone.blur();
+  assert.equal(await contactPhone.inputValue(), "(555) 123-4567");
   await h.page
     .getByLabel("Shared address (optional)", { exact: true })
     .fill("PO Box 12, Sample City, CA 90210");

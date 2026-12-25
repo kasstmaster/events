@@ -1,3 +1,15 @@
+export function usContactDigits(value) {
+  const compact = String(value || "").replace(/[\s().-]/g, "");
+  return /^(?:\+?1)?(\d{10})$/.exec(compact)?.[1] || "";
+}
+
+export function formatContactPhone(value = "") {
+  const digits = usContactDigits(value);
+  return digits
+    ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+    : value;
+}
+
 // Shared, conservative parsing: keep unfamiliar mailing formats intact in street.
 export function addressParts(address = {}) {
   if (
