@@ -1322,6 +1322,15 @@ try {
       .locator('.event-toolbar-row > [data-action="print"]')
       .waitFor({ state: "attached" });
     if (width === 390) {
+      // Exercise a number saved after this page loaded the Address Book.
+      const address = store.get("address", guestAddress.id, host.household);
+      store.put(
+        "address",
+        address.id,
+        host.household,
+        { ...address, phone: "(555) 010-0101" },
+        address.version,
+      );
       await page.locator('[data-action="share-details"]').click();
       const evite = page.getByRole("dialog", { name: "Invite", exact: true });
       assert.equal(await evite.locator(".qr, .share-link").count(), 0);
@@ -1356,8 +1365,8 @@ try {
         guest.id,
         true,
       );
-      await drafts.getByText("Household phone · (555) 010-0100").waitFor();
-      assert.match(sms, /^sms:5550100100\?body=/);
+      await drafts.getByText("Household phone · (555) 010-0101").waitFor();
+      assert.match(sms, /^sms:5550100101\?body=/);
       const message = decodeURIComponent(sms.split("body=")[1]);
       assert.match(message, /^Hi Casey Example,[\s\S]*Synthetic event/);
       assert.ok(message.includes(`RSVP: ${eviteURL}`));
@@ -1387,6 +1396,43 @@ try {
       );
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
+      const parent = store.put(
+        "guest",
+        "child-only-evite-contact",
+        host.household,
+        {
+          first: "Morgan",
+          last: "Sample",
+          suffix: "III",
+          phone: "+15550100199",
+        },
+      );
+      const children = ["Avery", "Taylor"].map((first) =>
+        store.put("guest", `evite-child-${first}`, host.household, {
+          first,
+          parent: parent.id,
+        }),
+      );
+      const childOnly = store.put("event", "child-only-evite", host.household, {
+        ...event,
+        title: "Child-only gathering",
+        invited: children.map(({ id }) => id),
+      });
+      const childEvite = await context.newPage();
+      await childEvite.goto(origin + "/?event=" + childOnly.id);
+      await childEvite.locator('[data-action="share-details"]').click();
+      await childEvite
+        .getByRole("button", { name: "Send Evite", exact: true })
+        .click();
+      await childEvite.getByText("RSVP contact for Avery and Taylor").waitFor();
+      const childSMS = await childEvite
+        .getByRole("link", { name: "Open text" })
+        .getAttribute("href");
+      assert.match(
+        decodeURIComponent(childSMS),
+        /^sms:\+15550100199\?body=Hello Sample family,\nAvery and Taylor are invited to Child-only gathering!/,
+      );
+      await childEvite.close();
       // Restore the individual contact used by the RSVP and child-edit scenarios.
       const contact = store.get("guest", guest.id, host.household);
       store.put(

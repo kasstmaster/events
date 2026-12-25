@@ -1,3 +1,5 @@
+import { usContactDigits } from "../../public/address-system.js";
+
 const array = (value) =>
   Array.isArray(value)
     ? value
@@ -94,19 +96,34 @@ export function convertAddressBook(userData, listId) {
       if (!parsed || key == null || seen.has(String(key))) continue;
       seen.add(String(key));
       const notes = String(item.details ?? item.notes ?? "");
-      const phoneLines = notes
-        .split(/\r?\n/)
-        .filter((line) => /^\s*(?:phone|tel)\s*:/i.test(line))
-        .map((line) =>
-          line.replace(/^\s*(?:phone|tel)\s*:\s*/i, "").replace(/[() .-]/g, ""),
-        );
+      const lines = notes.split(/\r?\n/);
+      const phoneLabel = /^\s*(?:phone|tel)\s*:\s*/i;
+      const phoneLines = lines
+        .filter((line) => phoneLabel.test(line))
+        .map((line) => line.replace(phoneLabel, ""));
+      const standalonePhones = [
+        ...new Set(lines.map(usContactDigits).filter(Boolean)),
+      ];
       const phone =
-        phoneLines.find((value) => /^\+[1-9][0-9]{7,14}$/.test(value)) || "";
+        phoneLines
+          .map((value) => {
+            const digits = usContactDigits(value);
+            const compact = value.replace(/[\s().-]/g, "");
+            return digits
+              ? "+1" + digits
+              : /^\+[1-9][0-9]{7,14}$/.test(compact)
+                ? compact
+                : "";
+          })
+          .find(Boolean) ||
+        (!phoneLines.length && standalonePhones.length === 1
+          ? "+1" + standalonePhones[0]
+          : "");
       people.push({
         id: String(key),
         ...parsed,
         phone,
-        ...(!phone && phoneLines.some(Boolean)
+        ...(!phone && (phoneLines.some(Boolean) || standalonePhones.length > 1)
           ? { phoneUnsupported: true }
           : {}),
       });
