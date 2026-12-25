@@ -42,6 +42,7 @@ import {
   addressLines,
   addressParts,
   householdGroups,
+  formatContactPhone,
 } from "/address-system.js";
 import {
   dateLabel,
@@ -2458,7 +2459,9 @@ function addressBookPerson(
 ) {
   return row({
     title: escape(fullName(person)),
-    meta: escape(person.deceased ? C("Deceased") : person.phone || ""),
+    meta: escape(
+      person.deceased ? C("Deceased") : formatContactPhone(person.phone),
+    ),
     symbol: person.parent ? "child" : "contacts",
     action,
     id: person.id,
@@ -3290,6 +3293,9 @@ function openEvite(event) {
   const guests = state.data.guests.filter(
     (guest) => householdIDs.has(guest.id) && !guest.parent && !guest.deceased,
   );
+  const householdPhones = new Map(
+    state.data.addresses.map(({ id, phone }) => [id, phone?.trim() || ""]),
+  );
   const link = state.shareURL;
   const details = [event.date && dateLabel(event.date), event.time]
     .filter(Boolean)
@@ -3324,7 +3330,9 @@ function openEvite(event) {
     <ul class="browse-rows">${
       guests
         .map((guest) => {
-          const savedPhone = guest.phone?.trim() || "";
+          const contactPhone = guest.phone?.trim();
+          const householdPhone = householdPhones.get(guest.address);
+          const savedPhone = contactPhone || householdPhone || "";
           const dialNumber = savedPhone.replace(/[\s().-]/g, "");
           const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
           const householdID = householdIDs.get(guest.id);
@@ -3332,7 +3340,7 @@ function openEvite(event) {
             textable && householdID
               ? `sms:${dialNumber}${separator}body=${encodeURIComponent(messageFor(guest))}`
               : "";
-          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${escape(savedPhone)}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${draft ? ui`<div class="row"><a class="button" href="${escape(draft)}">${C("Open text")}</a></div>` : !householdID ? ui`<p>${C("Household ID unavailable.")}</p>` : ""}</li>`;
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${contactPhone ? "" : ui`${C("Household phone")} · `}${escape(formatContactPhone(savedPhone))}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${draft ? ui`<div class="row"><a class="button" href="${escape(draft)}">${C("Open text")}</a></div>` : !householdID ? ui`<p>${C("Household ID unavailable.")}</p>` : ""}</li>`;
         })
         .join("") || ui`<li>${C("No invitation recipients.")}</li>`
     }</ul>
@@ -6469,6 +6477,11 @@ function renderDefaultExample(view, config) {
     configureCopy(active);
   }
 }
+
+document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-contact-phone]"))
+    event.target.value = formatContactPhone(event.target.value);
+});
 
 document.addEventListener("change", (event) => {
   const form = event.target.closest('form[data-form="guest"]');

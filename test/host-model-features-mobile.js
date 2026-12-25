@@ -83,12 +83,17 @@ store.put(
   },
   household.version,
 );
+const guestAddress = store.put("address", "evite-household", host.household, {
+  label: "Casey Example household",
+  lines: "12 Example Lane",
+  phone: "(555) 010-0100",
+});
 const guest = store.put("guest", "test-recipient", host.household, {
   first: "Casey",
   last: "Example",
-  phone: "(555) 010-0100",
+  phone: "",
   suffix: "",
-  address: "",
+  address: guestAddress.id,
   foodPreferences: { allergens: ["citrus", "dairy"] },
 });
 const event = store.put("event", "test-event", host.household, {
@@ -1351,6 +1356,7 @@ try {
         guest.id,
         true,
       );
+      await drafts.getByText("Household phone · (555) 010-0100").waitFor();
       assert.match(sms, /^sms:5550100100\?body=/);
       const message = decodeURIComponent(sms.split("body=")[1]);
       assert.match(message, /^Hi Casey Example,[\s\S]*Synthetic event/);
@@ -1365,6 +1371,19 @@ try {
       );
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
+      // Restore the individual contact used by the RSVP and child-edit scenarios.
+      const contact = store.get("guest", guest.id, host.household);
+      store.put(
+        "guest",
+        guest.id,
+        host.household,
+        {
+          ...contact,
+          address: "",
+          phone: "+15550100100",
+        },
+        contact.version,
+      );
 
       await eventSettings
         .getByRole("button", { name: "Event Details", exact: true })

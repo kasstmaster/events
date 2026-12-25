@@ -778,7 +778,7 @@ try {
     syncJob.version,
   );
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
-  await p.getByText(/15551230000/).waitFor();
+  await p.getByText("(555) 123-0000", { exact: true }).waitFor();
   await p.getByText("Contacts synced.", { exact: true }).waitFor();
   assert.equal(
     await p

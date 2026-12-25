@@ -3,7 +3,7 @@ import { trackFamilyAddress } from "./family-history.js";
 import { id, text, fail } from "./model.js";
 import { foodPreferences } from "./food-preferences.js";
 import { addressInput, saveAddressDraft } from "./addresses.js";
-import { contactPhone } from "./features.js";
+import { addressBookPhone } from "./features.js";
 import { revokeUserSessions } from "./device-sessions.js";
 export function ensureHostRoster(store, household) {
   const existing = store.get(
@@ -141,7 +141,7 @@ export function saveHostRoster(store, session, input, version) {
         last: parent ? "" : text(value.last || "", 80),
         suffix: text(value.suffix || "", 30),
         relationship: text(value.relationship ?? old?.relationship ?? "", 40),
-        phone: parent ? "" : contactPhone(value.phone || ""),
+        phone: parent ? "" : addressBookPhone(value.phone || ""),
         parent,
         sharedAddress,
         ...(value.foodPreferences === undefined
