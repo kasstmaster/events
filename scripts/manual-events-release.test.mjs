@@ -215,7 +215,7 @@ test("AnyList driver uses the exact approved application release and existing se
     new URL("../.github/workflows/sync-meyer-anylist.yml", import.meta.url),
     "utf8",
   );
-  assert.match(workflow, /ref: 0c28beb72fa24ac6f1ac57d14e561355e0fa42bf/);
+  assert.match(workflow, /ref: eabcf359cf758cce11f9b0d6c2fdc3f12f71e2c1/);
   assert.match(
     workflow,
     new RegExp(`merge-base --is-ancestor ${RELEASE} HEAD`),

@@ -3272,12 +3272,7 @@ async function share(event = selectedEvent()) {
     state.shareURL = link;
     state.eviteRecipients = {
       event: event.id,
-      householdIDs: new Map(
-        prepared.recipients.map(({ guest, householdID }) => [
-          guest,
-          householdID,
-        ]),
-      ),
+      guests: prepared.recipients,
     };
     const qr = "/api/host/qr?event=" + encodeURIComponent(event.id);
     modal(
@@ -3302,13 +3297,7 @@ async function share(event = selectedEvent()) {
 }
 function openEvite(event) {
   const invited = new Set(event.invited);
-  const householdIDs = state.eviteRecipients.householdIDs;
-  const guests = state.data.guests.filter(
-    (guest) => householdIDs.has(guest.id) && !guest.parent && !guest.deceased,
-  );
-  const householdPhones = new Map(
-    state.data.addresses.map(({ id, phone }) => [id, phone?.trim() || ""]),
-  );
+  const guests = state.eviteRecipients.guests;
   const link = state.shareURL;
   const details = [event.date && dateLabel(event.date), event.time]
     .filter(Boolean)
@@ -3323,7 +3312,9 @@ function openEvite(event) {
     ]
       .filter(Boolean)
       .join("\n");
-  const body = invitationMessage(guests.every(({ id }) => invited.has(id)));
+  const body = invitationMessage(
+    guests.every(({ guest }) => invited.has(guest)),
+  );
   const separator =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
@@ -3332,8 +3323,8 @@ function openEvite(event) {
   const messageFor = (guest) =>
     [
       `Hi ${fullName(guest)},`,
-      invitationMessage(invited.has(guest.id)),
-      "Household ID: " + householdIDs.get(guest.id),
+      invitationMessage(invited.has(guest.guest)),
+      "Household ID: " + guest.householdID,
     ].join("\n");
   modal(
     C("Send Evite"),
@@ -3344,11 +3335,11 @@ function openEvite(event) {
       guests
         .map((guest) => {
           const contactPhone = guest.phone?.trim();
-          const householdPhone = householdPhones.get(guest.address);
+          const householdPhone = guest.householdPhone?.trim();
           const savedPhone = contactPhone || householdPhone || "";
           const dialNumber = savedPhone.replace(/[\s().-]/g, "");
           const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
-          const householdID = householdIDs.get(guest.id);
+          const { householdID } = guest;
           const message = householdID ? messageFor(guest) : "";
           const draft =
             textable && message

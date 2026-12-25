@@ -451,8 +451,15 @@ export async function publicInvitationsAPI(ctx) {
             g.id,
             short,
           );
+          const address =
+            g.address && store.get("address", g.address, session.household);
           return {
             guest: g.id,
+            first: g.first,
+            last: g.last,
+            suffix: g.suffix,
+            phone: g.phone || "",
+            householdPhone: address?.phone || "",
             householdID: short ? record.shortCode || "" : record.code,
           };
         });

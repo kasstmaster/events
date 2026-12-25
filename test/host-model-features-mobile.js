@@ -1322,6 +1322,15 @@ try {
       .locator('.event-toolbar-row > [data-action="print"]')
       .waitFor({ state: "attached" });
     if (width === 390) {
+      // Exercise a number saved after this page loaded the Address Book.
+      const address = store.get("address", guestAddress.id, host.household);
+      store.put(
+        "address",
+        address.id,
+        host.household,
+        { ...address, phone: "(555) 010-0101" },
+        address.version,
+      );
       await page.locator('[data-action="share-details"]').click();
       const evite = page.getByRole("dialog", { name: "Invite", exact: true });
       assert.equal(await evite.locator(".qr, .share-link").count(), 0);
@@ -1356,8 +1365,8 @@ try {
         guest.id,
         true,
       );
-      await drafts.getByText("Household phone · (555) 010-0100").waitFor();
-      assert.match(sms, /^sms:5550100100\?body=/);
+      await drafts.getByText("Household phone · (555) 010-0101").waitFor();
+      assert.match(sms, /^sms:5550100101\?body=/);
       const message = decodeURIComponent(sms.split("body=")[1]);
       assert.match(message, /^Hi Casey Example,[\s\S]*Synthetic event/);
       assert.ok(message.includes(`RSVP: ${eviteURL}`));

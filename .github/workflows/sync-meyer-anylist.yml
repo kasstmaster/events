@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 0c28beb72fa24ac6f1ac57d14e561355e0fa42bf
+          ref: eabcf359cf758cce11f9b0d6c2fdc3f12f71e2c1
           fetch-depth: 0
           persist-credentials: false
       - name: Verify the adapter descends from the approved application
