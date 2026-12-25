@@ -1,6 +1,6 @@
 import { addressParts, addressLines } from "../public/address-system.js";
 import { text, id, fail } from "./model.js";
-import { contactPhone } from "./features.js";
+import { addressBookPhone } from "./features.js";
 export function addressInput(input, existing = {}) {
   const keys = ["street", "city", "state", "zip"];
   const legacyEdit =
@@ -29,7 +29,7 @@ export function addressInput(input, existing = {}) {
       ? text(addressLines(parts), 500)
       : text(input.lines ?? existing.lines ?? "", 500),
     notes: text(input.notes ?? existing.notes ?? "", 20000),
-    phone: contactPhone(input.phone ?? existing.phone ?? ""),
+    phone: addressBookPhone(input.phone ?? existing.phone ?? ""),
   };
 }
 

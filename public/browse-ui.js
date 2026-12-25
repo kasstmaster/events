@@ -1,3 +1,4 @@
+import { formatContactPhone } from "./address-system.js";
 import { ui, C, H } from "./ui-runtime.js";
 import { icon, removalSymbol } from "./icons.js";
 export const sections = [
@@ -53,7 +54,7 @@ export function contactIdentityFields(
   const name = (key) =>
     prefix ? prefix + key[0].toUpperCase() + key.slice(1) : key;
   const hidden = person.parent ? "hidden" : "";
-  return ui`<div class="form-grid">${field(H("First name"), name("first"), person.first || "", "text", 'required maxlength="80"')}<span data-guest-surname data-personal-last ${hidden}>${field(H("Last name"), name("last"), person.last || "", "text", `${requireLast && !person.parent ? "required" : ""} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), name("suffix"), person.suffix || "", "text", 'maxlength="30"')}<span data-personal-phone ${prefix ? hidden : ""}>${field(H("Phone number (international)"), name("phone"), person.phone || "", "tel", 'placeholder="+15551234567" maxlength="30"')}</span>`;
+  return ui`<div class="form-grid">${field(H("First name"), name("first"), person.first || "", "text", 'required maxlength="80"')}<span data-guest-surname data-personal-last ${hidden}>${field(H("Last name"), name("last"), person.last || "", "text", `${requireLast && !person.parent ? "required" : ""} maxlength="80"`)}</span></div>${field(H("Suffix (optional)"), name("suffix"), person.suffix || "", "text", 'maxlength="30"')}<span data-personal-phone ${prefix ? hidden : ""}>${field(H("Phone number (international)"), name("phone"), formatContactPhone(person.phone), "tel", 'placeholder="(555) 123-4567" maxlength="30" data-contact-phone')}</span>`;
 }
 export function temporaryActions(
   actions,
