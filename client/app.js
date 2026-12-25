@@ -3284,8 +3284,7 @@ async function share(event = selectedEvent()) {
     ui`<p>${escape(state.data.household.name)}</p><img class="qr" src="/api/host/qr" alt="Household sign-in QR code"><p class="share-link">${escape(link)}</p><div class="row">${button("copy-link", H("Copy link"))}${button("native-share", H("Share link"))}<a class="button secondary" href="/api/host/qr" download="household-qr.svg">Download QR</a><a class="button secondary" href="${escape(link)}" target="_blank" rel="noopener">Open guest page</a></div><p class="small muted">Your link stays the same when you add events or change your design. A new web address is used after activation. Existing /h/ links always keep working. Guests sign in with their names and address invite code.</p>`,
   );
 }
-let eviteDraft;
-function openEvite(event, website = false, warningAccepted = false) {
+function openEvite(event) {
   const invited = new Set(event.invited);
   const householdIDs = state.eviteRecipients.householdIDs;
   const guests = state.data.guests.filter(
@@ -3306,136 +3305,40 @@ function openEvite(event, website = false, warningAccepted = false) {
       .filter(Boolean)
       .join("\n");
   const body = invitationMessage(guests.every(({ id }) => invited.has(id)));
+  const separator =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+      ? "&"
+      : "?";
   const messageFor = (guest) =>
     [
       `Hi ${fullName(guest)},`,
       invitationMessage(invited.has(guest.id)),
       "Household ID: " + householdIDs.get(guest.id),
     ].join("\n");
-  const draft = {
-    warningAccepted,
-    artwork: null,
-    canShare: false,
-    pending: null,
-  };
-  eviteDraft = draft;
   modal(
     C("Send Evite"),
     ui`
-    <img class="evite-artwork" data-evite-preview hidden alt="${H("Invitation image")}">
-    <div class="row">${button("evite-image-design", H(website ? "Use invitation template" : "Use website design"), `data-id="${escape(event.id)}" data-website="${!website}"`)}${button("evite-edit-invitation", H("Edit invitation"), `data-id="${escape(event.id)}" data-website="${website}"`)}</div>
     <p class="evite-message">${escape(body)}</p>
-    <p>${C("Choose a guest’s Evite, then select that guest in Messages.")}</p>
-    <section class="panel" data-evite-privacy hidden>${eventContainerTitle("Check the recipient")}<p>${C("Each Evite image includes the guest’s name and Household ID. Check that you selected the right guest and send the image only to that person.")}</p><div class="row">${button("evite-privacy-confirm", H("Continue"))}${button("evite-privacy-cancel", H("Cancel sharing"))}</div></section>
+    <p>${C("Open an individual draft for each recipient, then send it in Messages.")}</p>
     <ul class="browse-rows">${
       guests
         .map((guest) => {
-          const name = fullName(guest);
+          const savedPhone = guest.phone?.trim() || "";
+          const dialNumber = savedPhone.replace(/[\s().-]/g, "");
+          const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
           const householdID = householdIDs.get(guest.id);
-          return ui`<li class="browse-row"><div class="grow"><strong>${escape(name)}</strong>${guest.phone ? ui`<p>${escape(guest.phone)}</p>` : ""}</div>${householdID ? ui`<div class="row" data-evite-message="${escape(messageFor(guest))}" data-evite-name="${escape(name)}" data-evite-household="${escape(householdID)}"></div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
+          const draft =
+            textable && householdID
+              ? `sms:${dialNumber}${separator}body=${encodeURIComponent(messageFor(guest))}`
+              : "";
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${escape(savedPhone)}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${draft ? ui`<div class="row"><a class="button" href="${escape(draft)}">${C("Open text")}</a></div>` : !householdID ? ui`<p>${C("Household ID unavailable.")}</p>` : ""}</li>`;
         })
         .join("") || ui`<li>${C("No invitation recipients.")}</li>`
     }</ul>
-    <div data-evite-image-actions></div>
     <div class="row">${button("close", H("Cancel"))}</div>
   `,
   );
-  const controls = document.querySelector("[data-evite-image-actions]");
-  prepareEviteImage(event, website)
-    .then(async (file) => {
-      if (!controls.isConnected) return;
-      const preview = document.querySelector("[data-evite-preview]");
-      preview.src = await readImageData(file);
-      await preview.decode();
-      if (!controls.isConnected) return;
-      draft.artwork = preview;
-      draft.canShare = Boolean(
-        navigator.share && navigator.canShare?.({ files: [file] }),
-      );
-      preview.hidden = false;
-      for (const row of controls
-        .closest("#editor")
-        .querySelectorAll("[data-evite-household]"))
-        row.innerHTML = button(
-          "share-evite-image",
-          H(
-            draft.canShare
-              ? "Share Evite with image"
-              : "Download invitation image",
-          ),
-        );
-      if (!draft.canShare)
-        controls.textContent = C(
-          "Download the personalized image and attach it in Messages.",
-        );
-    })
-    .catch(() => {
-      if (controls.isConnected)
-        controls.textContent = C("Invitation image could not be prepared.");
-    });
-}
-async function deliverEvite(row) {
-  if (!row?.isConnected || !eviteDraft?.artwork) return;
-  const { artwork, canShare } = eviteDraft;
-  const { eviteName, eviteHousehold, eviteMessage } = row.dataset;
-  if (!eviteName || !eviteHousehold) return;
-  const canvas = document.createElement("canvas");
-  const width = artwork.naturalWidth;
-  const height = artwork.naturalHeight;
-  const size = Math.max(18, Math.round(width / 25));
-  canvas.width = width;
-  canvas.height = height + size * 4;
-  const context = canvas.getContext("2d");
-  context.drawImage(artwork, 0, 0);
-  context.fillStyle = "#fff";
-  context.fillRect(0, height, width, size * 4);
-  context.fillStyle = "#151719";
-  context.font = `600 ${size}px system-ui`;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(
-    `For ${eviteName}`,
-    width / 2,
-    height + size * 1.3,
-    width * 0.9,
-  );
-  context.fillText(
-    `Household ID: ${eviteHousehold}`,
-    width / 2,
-    height + size * 2.7,
-    width * 0.9,
-  );
-  // Encode synchronously to preserve the click activation required by the share sheet.
-  const png = canvas.toDataURL("image/png");
-  const file = new File(
-    [
-      Uint8Array.from(atob(png.split(",")[1]), (character) =>
-        character.charCodeAt(0),
-      ),
-    ],
-    "Invitation.png",
-    { type: "image/png" },
-  );
-  if (canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], text: eviteMessage });
-      return;
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      if (error.name !== "NotAllowedError" && error.name !== "TypeError")
-        throw error;
-    }
-  }
-  const download = document.createElement("a");
-  download.href = png;
-  download.download = file.name;
-  download.click();
-}
-
-async function prepareEviteImage(event, website) {
-  const editor = await ensureTools();
-  const image = await editor.invitationImage(event, website);
-  return new File([image], "Invitation.png", { type: "image/png" });
 }
 
 async function fileData(input) {
@@ -5498,27 +5401,6 @@ async function runAction(target) {
       await share();
       return;
     }
-    if (action === "evite-image-design" || action === "evite-edit-invitation") {
-      const event = state.data.events.find(({ id }) => id === key);
-      if (
-        event &&
-        state.session.role === "host" &&
-        !state.preview &&
-        target.closest("#editor[open]")
-      ) {
-        const website = target.dataset.website === "true";
-        if (action === "evite-image-design")
-          openEvite(event, website, eviteDraft?.warningAccepted);
-        else {
-          const editor = await ensureTools();
-          if (target.isConnected) {
-            await editor.editInvitation(event, website);
-            closeModal();
-          }
-        }
-      }
-      return;
-    }
     if (action === "send-evite") {
       const event = state.data.events.find(({ id }) => id === key);
       if (
@@ -5529,36 +5411,6 @@ async function runAction(target) {
         !state.preview
       )
         openEvite(event);
-      return;
-    }
-    if (action === "share-evite-image") {
-      const row = target.closest("[data-evite-message]");
-      const warning = row
-        ?.closest("#editor[open]")
-        ?.querySelector("[data-evite-privacy]");
-      if (!warning || !eviteDraft) return;
-      if (eviteDraft.warningAccepted) await deliverEvite(row);
-      else {
-        eviteDraft.pending = { row, target };
-        warning.hidden = false;
-        warning.querySelector("button")?.focus();
-      }
-      return;
-    }
-    if (
-      action === "evite-privacy-confirm" ||
-      action === "evite-privacy-cancel"
-    ) {
-      const warning = target.closest("[data-evite-privacy]");
-      const pending = eviteDraft?.pending;
-      if (!warning || !pending) return;
-      warning.hidden = true;
-      eviteDraft.pending = null;
-      pending.target.focus();
-      if (action === "evite-privacy-confirm") {
-        eviteDraft.warningAccepted = true;
-        await deliverEvite(pending.row);
-      }
       return;
     }
     if (action === "copy-link") {

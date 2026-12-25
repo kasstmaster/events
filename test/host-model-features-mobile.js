@@ -1325,6 +1325,7 @@ try {
         exact: true,
       });
       await previewLink.waitFor();
+      const eviteURL = await previewLink.getAttribute("href");
       const inviteActions = evite.locator(".invite-dialog-actions");
       const actionWidths = await inviteActions
         .locator("button, a")
@@ -1334,33 +1335,6 @@ try {
       assert.ok(
         actionWidths.every((value) => Math.abs(value - actionWidths[0]) < 1),
       );
-      await page.evaluate(() => {
-        window.eviteTest = { shares: [], labels: [], supported: true };
-        const fillText = CanvasRenderingContext2D.prototype.fillText;
-        CanvasRenderingContext2D.prototype.fillText = function (
-          label,
-          ...args
-        ) {
-          window.eviteTest.labels.push(label);
-          return fillText.call(this, label, ...args);
-        };
-        Object.defineProperty(navigator, "canShare", {
-          configurable: true,
-          value: () => window.eviteTest.supported,
-        });
-        Object.defineProperty(navigator, "share", {
-          configurable: true,
-          value: async ({ text, files }) => {
-            const image = await createImageBitmap(files[0]);
-            window.eviteTest.shares.push({
-              text,
-              fileCount: files.length,
-              height: image.height,
-            });
-            image.close();
-          },
-        });
-      });
       await evite
         .getByRole("button", { name: "Send Evite", exact: true })
         .click();
@@ -1368,83 +1342,27 @@ try {
         name: "Send Evite",
         exact: true,
       });
-      const shareImage = drafts.getByRole("button", {
-        name: "Share Evite with image",
-      });
-      const warning = drafts.getByText(/Each Evite image includes the guest/);
-      assert.equal(
-        await drafts.getByRole("button", { name: "Copy message" }).count(),
-        0,
-      );
-      assert.equal(
-        await drafts.getByRole("link", { name: "Open text" }).count(),
-        0,
-      );
-      await shareImage.click();
-      await warning.waitFor();
-      await drafts.getByRole("button", { name: "Cancel sharing" }).click();
-      assert.equal(
-        await page.evaluate(() => window.eviteTest.shares.length),
-        0,
-      );
-      await shareImage.click();
-      await drafts
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await page.waitForFunction(() => window.eviteTest.shares.length === 1);
+      const sms = await drafts
+        .getByRole("link", { name: "Open text" })
+        .getAttribute("href");
       const { shortCode: eviteID } = recipientHouseholdID(
         store,
         host.household,
         guest.id,
         true,
       );
-      const {
-        shares: [shared],
-        labels,
-      } = await page.evaluate(() => window.eviteTest);
-      assert.equal(shared.fileCount, 1);
-      assert.match(
-        shared.text,
-        /Hi Casey Example,[\s\S]*Synthetic event[\s\S]*RSVP:/,
+      assert.match(sms, /^sms:5550100100\?body=/);
+      const message = decodeURIComponent(sms.split("body=")[1]);
+      assert.match(message, /^Hi Casey Example,[\s\S]*Synthetic event/);
+      assert.ok(message.includes(`RSVP: ${eviteURL}`));
+      assert.ok(message.includes(`Household ID: ${eviteID}`));
+      assert.equal(await drafts.getByRole("img").count(), 0);
+      assert.equal(
+        await drafts
+          .getByRole("button", { name: "Share Evite with image" })
+          .count(),
+        0,
       );
-      assert.ok(shared.text.includes(`Household ID: ${eviteID}`));
-      assert.deepEqual(labels.slice(-2), [
-        "For Casey Example",
-        `Household ID: ${eviteID}`,
-      ]);
-      assert.equal(await warning.isVisible(), false);
-      const artwork = drafts.getByRole("img", { name: "Invitation image" });
-      assert.ok(
-        shared.height >
-          (await artwork.evaluate((image) => image.naturalHeight)),
-      );
-      await page.evaluate(() => {
-        window.eviteTest.supported = false;
-      });
-      await drafts
-        .getByRole("button", { name: "Edit invitation", exact: true })
-        .waitFor();
-      await drafts
-        .getByRole("button", { name: "Use website design", exact: true })
-        .click();
-      await drafts
-        .getByRole("button", { name: "Use invitation template", exact: true })
-        .waitFor();
-      const websiteArtwork = drafts.getByRole("img", {
-        name: "Invitation image",
-      });
-      await websiteArtwork.waitFor();
-      await websiteArtwork.evaluate((image) => image.decode());
-      const downloaded = page.waitForEvent("download");
-      await drafts
-        .getByRole("button", { name: "Download invitation image" })
-        .click();
-      assert.equal((await downloaded).suggestedFilename(), "Invitation.png");
-      assert.deepEqual(
-        await page.evaluate(() => window.eviteTest.labels.slice(-2)),
-        ["For Casey Example", `Household ID: ${eviteID}`],
-      );
-
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
 
