@@ -44,6 +44,11 @@ test("a parent can RSVP for a child-only invitation without attending", async (t
     prepare.body.recipients.map(({ guest }) => guest),
     [parent.id],
   );
+  assert.equal(prepare.body.recipients[0].invited, false);
+  assert.deepEqual(
+    prepare.body.recipients[0].children.map(({ first }) => first),
+    ["Child"],
+  );
   const path = `/api/public/events/${prepare.body.reference}`;
   const access = await f.request(path + "/access", {
     method: "POST",

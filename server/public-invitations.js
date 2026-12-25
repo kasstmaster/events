@@ -441,6 +441,14 @@ export async function publicInvitationsAPI(ctx) {
         session.household,
         event.id,
       );
+      const invited = new Set(event.invited);
+      const childrenByAdult = new Map();
+      for (const child of store.list("guest", session.household)) {
+        if (!child.parent || child.deceased || !invited.has(child.id)) continue;
+        const children = childrenByAdult.get(child.parent) || [];
+        children.push({ first: child.first, suffix: child.suffix });
+        childrenByAdult.set(child.parent, children);
+      }
       const recipients = store
         .eventRSVPAdults(event, session.household)
         .map((g) => {
@@ -455,6 +463,8 @@ export async function publicInvitationsAPI(ctx) {
             g.address && store.get("address", g.address, session.household);
           return {
             guest: g.id,
+            invited: invited.has(g.id),
+            children: childrenByAdult.get(g.id) || [],
             first: g.first,
             last: g.last,
             suffix: g.suffix,
