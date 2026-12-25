@@ -1362,6 +1362,22 @@ try {
       assert.match(message, /^Hi Casey Example,[\s\S]*Synthetic event/);
       assert.ok(message.includes(`RSVP: ${eviteURL}`));
       assert.ok(message.includes(`Household ID: ${eviteID}`));
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text) => {
+              window.copiedEvite = text;
+            },
+          },
+        });
+      });
+      await drafts
+        .getByRole("button", { name: "Copy text", exact: true })
+        .click();
+      await page.getByText("Evite text copied.", { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => window.copiedEvite), message);
+
       assert.equal(await drafts.getByRole("img").count(), 0);
       assert.equal(
         await drafts
