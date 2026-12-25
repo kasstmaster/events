@@ -348,7 +348,7 @@ test("AnyList protobuf adapter reads categories and designated children without 
               {
                 identifier: "adult",
                 name: "Casey Example Jr.",
-                details: "Riley\nJordan Example",
+                details: "Phone: (555) 123-4567\nRiley\nJordan Example",
                 categoryAssignments: [
                   { categoryId: "c", categoryGroupId: "g" },
                 ],
@@ -381,6 +381,7 @@ test("AnyList protobuf adapter reads categories and designated children without 
   assert.equal(result.length, 1);
   assert.equal(result[0].people.length, 3);
   assert.equal(result[0].people[0].suffix, "Jr.");
+  assert.equal(result[0].people[0].phone, "+15551234567");
   assert.equal(result[0].people[1].parentId, "adult");
   assert.equal(result[0].people[1].last, "Example");
 });
