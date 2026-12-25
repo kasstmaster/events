@@ -3910,11 +3910,6 @@ form[data-form="event"]:has([data-template-save-confirm]) > .editor-actions {
   width: 100%;
   font-weight: 700;
 }
-.evite-artwork {
-  max-width: 100%;
-  max-height: 240px;
-  object-fit: contain;
-}
 .evite-message {
   white-space: pre-wrap;
 }
