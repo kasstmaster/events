@@ -1051,8 +1051,8 @@ export function featureTools(ctx) {
       throw new Error("Invitation artwork could not be loaded.");
     return fileData({ files: [await response.blob()] });
   }
-  async function websiteInvitation(event, includeQR) {
-    const card = websiteInvitationCard(event, { includeQR });
+  async function websiteInvitation(event) {
+    const card = websiteInvitationCard(event);
     const artwork = card.elements.find(({ field }) => field === "image");
     const [background, image] = await Promise.all([
       inlineInvitationArtwork(card.background),
@@ -1062,12 +1062,7 @@ export function featureTools(ctx) {
     if (artwork) artwork.image = image;
     return card;
   }
-  async function eventInvitationCard(
-    event,
-    shared = false,
-    website = false,
-    includeQR = true,
-  ) {
+  async function eventInvitationCard(event, shared = false, website = false) {
     const templateKey = website ? "website-design" : event.template || "";
     const records = await api("/api/host/cards");
     const saved = records.findLast(
@@ -1081,7 +1076,7 @@ export function featureTools(ctx) {
     if (website)
       return {
         card: {
-          ...(await websiteInvitation(event, includeQR)),
+          ...(await websiteInvitation(event)),
           sourceTemplate: templateKey,
         },
         source: false,
@@ -1113,24 +1108,6 @@ export function featureTools(ctx) {
     async editInvitation(event, website = false) {
       const { card, source } = await eventInvitationCard(event, true, website);
       await cardEditor(card, source);
-    },
-    async invitationImage(event, website = false) {
-      const card = normalizeCard(
-        (await eventInvitationCard(event, true, website, false)).card,
-      );
-      return cardPNG(
-        renderCard(
-          {
-            ...card,
-            includeQR: false,
-            elements: card.elements.filter(
-              (field) => !field.field.startsWith("recipient."),
-            ),
-          },
-          { event, household: { name: state.data.household.name } },
-        ),
-        card,
-      );
     },
     cleanupPanel: () =>
       (state.data.deletions || []).length
