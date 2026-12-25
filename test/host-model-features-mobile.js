@@ -85,6 +85,7 @@ store.put(
 );
 const guestAddress = store.put("address", "evite-household", host.household, {
   label: "Casey Example household",
+  lines: "12 Example Lane",
   phone: "(555) 010-0100",
 });
 const guest = store.put("guest", "test-recipient", host.household, {
@@ -1370,6 +1371,19 @@ try {
       );
       await drafts.getByRole("button", { name: "Cancel", exact: true }).click();
       await drafts.waitFor({ state: "hidden" });
+      // Restore the individual contact used by the RSVP and child-edit scenarios.
+      const contact = store.get("guest", guest.id, host.household);
+      store.put(
+        "guest",
+        guest.id,
+        host.household,
+        {
+          ...contact,
+          address: "",
+          phone: "+15550100100",
+        },
+        contact.version,
+      );
 
       await eventSettings
         .getByRole("button", { name: "Event Details", exact: true })
