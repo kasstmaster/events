@@ -1,3 +1,5 @@
+import { dateLabel } from "./event-information.js";
+import { roleDefaults } from "./ui-system.js";
 import { escapeMarkup as escapeCard } from "./ui-runtime.js";
 export const cardKinds = ["invitation", "thank-you", "holiday"];
 export const cardFieldLabels = {
@@ -161,6 +163,135 @@ export function newCard(name = "Untitled card") {
         align: "left",
       },
     ],
+  };
+}
+
+function invitationInformation(runs) {
+  return (runs || [])
+    .map(({ text, columns }) =>
+      columns
+        ? "\n" + columns.map(invitationInformation).join("\n") + "\n"
+        : text || "",
+    )
+    .join("");
+}
+
+export function websiteInvitationCard(event, { includeQR = true } = {}) {
+  const design = { ...roleDefaults, ...event.design, ...event.ui?.design };
+  const width = 760;
+  const innerWidth = 664;
+  const elements = [];
+  const color = design.textColor;
+  let y = 48;
+  const addText = (id, value, fontSize, font, bold = false) => {
+    if (!value) return;
+    font = cardFonts.includes(font) ? font : "system-ui";
+    const lines = cardTextLines(value, innerWidth, fontSize);
+    let chunk = [];
+    let length = 0;
+    const addChunk = () => {
+      const height = Math.ceil(chunk.length * fontSize * 1.3);
+      elements.push({
+        id: id + "-" + elements.length,
+        field: "text",
+        text: chunk.join("\n"),
+        x: width / 2,
+        y,
+        width: innerWidth,
+        height,
+        font,
+        fontSize,
+        color,
+        bold,
+        align: "center",
+      });
+      y += height;
+      chunk = [];
+      length = 0;
+    };
+    for (const line of lines) {
+      if (length + line.length + 1 > 2900) addChunk();
+      chunk.push(line);
+      length += line.length + 1;
+    }
+    if (chunk.length) addChunk();
+    y += 18;
+  };
+  if (event.icon) {
+    const size = Math.min(360, Math.max(80, design.eventImageSize));
+    elements.push({
+      id: "artwork",
+      field: "image",
+      image: event.icon,
+      x: (width - size) / 2,
+      y,
+      width: size,
+      height: size,
+      font: "system-ui",
+      fontSize: 18,
+      color,
+      align: "left",
+    });
+    y += size + 24;
+  }
+  if (design.eventTitleVisibility !== "hide")
+    addText(
+      "title",
+      event.title,
+      Math.min(72, Math.max(28, design.titleSize)),
+      design.titleFont,
+      true,
+    );
+  const detailSize = Math.min(30, Math.max(18, design.textSize));
+  addText(
+    "when",
+    ["When", dateLabel(event.date), event.time].filter(Boolean).join("\n"),
+    detailSize,
+    design.textFont,
+  );
+  if (event.location || event.address)
+    addText(
+      "where",
+      ["Where", event.location, event.address].filter(Boolean).join("\n"),
+      detailSize,
+      design.textFont,
+    );
+  if (event.deadline)
+    addText(
+      "deadline",
+      "RSVP by " + dateLabel(event.deadline),
+      detailSize,
+      design.textFont,
+    );
+  addText(
+    "information",
+    invitationInformation(event.information).trim(),
+    detailSize,
+    design.textFont,
+  );
+  if (includeQR) {
+    elements.push({
+      ...newCard().elements.find(({ field }) => field === "qr"),
+      x: 290,
+      y,
+    });
+    y += 180;
+  }
+  const height = Math.max(600, Math.ceil(y + 30));
+  if (height > 2400)
+    throw new Error(
+      "The Information text is too long for a single invitation card.",
+    );
+  return {
+    name: event.title,
+    kind: "invitation",
+    event: event.id,
+    width,
+    height,
+    color: design.container,
+    background: design.containerImage,
+    includeQR,
+    elements,
   };
 }
 

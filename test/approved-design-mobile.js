@@ -27,12 +27,12 @@ const event = store.put("event", "design-event", host.household, {
   date: "2027-01-12",
   time: "Two O'Clock",
   address: "Synthetic venue",
-  deadline: "",
+  deadline: "2027-01-01",
   invited: [],
   menu: [],
   registries: [],
   information: [],
-  design: {},
+  design: { descriptionColor: "#614223", sectionTitleColor: "#16572a" },
 });
 const baselineAssets = new Map();
 const servers = [3230, 3231].map((port, index) => {
@@ -191,6 +191,58 @@ try {
     });
     const hideChrome =
       "#app > .top-shell, #app > .toolbar, .event-role-preview-control { visibility: hidden }";
+    const detailLabels = ".event-meta > div > b, .event-deadline > b";
+    const detailTypography = await updatedHome.evaluate((selector) => {
+      const properties = [
+        "font-family",
+        "font-size",
+        "font-style",
+        "font-weight",
+        "letter-spacing",
+        "text-transform",
+        "text-shadow",
+        "-webkit-text-stroke",
+      ];
+      const heading = getComputedStyle(
+        document.querySelector("#main h2.event-container-title"),
+      );
+      return {
+        heading: properties.map((property) =>
+          heading.getPropertyValue(property),
+        ),
+        headingColor: heading.color,
+        properties,
+        labels: [...document.querySelectorAll(selector)].map((label) => {
+          const style = getComputedStyle(label);
+          return {
+            values: properties.map((property) =>
+              style.getPropertyValue(property),
+            ),
+            color: style.color,
+          };
+        }),
+      };
+    }, detailLabels);
+    assert.equal(detailTypography.labels.length, 3);
+    for (const label of detailTypography.labels) {
+      assert.deepEqual(label.values, detailTypography.heading);
+      assert.notEqual(label.color, detailTypography.headingColor);
+    }
+    // Normalize the intentional typography change in the baseline only.
+    await baselineSizing.evaluate(
+      (style, { selector, declarations }) => {
+        style.textContent += `body #app :is(${selector}) { ${declarations} }`;
+      },
+      {
+        selector: detailLabels,
+        declarations: detailTypography.properties
+          .map(
+            (property, index) =>
+              `${property}: ${detailTypography.heading[index]} !important;`,
+          )
+          .join(""),
+      },
+    );
     await compare("Event introduction", ".event-hero", hideChrome);
     await updatedHome.locator('.toolbar [data-icon="rsvp"]').waitFor();
     assert.equal(
