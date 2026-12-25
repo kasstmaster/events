@@ -82,7 +82,12 @@ export function pageHeader({
 } = {}) {
   const guest = guestEventToolbar(event, role);
   const name = event?.invitingHousehold?.name || householdName;
-  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""} ${guest ? "guest-event-toolbar" : ""}"><div class="top-primary">${showBrand ? ui`<a class="brand" href="/" data-action="home">gather<span>＊</span></a>` : ""}${guest ? ui`<strong class="event-household-name">${escape(name)}</strong>` : event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
+  const household = ui`<strong class="event-household-name">${escape(name)}</strong>`;
+  const guestHeading =
+    guest && event.totals
+      ? ui`<div class="event-summary guest-event-heading" role="group" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:3">${eventTotal(event.totals.attending, "Attending")}${household}${eventTotal(event.totals.invited, "Invited")}</div></div>`
+      : household;
+  return ui`<header class="top-shell no-print ${event ? "event-toolbar" : ""} ${guest ? "guest-event-toolbar" : ""}"><div class="top-primary">${showBrand ? ui`<a class="brand" href="/" data-action="home">gather<span>＊</span></a>` : ""}${guest ? guestHeading : event ? eventSummary(event, role) : ""}<div id="top-navigation">${navigation}</div></div><div id="appearance-toolbar"></div></header>`;
 }
 
 export function pageToolbarExtras(
@@ -190,6 +195,10 @@ export function pageToolbar(
   ]);
 }
 
+function eventTotal(value, label) {
+  return ui`<div data-event-total="${label.toLowerCase().replaceAll(" ", "-")}"><strong>${value}</strong><span>${H(label)}</span></div>`;
+}
+
 function eventSummary(event, role) {
   const host = role === "host" && !event.invitingHousehold;
   const items = host
@@ -200,12 +209,6 @@ function eventSummary(event, role) {
         [event.totals.noResponse || 0, "No response"],
       ]
     : [
-        ...(event.totals
-          ? [
-              [event.totals.attending, "Attending"],
-              [event.totals.invited, "Invited"],
-            ]
-          : []),
         ...(event.menu.some((item) => item.kind === "potluck")
           ? [
               [
@@ -227,7 +230,7 @@ function eventSummary(event, role) {
           : []),
       ];
   if (!items.length) return "";
-  return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => `<div data-event-total="${label.toLowerCase().replaceAll(" ", "-")}"><strong>${value}</strong><span>${H(label)}</span></div>`).join("")}</div></div>`;
+  return `<div class="event-summary no-print" role="group" tabindex="0" aria-label="${H("Event summary")}"><div class="totals" style="--summary-items:${items.length}">${items.map(([value, label]) => eventTotal(value, label)).join("")}</div></div>`;
 }
 
 function orderedInvitations(events) {

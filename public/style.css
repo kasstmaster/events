@@ -1541,6 +1541,22 @@ body .browse-menu [aria-checked="true"] {
   overflow-wrap: anywhere;
   text-align: center;
 }
+.guest-event-toolbar .guest-event-heading {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.guest-event-heading .totals {
+  align-items: center;
+}
+.guest-event-heading .totals > .event-household-name {
+  grid-column: 2;
+}
+.guest-event-toolbar
+  .guest-event-heading
+  + #top-navigation:has(:is(button, a)) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
 .guest-event-toolbar #top-navigation {
   grid-column: 3;
   grid-row: 1;
@@ -1586,9 +1602,6 @@ body .browse-menu [aria-checked="true"] {
   max-width: 100%;
   font-size: min(3.8vw, var(--toolbar-label-size));
 }
-.guest-event-bottom-toolbar [data-event-total="attending"] {
-  grid-column: 2;
-}
 .guest-event-bottom-toolbar [data-event-total="items-needed"] {
   grid-column: 3;
 }
@@ -1612,10 +1625,6 @@ body .browse-menu [aria-checked="true"] {
 }
 .guest-event-bottom-toolbar > [data-action="share-details"] {
   grid-column: 7;
-}
-.guest-event-bottom-toolbar [data-event-total="invited"] {
-  grid-column: 7;
-  justify-self: end;
 }
 .guest-event-bottom-toolbar
   > :is([data-action="home"], [data-action="exit-preview"]) {

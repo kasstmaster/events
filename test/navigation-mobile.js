@@ -1451,7 +1451,7 @@ try {
     "Host cannot edit shared interface wording",
   );
   await footer(g, ["Home", "Print", "RSVP", "Sign Out"]);
-  assert.equal(await g.locator(".event-summary").count(), 1);
+  assert.equal(await g.locator(".top-shell .event-summary").count(), 1);
   assert.equal(
     await g.getByRole("button", { name: "Edit Event", exact: true }).count(),
     0,
@@ -1460,13 +1460,13 @@ try {
   await guestCard("Dinner One")
     .getByRole("button", { name: "View Event", exact: true })
     .click();
-  await g.locator(".event-summary").waitFor();
+  await g.locator(".top-shell .event-summary").waitFor();
   assert.match(
-    await g.locator(".event-summary").innerText(),
+    await g.locator(".top-shell .event-summary").innerText(),
     /Attending[\s\S]*Invited/,
   );
   assert.doesNotMatch(
-    await g.locator(".event-summary").innerText(),
+    await g.locator(".top-shell .event-summary").innerText(),
     /Not attending|No response/,
   );
   await g.locator(".event-hero").getByText("Where", { exact: true }).waitFor();

@@ -2111,25 +2111,28 @@ try {
       await q
         .getByRole("heading", { name: "No menu gathering", exact: true })
         .waitFor();
-      await q
-        .locator(".toolbar .event-summary")
-        .getByText("Attending", { exact: true })
-        .waitFor();
-      assert.equal(await q.locator(".top-shell .event-summary").count(), 0);
+      const summary = q.locator(".top-shell .event-summary");
+      await summary.getByText("Attending", { exact: true }).waitFor();
+      const columns = await summary
+        .locator(".totals > *")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return { center: x + width / 2, middle: y + height / 2, width };
+          }),
+        );
+      assert.equal(columns.length, 3);
+      for (const column of columns) {
+        assert.ok(Math.abs(column.middle - columns[1].middle) < 1);
+        assert.ok(Math.abs(column.width - columns[1].width) < 1);
+      }
+      assert.ok(Math.abs(columns[1].center - width / 2) < 1);
+      assert.equal(
+        await q.locator(".toolbar [data-event-total=invited]").count(),
+        0,
+      );
       const currentPrint = await print.boundingBox();
       assert.ok(currentPrint.x + currentPrint.width > width - 25);
-      const summary = q.locator(".toolbar .event-summary");
-      await summary.evaluate((node) => {
-        node.style.display = "none";
-      });
-      assert.deepEqual(await print.boundingBox(), currentPrint);
-      await summary.evaluate((node) => {
-        node.style.removeProperty("display");
-      });
-      const invited = await q
-        .locator('.toolbar [data-event-total="invited"]')
-        .boundingBox();
-      assert.ok(invited.x + invited.width > width - 25);
 
       assert.equal(
         store.get("response", empty.id + ":" + guest.id, host.household)
