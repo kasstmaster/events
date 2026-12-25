@@ -3218,24 +3218,37 @@ async function dashboard() {
     }</ul>${button("refresh-dashboard", H("Refresh totals"))}`,
   );
 }
-async function copyHouseholdLink() {
-  const link = householdShareUrl();
+async function copyText(text, container = document.body) {
   try {
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(link);
-      notify(C("Link copied."));
-      return;
+      await navigator.clipboard.writeText(text);
+      return true;
     }
   } catch {}
+  if (!container.isConnected) return false;
   const input = document.createElement("textarea");
-  input.value = link;
-  input.setAttribute("aria-label", String(C("Household link")));
+  input.value = text;
+  input.readOnly = true;
   input.style.position = "fixed";
-  document.body.append(input);
+  input.style.opacity = "0";
+  const focus = document.activeElement;
+  container.append(input);
   input.select();
-  const copied = document.execCommand("copy");
-  input.remove();
-  if (copied) notify(C("Link copied."));
+  try {
+    return document.execCommand("copy");
+  } finally {
+    input.remove();
+    focus?.focus({ preventScroll: true });
+  }
+}
+async function copyHouseholdLink() {
+  if (
+    await copyText(
+      householdShareUrl(),
+      document.querySelector("#editor[open]") || document.body,
+    )
+  )
+    notify(C("Link copied."));
   else {
     await share();
     notify(C("Select the household link to copy it."));
@@ -3326,7 +3339,7 @@ function openEvite(event) {
     C("Send Evite"),
     ui`
     <p class="evite-message">${escape(body)}</p>
-    <p>${C("Open an individual draft for each recipient, then send it in Messages.")}</p>
+    <p>${C("Open a text draft or copy the message for a guest. Each message contains that guest’s Household ID, so check the recipient before sending.")}</p>
     <ul class="browse-rows">${
       guests
         .map((guest) => {
@@ -3336,11 +3349,12 @@ function openEvite(event) {
           const dialNumber = savedPhone.replace(/[\s().-]/g, "");
           const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
           const householdID = householdIDs.get(guest.id);
+          const message = householdID ? messageFor(guest) : "";
           const draft =
-            textable && householdID
-              ? `sms:${dialNumber}${separator}body=${encodeURIComponent(messageFor(guest))}`
+            textable && message
+              ? `sms:${dialNumber}${separator}body=${encodeURIComponent(message)}`
               : "";
-          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${contactPhone ? "" : ui`${C("Household phone")} · `}${escape(formatContactPhone(savedPhone))}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${draft ? ui`<div class="row"><a class="button" href="${escape(draft)}">${C("Open text")}</a></div>` : !householdID ? ui`<p>${C("Household ID unavailable.")}</p>` : ""}</li>`;
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${contactPhone ? "" : ui`${C("Household phone")} · `}${escape(formatContactPhone(savedPhone))}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${message ? ui`<div class="row" data-evite-text="${escape(message)}">${draft ? ui`<a class="button" href="${escape(draft)}">${C("Open text")}</a>` : ""}${button("copy-evite-text", H("Copy text"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
         })
         .join("") || ui`<li>${C("No invitation recipients.")}</li>`
     }</ul>
@@ -5419,6 +5433,25 @@ async function runAction(target) {
         !state.preview
       )
         openEvite(event);
+      return;
+    }
+    if (action === "copy-evite-text") {
+      const row = target.closest("[data-evite-text]");
+      const dialog = row?.closest("#editor[open]");
+      if (!dialog || state.session.role !== "host" || state.preview) return;
+      const text = row.dataset.eviteText;
+      if (await copyText(text, dialog)) notify(C("Evite text copied."));
+      else if (row.isConnected && dialog.open) {
+        const input =
+          row.querySelector("textarea") || document.createElement("textarea");
+        input.value = text;
+        input.readOnly = true;
+        input.setAttribute("aria-label", String(C("Evite text")));
+        row.append(input);
+        input.focus();
+        input.select();
+        notify(C("Copy the selected Evite text."));
+      }
       return;
     }
     if (action === "copy-link") {
