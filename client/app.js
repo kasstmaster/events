@@ -3296,40 +3296,44 @@ async function share(event = selectedEvent()) {
   );
 }
 function openEvite(event) {
-  const invited = new Set(event.invited);
   const guests = state.eviteRecipients.guests;
   const link = state.shareURL;
   const details = [event.date && dateLabel(event.date), event.time]
     .filter(Boolean)
     .join(" · ");
-  const invitationMessage = (isGuest) =>
-    [
-      isGuest
-        ? `You're invited to ${event.title}!`
-        : `Your household is invited to ${event.title}!`,
-      details,
-      `RSVP: ${link}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-  const body = invitationMessage(
-    guests.every(({ guest }) => invited.has(guest)),
-  );
+  const childNames = new Intl.ListFormat("en", {
+    style: "long",
+    type: "conjunction",
+  });
   const separator =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
       ? "&"
       : "?";
-  const messageFor = (guest) =>
-    [
-      `Hi ${fullName(guest)},`,
-      invitationMessage(invited.has(guest.guest)),
+  const messageFor = (guest, children) => {
+    const childOnly = !guest.invited && children.length > 0;
+    const greeting = childOnly
+      ? guest.last
+        ? `Hello ${guest.last} family,`
+        : "Hello,"
+      : `Hi ${fullName(guest)},`;
+    const invitation = childOnly
+      ? `${childNames.format(children)} ${children.length === 1 ? "is" : "are"} invited to ${event.title}!`
+      : `You're invited to ${event.title}!`;
+    return [
+      greeting,
+      invitation,
+      details,
+      `RSVP: ${link}`,
       "Household ID: " + guest.householdID,
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
+  };
   modal(
     C("Send Evite"),
     ui`
-    <p class="evite-message">${escape(body)}</p>
+    <p class="evite-message">${escape(event.title)}</p>
     <p>${C("Open a text draft or copy the message for a guest. Each message contains that guest’s Household ID, so check the recipient before sending.")}</p>
     <ul class="browse-rows">${
       guests
@@ -3340,12 +3344,15 @@ function openEvite(event) {
           const dialNumber = savedPhone.replace(/[\s().-]/g, "");
           const textable = /^(?:\+[1-9]\d{7,14}|\d{7,15})$/.test(dialNumber);
           const { householdID } = guest;
-          const message = householdID ? messageFor(guest) : "";
+          const children = (guest.children || []).map((child) =>
+            memberName({ ...child, parent: true }, true),
+          );
+          const message = householdID ? messageFor(guest, children) : "";
           const draft =
             textable && message
               ? `sms:${dialNumber}${separator}body=${encodeURIComponent(message)}`
               : "";
-          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${savedPhone ? ui`<p>${contactPhone ? "" : ui`${C("Household phone")} · `}${escape(formatContactPhone(savedPhone))}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${message ? ui`<div class="row" data-evite-text="${escape(message)}">${draft ? ui`<a class="button" href="${escape(draft)}">${C("Open text")}</a>` : ""}${button("copy-evite-text", H("Copy text"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
+          return ui`<li class="browse-row"><div class="grow"><strong>${escape(fullName(guest))}</strong>${!guest.invited && children.length ? ui`<p>${C("RSVP contact for")} ${escape(childNames.format(children))}</p>` : ""}${savedPhone ? ui`<p>${contactPhone ? "" : ui`${C("Household phone")} · `}${escape(formatContactPhone(savedPhone))}</p>` : ui`<p>${C("No phone number saved")}</p>`}${savedPhone && !textable ? ui`<p>${C("Check this phone number in the Address Book.")}</p>` : ""}</div>${message ? ui`<div class="row" data-evite-text="${escape(message)}">${draft ? ui`<a class="button" href="${escape(draft)}">${C("Open text")}</a>` : ""}${button("copy-evite-text", H("Copy text"))}</div>` : ui`<p>${C("Household ID unavailable.")}</p>`}</li>`;
         })
         .join("") || ui`<li>${C("No invitation recipients.")}</li>`
     }</ul>
