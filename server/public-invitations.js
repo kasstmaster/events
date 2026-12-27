@@ -292,6 +292,7 @@ function partyView(store, event, household, subject, reference, short) {
       : {}),
     response: party.response,
     partyAttendance: party.partyAttendance,
+    partyChoices: party.partyChoices,
     partyVersions: party.partyVersions,
   };
 }

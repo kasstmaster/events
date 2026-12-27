@@ -210,7 +210,9 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByRole("textbox", { name: "Second information text (optional)" })
       .fill("Use the garden gate.");
 
-    await alpha.page.getByLabel("Menu", { exact: true }).selectOption("drink");
+    await alpha.page
+      .getByLabel("Contribution type", { exact: true })
+      .selectOption("drink");
     await alpha.page.getByLabel("Needed", { exact: true }).fill("3");
     await click(alpha.page, "＋ Add registry");
     await alpha.page.getByLabel("Registry title").fill("Amazon Registry");

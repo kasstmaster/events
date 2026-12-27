@@ -141,7 +141,7 @@ try {
     );
     assert.equal(
       await page
-        .locator(".rsvp-households .rsvp-household .rsvp-person")
+        .locator(".rsvp-households .rsvp-household .browse-row")
         .count(),
       2,
     );
@@ -155,7 +155,7 @@ try {
     );
     assert.equal(
       await page
-        .locator(".rsvp-households .rsvp-person button")
+        .locator(".rsvp-households .browse-row button")
         .first()
         .innerText(),
       "RSVP",

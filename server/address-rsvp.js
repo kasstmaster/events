@@ -20,6 +20,10 @@ export function addressEvent(store, event, session) {
     {},
     ...parties.map((p) => p.response.attendance),
   );
+  result.partyChoices = Object.assign(
+    {},
+    ...parties.map((p) => p.response.choices),
+  );
   result.partyVersions = Object.fromEntries(
     parties.map((p) => [p.guest, p.response.version]),
   );
@@ -57,6 +61,14 @@ export function saveAddressResponse(
       Array.isArray(input.claims)
     )
       fail(400, "Invalid menu selections.");
+    if (
+      input.choices !== undefined &&
+      (!input.choices ||
+        typeof input.choices !== "object" ||
+        Array.isArray(input.choices) ||
+        Object.keys(input.choices).some((key) => !allowed.has(key)))
+    )
+      fail(400, "Invalid menu choice.");
     let result;
     for (const party of parties) {
       const own = party.guest === session.guest;
@@ -69,6 +81,11 @@ export function saveAddressResponse(
           )
           .map((m) => [m.id, input.attendance[m.id]]),
       );
+      const choices = Object.fromEntries(
+        party.members
+          .filter(({ id }) => Object.hasOwn(input.choices || {}, id))
+          .map(({ id }) => [id, input.choices[id]]),
+      );
       const previous = party.response;
       const normalizedClaims = Object.fromEntries(
         Object.entries(input.claims).filter(([, n]) => n !== 0),
@@ -80,6 +97,9 @@ export function saveAddressResponse(
         JSON.stringify(previous.customItems || []);
       if (
         !Object.keys(attendance).length &&
+        !Object.entries(choices).some(
+          ([id, item]) => item !== (previous.choices?.[id] || ""),
+        ) &&
         (!own || (sameClaims && sameCustom))
       )
         continue;
@@ -89,6 +109,7 @@ export function saveAddressResponse(
         {
           version: own ? input.version : input.partyVersions?.[party.guest],
           attendance,
+          choices,
           claims: own ? input.claims : previous.claims,
           customItems: own ? input.customItems : previous.customItems,
         },

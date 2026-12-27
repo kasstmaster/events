@@ -829,6 +829,24 @@ try {
         });
       await invitedContact.waitFor();
       await page.getByLabel("Select Casey Example", { exact: true }).check();
+      const inviter = store
+        .get("host-family-roster", "family:" + host.household, host.household)
+        .members.find(({ first }) => first === "Jamie");
+      await page
+        .getByRole("button", { name: "Invited By", exact: true })
+        .click();
+      const assign = page.getByRole("dialog", { name: "Invited By" });
+      await assign.getByLabel("My Family").selectOption(inviter.rsvpID);
+      await assign.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByText("Invited By saved.", { exact: true }).waitFor();
+      assert.equal(
+        store.get("event", event.id, host.household).inviterAssignments[
+          guest.id
+        ],
+        inviter.rsvpID,
+      );
+      await page.getByLabel("Select Casey Example", { exact: true }).check();
+
       await page
         .locator(".contacts-selection-actions")
         .getByRole("button", { name: "Invite", exact: true })
@@ -843,6 +861,23 @@ try {
       );
       await picker.getByRole("button", { name: "Cancel", exact: true }).click();
       await page.locator('.toolbar [data-action="home"]').click();
+      await page
+        .locator(
+          `[data-action="event-action-dashboard"][data-id="${event.id}"]`,
+        )
+        .click();
+      const breakdown = page
+        .getByRole("dialog", { name: "RSVP dashboard" })
+        .locator("section")
+        .filter({
+          has: page.getByRole("heading", { name: /^Jamie/, level: 4 }),
+        })
+        .last();
+      assert.match(
+        await breakdown.innerText(),
+        /1 Adults & 0 Children\s+Invited/,
+      );
+      await page.getByRole("button", { name: "Close editor" }).click();
       await page.locator('[data-action="open-event"]').first().click();
       await page
         .getByRole("heading", { name: event.title, exact: true })

@@ -3068,13 +3068,17 @@ body :is(input, textarea)::placeholder {
   gap: var(--action-gap, 8px);
   padding: 8px 0;
 }
-:is(.rsvp-person, .rsvp-household-heading) > button {
+:is(.rsvp-person, .rsvp-household-heading, .rsvp-households .browse-row-actions)
+  > button {
   flex: 0 0 5rem;
   width: 5rem;
   margin-left: auto;
 }
 .rsvp-household {
   list-style: none;
+}
+.rsvp-households .browse-row {
+  padding-inline-end: 0;
 }
 
 #appearance-toolbar .card-controls {
@@ -4069,4 +4073,9 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 }
 .event-role-preview-control > button {
   pointer-events: auto;
+}
+
+.menu-row:has([name="menuPurpose"] option[value="choice"]:checked)
+  .menu-contribution {
+  display: none;
 }
