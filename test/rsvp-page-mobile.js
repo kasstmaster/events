@@ -247,6 +247,37 @@ try {
     await q.locator('form[data-form="rsvp"]').waitFor();
     await q.getByRole("button", { name: "Cancel", exact: true }).click();
     await q.locator(".event-hero").waitFor();
+    const dashboardRequests = [];
+    p.on("response", (response) => {
+      if (response.url().endsWith("/dashboard"))
+        dashboardRequests.push(response.status());
+    });
+    await p.evaluate(() => {
+      window.rsvpNavigationTrace = [];
+      document.addEventListener(
+        "click",
+        (event) => {
+          const target = event.target.closest("button");
+          if (!target) return;
+          window.rsvpNavigationTrace.push({
+            action: target.dataset.action || "",
+            opensPopup: target.hasAttribute("data-open-event-confirmation"),
+            confirmsPopup: target.hasAttribute("data-confirm-event-action"),
+            popup: Boolean(document.querySelector("dialog[open]")),
+            url: location.pathname + location.search,
+          });
+        },
+        true,
+      );
+      window.addEventListener("popstate", (event) => {
+        window.rsvpNavigationTrace.push({
+          back: true,
+          page: event.state?.page,
+          popup: event.state?.gatherPopup,
+          url: location.pathname + location.search,
+        });
+      });
+    });
     await p.bringToFront();
     const rsvpTrigger = p
       .locator(".event-toolbar-row")
@@ -260,7 +291,24 @@ try {
     await p.locator(".event-hero").waitFor();
     await openRSVP(p);
     const eventList = p.locator("#main .host-rsvp-list");
-    await eventList.waitFor();
+    try {
+      await eventList.waitFor();
+    } catch (error) {
+      const state = await p.evaluate(() => ({
+        trace: window.rsvpNavigationTrace || [],
+        url: location.pathname + location.search,
+        history: history.state,
+        notice: document.querySelector("#notice")?.textContent,
+        openDialogs: document.querySelectorAll("dialog[open]").length,
+        page: document.querySelector("#main h1")?.textContent,
+      }));
+      console.error("Host RSVP navigation trace", {
+        width,
+        dashboardRequests,
+        state,
+      });
+      throw error;
+    }
     assert.equal(await p.locator("html").getAttribute("data-compact-page"), "");
     assert.equal(
       await q.locator("html").getAttribute("data-compact-page"),
