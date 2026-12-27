@@ -1,3 +1,7 @@
+import {
+  addressBookCheckpoint,
+  isolateAddressBook,
+} from "../server/recipient-isolation.js";
 import { sha256Hex } from "../server/digests.js";
 import { DEVICE_ROTATION_MS } from "../server/device-sessions.js";
 import test from "node:test";
@@ -425,6 +429,13 @@ test("existing household host connects Firebase and loses every Gather session w
   };
   const f = await application(t, privileged, { firebaseFetcher: provider });
   const original = await f.host("Alpha");
+  isolateAddressBook(
+    f.store,
+    original.household.id,
+    addressBookCheckpoint(f.store, original.household.id).fingerprint,
+    "synthetic",
+  );
+
   const result = await f.request("/api/host-auth/firebase", {
     method: "POST",
     data: {
@@ -462,7 +473,11 @@ test("existing household host connects Firebase and loses every Gather session w
   );
   for (const path of ["/", "/api/startup?view=home", "/api/app/manifest"]) {
     const reopened = await f.request(path, { cookie: result.cookie });
-    assert.equal(reopened.status, 200);
+    assert.equal(
+      reopened.status,
+      200,
+      path + " " + JSON.stringify(reopened.body).slice(0, 250),
+    );
     assert.equal(
       reopened.cookie,
       undefined,
