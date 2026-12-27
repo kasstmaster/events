@@ -356,7 +356,7 @@ try {
         .evaluate(() => window.__printCalls),
       1,
     );
-    await click(p, "Close");
+    await click(p, "Back");
     await p
       .getByRole("heading", { name: "Your Cards & Templates", exact: true })
       .waitFor();
@@ -489,7 +489,8 @@ try {
     store.get("card", saved.id, host.household).context.event.title,
     "Original celebration",
   );
-  await click(a, "Close");
+  await click(a, "Back");
+  await a.getByText("Shared revised", { exact: false }).first().waitFor();
   a.once("dialog", (d) => d.dismiss());
   await click(a, "Remove");
   assert.ok(store.get("template", shared.id, "platform"));

@@ -74,8 +74,11 @@ export function familyHistoryArchive(store, household, expiration) {
   )
     addresses.push({ address: roster.physical.lines, movedIn: "" });
   const name = store.household(household)?.name || biography?.name || "";
-  const members =
-    roster?.members || (owner ? [{ id: owner, first: name, owner: true }] : []);
+  const members = roster?.members
+    ? roster.members.filter(({ archived }) => !archived)
+    : owner
+      ? [{ id: owner, first: name, owner: true }]
+      : [];
   const keys = new Map(
     members
       .filter((member) => member.id)
@@ -188,8 +191,8 @@ export function familyRelationshipDirectory(store, change) {
   const { people } = familyHistoryData(store);
   if (change) updateFamilyConnection(store, people, change);
   return {
-    adults: [...people.values()]
-      .filter(({ active, parent }) => active && !parent)
+    people: [...people.values()]
+      .filter(({ active }) => active)
       .map(({ key, name, household }) => ({ key, name, household })),
     connections: familyConnections(store, people),
     labels: Object.keys(relationshipLabels),

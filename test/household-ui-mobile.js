@@ -164,7 +164,10 @@ try {
       path: `test-results/household-rsvp-${width}.png`,
       fullPage: true,
     });
-    await page.locator('#editor [data-action="close"]').click();
+    await page
+      .locator("#top-navigation")
+      .getByRole("button", { name: "Back", exact: true })
+      .click();
     await page.getByRole("button", { name: "View Event", exact: true }).click();
     await page.locator('.toolbar [data-action="settings"]').click();
     await page.locator(".inline-event-details").waitFor();

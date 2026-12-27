@@ -9,11 +9,17 @@ export const relationshipLabels = {
   Father: "parent",
   "Adoptive mother": "parent",
   "Adoptive father": "parent",
-  Stepmother: "parent",
-  Stepfather: "parent",
+  Stepparent: "stepParent",
+  Stepmother: "stepParent",
+  Stepfather: "stepParent",
   Child: "child",
   Son: "child",
   Daughter: "child",
+  "Adoptive son": "child",
+  "Adoptive daughter": "child",
+  Stepchild: "stepChild",
+  Stepson: "stepChild",
+  Stepdaughter: "stepChild",
   Sibling: "sibling",
   Brother: "sibling",
   Sister: "sibling",
@@ -39,6 +45,8 @@ export const relationshipLabels = {
 const inverse = {
   parent: "child",
   child: "parent",
+  stepParent: "stepChild",
+  stepChild: "stepParent",
   auntOrUncle: "nieceOrNephew",
   nieceOrNephew: "auntOrUncle",
   grandparent: "grandchild",
@@ -47,6 +55,8 @@ const inverse = {
 const defaultLabel = {
   parent: "Parent",
   child: "Child",
+  stepParent: "Stepparent",
+  stepChild: "Stepchild",
   sibling: "Sibling",
   cousin: "Cousin",
   secondCousin: "Second cousin",
@@ -61,6 +71,8 @@ const defaultLabel = {
 const genderedLabels = {
   parent: ["Mother", "Father"],
   child: ["Daughter", "Son"],
+  stepParent: ["Stepmother", "Stepfather"],
+  stepChild: ["Stepdaughter", "Stepson"],
   sibling: ["Sister", "Brother"],
   auntOrUncle: ["Aunt", "Uncle"],
   nieceOrNephew: ["Niece", "Nephew"],
@@ -70,13 +82,13 @@ const genderedLabels = {
 const genderOf = (label = "") => {
   const name = label.toLowerCase();
   if (
-    /\b(?:woman|mother|stepmother|daughter|sister|aunt|niece|grandmother|granddaughter)\b/.test(
+    /\b(?:woman|mother|stepmother|stepdaughter|daughter|sister|aunt|niece|grandmother|granddaughter)\b/.test(
       name,
     )
   )
     return 0;
   if (
-    /\b(?:man|father|stepfather|son|brother|uncle|nephew|grandfather|grandson)\b/.test(
+    /\b(?:man|father|stepfather|stepson|son|brother|uncle|nephew|grandfather|grandson)\b/.test(
       name,
     )
   )
@@ -139,14 +151,8 @@ export function updateFamilyConnection(store, participants, input) {
     }
     const first = participants.get(input.first),
       second = participants.get(input.second);
-    if (
-      !first?.active ||
-      !second?.active ||
-      first.parent ||
-      second.parent ||
-      first.key === second.key
-    )
-      fail(400, "Choose two different adults from active households.");
+    if (!first?.active || !second?.active || first.key === second.key)
+      fail(400, "Choose two different people from active households.");
     const relation = input.relation,
       reciprocal = input.reciprocal || "";
     const type =
@@ -169,7 +175,7 @@ export function updateFamilyConnection(store, participants, input) {
     )
       fail(
         409,
-        "These adults already have a relationship. Edit that entry instead.",
+        "These people already have a relationship. Edit that entry instead.",
       );
     if (
       (type === "parent" &&
