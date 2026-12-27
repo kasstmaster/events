@@ -4070,3 +4070,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 .event-role-preview-control > button {
   pointer-events: auto;
 }
+
+.menu-row:has([name="menuKind"] option[value="choice"]:checked) .menu-quantity {
+  display: none;
+}

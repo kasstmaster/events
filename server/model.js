@@ -1061,6 +1061,15 @@ export class Store {
           ? response
           : {
               ...response,
+              ...(response.choices
+                ? {
+                    choices: Object.fromEntries(
+                      Object.entries(response.choices).filter(([key]) =>
+                        invited.has(key),
+                      ),
+                    ),
+                  }
+                : {}),
               attendance: Object.fromEntries(
                 Object.entries(response.attendance).filter(([key]) =>
                   invited.has(key),
@@ -1139,8 +1148,15 @@ export class Store {
       `${event.id}:${guest.id}`,
       session.household,
     );
-    const { invited, notes, reminders, familyInvited, plusOnes, ...safe } =
-      event;
+    const {
+      invited,
+      notes,
+      reminders,
+      familyInvited,
+      plusOnes,
+      inviterAssignments,
+      ...safe
+    } = event;
     return {
       ...safe,
       totals: this.guestTotals(event, session.household),
@@ -1160,6 +1176,15 @@ export class Store {
       response: response
         ? {
             ...response,
+            ...(response.choices
+              ? {
+                  choices: Object.fromEntries(
+                    members
+                      .filter(({ id }) => Object.hasOwn(response.choices, id))
+                      .map(({ id }) => [id, response.choices[id]]),
+                  ),
+                }
+              : {}),
             attendance: Object.fromEntries(
               members
                 .filter((member) =>
@@ -1172,8 +1197,15 @@ export class Store {
     };
   }
   hostFamilyEvent(event, household) {
-    const { invited, notes, reminders, familyInvited, plusOnes, ...safe } =
-      event;
+    const {
+      invited,
+      notes,
+      reminders,
+      familyInvited,
+      plusOnes,
+      inviterAssignments,
+      ...safe
+    } = event;
     return {
       ...safe,
       hostFamily: true,
@@ -1244,6 +1276,30 @@ export class Store {
         Array.isArray(input.claims)
       )
         fail(400, "Invalid menu selections.");
+      const submittedChoices = input.choices;
+      const choiceItems = new Set(
+        current.menu
+          .filter(({ kind }) => kind === "choice")
+          .map(({ id }) => id),
+      );
+      if (
+        submittedChoices !== undefined &&
+        (!submittedChoices ||
+          typeof submittedChoices !== "object" ||
+          Array.isArray(submittedChoices) ||
+          Object.entries(submittedChoices).some(
+            ([member, item]) =>
+              !allowed.has(member) || (item !== "" && !choiceItems.has(item)),
+          ))
+      )
+        fail(400, "Invalid menu choice.");
+      const choices = {};
+      for (const member of members) {
+        const item =
+          submittedChoices?.[member.id] ?? previous?.choices?.[member.id];
+        if (attendance[member.id] === "yes" && choiceItems.has(item))
+          choices[member.id] = item;
+      }
       const claims = {},
         menu = this.menuView(current, session.household),
         attending = Object.values(attendance).includes("yes");
@@ -1252,7 +1308,7 @@ export class Store {
           !Number.isInteger(quantity) ||
           quantity < 0 ||
           quantity > 10000 ||
-          !current.menu.some((m) => m.id === itemId)
+          !current.menu.some((m) => m.id === itemId && m.kind !== "choice")
         )
           fail(400, "Invalid menu quantity.");
       }
@@ -1337,6 +1393,9 @@ export class Store {
                 ...attendance,
               },
           claims,
+          ...(Object.keys(choices).length || previous?.choices
+            ? { choices }
+            : {}),
           customItems: custom,
           updated: new Date().toISOString(),
         },

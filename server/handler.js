@@ -403,10 +403,11 @@ function eventInput(input, store, household, existing) {
     if (!item || typeof item !== "object" || Array.isArray(item))
       fail(400, "Invalid menu item.");
     if (
-      !Number.isInteger(item.quantity) ||
-      item.quantity < 1 ||
-      item.quantity > 10000 ||
-      !["potluck", "drink"].includes(item.kind)
+      !["potluck", "drink", "choice"].includes(item.kind) ||
+      (item.kind !== "choice" &&
+        (!Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > 10000))
     )
       fail(400, "Menu quantities must be between 1 and 10,000.");
     const key = item.id || id();
@@ -422,7 +423,7 @@ function eventInput(input, store, household, existing) {
     return {
       id: key,
       name: text(item.name, 160, true),
-      quantity: item.quantity,
+      quantity: item.kind === "choice" ? 1 : item.quantity,
       kind: item.kind,
       ...(ingredients !== undefined
         ? { ingredients: foodTerms(ingredients) }
@@ -437,12 +438,15 @@ function eventInput(input, store, household, existing) {
       .filter((r) => r.event === existing.id)) {
       if (
         Object.keys(response.claims).some(
-          (key) => !menu.some((m) => m.id === key),
+          (key) => !menu.some((m) => m.id === key && m.kind !== "choice"),
+        ) ||
+        Object.values(response.choices || {}).some(
+          (key) => !menu.some((m) => m.id === key && m.kind === "choice"),
         )
       )
         fail(
           409,
-          "Items with claims cannot be removed. Keep them or have guests release their claims.",
+          "Items with RSVP selections cannot be removed or switched between contributions and choices.",
         );
     }
   }
@@ -2735,6 +2739,14 @@ export function createHandler({
               addresses: store
                 .list("address", household)
                 .filter((a) => addresses.has(a.id)),
+              responders: store
+                .eventRSVPAdults(existing, household)
+                .map(({ id, first, last, suffix }) => ({
+                  id,
+                  first,
+                  last,
+                  suffix,
+                })),
               responses: store.eventResponses(existing, household),
               menu: store.menuView(existing, household),
             });
