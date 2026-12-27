@@ -224,6 +224,15 @@ function changeEventInvitations(
           {
             ...event,
             invited,
+            ...(removed.size && event.inviterAssignments
+              ? {
+                  inviterAssignments: Object.fromEntries(
+                    Object.entries(event.inviterAssignments).filter(([key]) =>
+                      retained.has(key),
+                    ),
+                  ),
+                }
+              : {}),
             ...(nextPlusOnes.length || event.plusOnes
               ? { plusOnes: nextPlusOnes }
               : {}),
@@ -443,6 +452,55 @@ export async function featureAPI({
           }
         : {}),
     });
+    return true;
+  }
+  const inviterMatch = path.match(
+    /^\/api\/host\/events\/([a-zA-Z0-9-]+)\/invited-by$/,
+  );
+  if (inviterMatch) {
+    requireRole("host");
+    if (method !== "PUT") fail(405, "Method not allowed.");
+    const input = await body(req);
+    invitationTargets(input);
+    const household = session.household;
+    const saved = store.transaction(() => {
+      const event = owned("event", inviterMatch[1]);
+      const invited = new Set(store.activeEventInvitees(event, household));
+      if (
+        input.guestIds.some(
+          (key) => !invited.has(key) || !store.get("guest", key, household),
+        )
+      )
+        fail(400, "Select guests invited to this event.");
+      if (
+        input.inviter !== "" &&
+        !hostFamilyMembers(store, household).some(
+          ({ id }) => id === input.inviter,
+        )
+      )
+        fail(
+          400,
+          "Choose a member of My Family or leave the guests unassigned.",
+        );
+      const assignments = new Map(
+        Object.entries(event.inviterAssignments || {}),
+      );
+      for (const guest of input.guestIds) {
+        if (input.inviter) assignments.set(guest, input.inviter);
+        else assignments.delete(guest);
+      }
+      return store.put(
+        "event",
+        event.id,
+        household,
+        {
+          ...event,
+          inviterAssignments: Object.fromEntries(assignments),
+        },
+        version(req),
+      );
+    });
+    json(res, { id: saved.id, version: saved.version });
     return true;
   }
   const inviteMatch = path.match(
