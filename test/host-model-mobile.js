@@ -200,7 +200,9 @@ try {
     await first.waitForFunction(() => !!navigator.serviceWorker.controller);
     const launchPath = await first.evaluate(async () => {
       const manifest = document.querySelector('link[rel="manifest"]');
-      const response = await fetch(manifest.href, { credentials: "same-origin" });
+      const response = await fetch(manifest.href, {
+        credentials: "same-origin",
+      });
       if (!response.ok) throw new Error("Host app manifest is unavailable.");
       return (await response.json()).start_url;
     });
