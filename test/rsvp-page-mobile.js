@@ -258,9 +258,36 @@ try {
       .locator("dialog[data-event-confirmation][open]")
       .waitFor({ state: "hidden" });
     await p.locator(".event-hero").waitFor();
+    // A fast dashboard response must not race the popup's Back traversal.
+    await p.route(
+      "**/dashboard",
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 75));
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await p.evaluate(() => {
+      window.rsvpPopupBackComplete = false;
+      window.addEventListener(
+        "popstate",
+        () => {
+          window.rsvpPopupBackComplete = true;
+        },
+        { once: true },
+      );
+      const back = history.back.bind(history);
+      history.back = () => {
+        setTimeout(back, 200);
+      };
+    });
     await openRSVP(p);
     const eventList = p.locator("#main .host-rsvp-list");
+    await p.waitForFunction(() => window.rsvpPopupBackComplete);
     await eventList.waitFor();
+    await p.evaluate(() => {
+      delete history.back;
+    });
     assert.equal(await p.locator("html").getAttribute("data-compact-page"), "");
     assert.equal(
       await q.locator("html").getAttribute("data-compact-page"),
