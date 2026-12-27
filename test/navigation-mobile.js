@@ -1087,7 +1087,9 @@ try {
   const first = store
     .list("family-item", host.household)
     .find((i) => i.title === "Zucchini");
-  await p.locator(`[data-family-item="${first.id}"] summary`).click();
+  await p
+    .locator(`[data-family-item="${first.id}"] .family-item-title`)
+    .click();
   await p
     .locator(`[data-family-item="${first.id}"] [data-action=family-item-edit]`)
     .click();

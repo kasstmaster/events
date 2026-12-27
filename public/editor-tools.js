@@ -462,7 +462,7 @@ export function featureTools(ctx) {
         "",
       );
   }
-  async function cards() {
+  async function cards({ show = true } = {}) {
     const admin = role() === "admin";
     const [records, shared, privateTemplates] = admin
       ? [await api("/api/admin/templates?view=gallery"), [], []]
@@ -479,14 +479,16 @@ export function featureTools(ctx) {
     const preview = (card) =>
       ui`<div class="card-library-preview" style="background-color:${escape(card.color)}">${card.background ? ui`<img src="${escape(card.background)}" alt="" loading="lazy" decoding="async">` : ""}${renderCard({ ...card, background: "", color: "transparent" }, {}, "/card-qr-example.svg", "library-" + card.id + "-")}</div>`;
     state.cardsPageMarkup = ui`${!admin && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p><h3>${admin ? C("Shared templates") : C("Saved cards")}</h3><ul>${records.map((r) => ui`<li>${escape(r.name)} ${button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet")}${button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet")}${admin ? preview(r) : ""}</li>`).join("") || M("<li>Nothing saved yet.</li>")}</ul>${admin ? "" : ui`<h3>Start from a template</h3><div class="stack">${templates.map((t) => ui`<div>${button("use-card-template", escape(t.name), `data-id="${t.id}"`)}${preview(t)}</div>`).join("")}</div>`}`;
-    document.querySelector("#editor").close();
-    state.view = "cards-page";
     state.cardPrivateTemplates = privateTemplates;
     state.cardRecords = records;
     state.cardTemplates = templates;
     if (role() === "host" && state.cardPrivateTemplates.length)
       state.cardsPageMarkup += ui`<h3>Private template editing</h3>${state.cardPrivateTemplates.map((t) => button("edit-private-template", escape(t.name), `data-id="${t.id}"`)).join("")}`;
-    render();
+    if (show) {
+      document.querySelector("#editor").close();
+      state.view = "cards-page";
+      render();
+    }
   }
   function cardsPage() {
     return ui`${topbar({ title: C(role() === "admin" ? "Shared card templates" : "Your Cards & Templates"), back: "page-back", plus: [{ action: "new-card", label: "Create" }] })}<section class="panel">${state.cardsPageMarkup || ""}</section>`;
@@ -1498,6 +1500,7 @@ export function featureTools(ctx) {
           markCardClean();
           cardContext = editingCard.context || cardContext;
           if (state.cardReturnView === "card-preview") {
+            await cards({ show: false });
             await saved("Card saved. Source templates remain unchanged.");
             await previousPage();
             return true;
