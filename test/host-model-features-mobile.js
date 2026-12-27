@@ -2216,7 +2216,7 @@ try {
     .getByRole("button", { name: "Connect family members", exact: true })
     .click();
   const linkForm = history.locator('form[data-form="family-relationship"]');
-  const pickAdult = async (name, household) => {
+  const pickPerson = async (name, household) => {
     const control = linkForm.getByLabel(name, { exact: true });
     const suffix = " · " + household;
     await control.waitFor();
@@ -2226,13 +2226,13 @@ try {
     assert.ok(option, `Expected an adult from ${household}`);
     await control.selectOption({ label: option });
   };
-  await pickAdult("First adult", "My Household");
-  await pickAdult("Second adult", "Synthetic Household");
+  await pickPerson("First person", "My Household");
+  await pickPerson("Second person", "Synthetic Household");
   await linkForm
-    .getByLabel("Relationship to second adult", { exact: true })
+    .getByLabel("Relationship to second person", { exact: true })
     .selectOption("Sister");
   await linkForm
-    .getByLabel("Second adult’s relationship to first · optional")
+    .getByLabel("Second person’s relationship to first · optional")
     .selectOption("Brother");
   await linkForm
     .getByRole("button", { name: "Save relationship", exact: true })

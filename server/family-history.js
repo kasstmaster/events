@@ -188,8 +188,8 @@ export function familyRelationshipDirectory(store, change) {
   const { people } = familyHistoryData(store);
   if (change) updateFamilyConnection(store, people, change);
   return {
-    adults: [...people.values()]
-      .filter(({ active, parent }) => active && !parent)
+    people: [...people.values()]
+      .filter(({ active }) => active)
       .map(({ key, name, household }) => ({ key, name, household })),
     connections: familyConnections(store, people),
     labels: Object.keys(relationshipLabels),

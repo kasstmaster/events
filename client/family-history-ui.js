@@ -33,7 +33,7 @@ export function familyHistoryUI({
               connections,
             }) => ui`
           <section class="panel"><h3>${escape(name)}</h3>
-          ${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
+          <p class="small muted">${C(live ? "Registered host household" : "Archived household")}</p>
           <div class="event-additional-content">${renderInformation(content)}</div>
           ${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}
           ${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}
@@ -47,9 +47,9 @@ export function familyHistoryUI({
   }
   function showConnections(existing) {
     editing = existing;
-    const adults = [
-      ["", C("Choose an adult")],
-      ...directory.adults.map(({ key, name, household }) => [
+    const people = [
+      ["", C("Choose a person")],
+      ...directory.people.map(({ key, name, household }) => [
         key,
         `${name} · ${household}`,
       ]),
@@ -57,11 +57,11 @@ export function familyHistoryUI({
     const labels = directory.labels.map((label) => [label, C(label)]);
     modal(
       C("Connect family members"),
-      ui`<p>${C("Choose two adults and describe how the first is related to the second. Gather works out links such as cousins from their family rosters.")}</p>
-      ${select(H("First adult"), "first", adults, existing?.first || "", "required")}
-      ${select(H("Relationship to second adult"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
-      ${select(H("Second adult"), "second", adults, existing?.second || "", "required")}
-      ${select(H("Second adult’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocal || "")}
+      ui`<p>${C("Choose two people and describe how each is related to the other. A person can have different relationships with different relatives.")}</p>
+      ${select(H("First person"), "first", people, existing?.first || "", "required")}
+      ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
+      ${select(H("Second person"), "second", people, existing?.second || "", "required")}
+      ${select(H("Second person’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocal || "")}
       <h3>${C("Saved connections")}</h3>
       <ul class="browse-rows">${directory.connections
         .map((link) =>
