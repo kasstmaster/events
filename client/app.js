@@ -2879,26 +2879,35 @@ document.addEventListener("input", (event) => {
 function menuRow(item = {}) {
   return ui`<div class="menu-row" data-menu-id="${item.id || crypto.randomUUID()}">${field(H("Item name"), "menuName", item.name || "", "text", 'required maxlength="160"')}<div class="row">${select(
     H("Menu"),
-    "menuKind",
+    "menuPurpose",
     [
-      ["potluck", C("Something to bring")],
-      ["drink", C("Something to bring · Drinks")],
+      ["bring", C("Something to bring")],
       ["choice", C("Your choice")],
     ],
-    item.kind || "potluck",
-  )}<span class="menu-quantity">${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", `required min="1" max="10000" ${item.kind === "choice" ? "disabled" : ""}`)}</span>${button("remove-menu", H("Remove"), "", "quiet")}</div>${field(H("Ingredients and allergens"), "menuIngredients", (item.ingredients || []).join(", "), "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="small" data-dish-preferences>${escape(dishPreferences(item.name || "", item.ingredients || [], state.editingEvent?.invited || []))}</p></div>`;
+    item.kind === "choice" ? "choice" : "bring",
+  )}<span class="menu-contribution">${select(
+    H("Contribution type"),
+    "menuKind",
+    [
+      ["potluck", C("Food")],
+      ["drink", C("Drinks")],
+    ],
+    item.kind === "drink" ? "drink" : "potluck",
+  )}</span><span class="menu-contribution">${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", `required min="1" max="10000" ${item.kind === "choice" ? "disabled" : ""}`)}</span>${button("remove-menu", H("Remove"), "", "quiet")}</div>${field(H("Ingredients and allergens"), "menuIngredients", (item.ingredients || []).join(", "), "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="small" data-dish-preferences>${escape(dishPreferences(item.name || "", item.ingredients || [], state.editingEvent?.invited || []))}</p></div>`;
 }
 function readMenuRows(form) {
-  return [...form.querySelectorAll(".menu-row")].map((row) => ({
-    id: row.dataset.menuId,
-    name: row.querySelector("[name=menuName]").value,
-    ingredients: foodList(row.querySelector("[name=menuIngredients]").value),
-    kind: row.querySelector("[name=menuKind]").value,
-    quantity:
-      row.querySelector("[name=menuKind]").value === "choice"
+  return [...form.querySelectorAll(".menu-row")].map((row) => {
+    const choice = row.querySelector("[name=menuPurpose]").value === "choice";
+    return {
+      id: row.dataset.menuId,
+      name: row.querySelector("[name=menuName]").value,
+      ingredients: foodList(row.querySelector("[name=menuIngredients]").value),
+      kind: choice ? "choice" : row.querySelector("[name=menuKind]").value,
+      quantity: choice
         ? 1
         : Number(row.querySelector("[name=menuQuantity]").value),
-  }));
+    };
+  });
 }
 function registryRow(registry = {}) {
   return ui`<div class="registry-row" data-registry-id="${registry.id || crypto.randomUUID()}">${field(H("Registry title"), "registryTitle", registry.title || "", "text", 'required maxlength="100" placeholder="Wedding Registry"')}${field(H("Registry URL"), "registryUrl", registry.url || "", "url", 'required maxlength="2048" placeholder="https://…"')}${informationEditor(popupRuns(registry.confirmation), "Registry confirmation message (optional)", true)}<div class="row">${button("registry-up", H("↑ Move up"), 'aria-label="Move registry up"', "quiet")}${button("registry-down", H("↓ Move down"), 'aria-label="Move registry down"', "quiet")}${button("remove-registry", H("Remove registry"), "", "quiet")}</div></div>`;
@@ -5724,7 +5733,7 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("change", (event) => {
   const input = event.target;
-  if (input.name === "menuKind")
+  if (input.name === "menuPurpose")
     input.closest(".menu-row").querySelector("[name=menuQuantity]").disabled =
       input.value === "choice";
 });

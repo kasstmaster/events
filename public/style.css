@@ -4071,6 +4071,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   pointer-events: auto;
 }
 
-.menu-row:has([name="menuKind"] option[value="choice"]:checked) .menu-quantity {
+.menu-row:has([name="menuPurpose"] option[value="choice"]:checked)
+  .menu-contribution {
   display: none;
 }
