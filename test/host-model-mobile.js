@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import { Store } from "../server/node-store.js";
 import { createApp } from "../server/app.js";
@@ -82,14 +85,15 @@ async function api(path, data, cookie) {
 const admin = (
   await api("/api/host-auth/login", { email: "admin@example.test", password })
 ).cookie;
-const browser = await chromium.launch({
+const browserOptions = {
   executablePath:
     process.env.CHROMIUM_PATH ||
     (existsSync("/usr/bin/chromium")
       ? "/usr/bin/chromium"
       : chromium.executablePath()),
   args: ["--no-sandbox"],
-});
+};
+const browser = await chromium.launch(browserOptions);
 try {
   for (const width of [390, 768, 1366]) {
     const email = `synthetic-${width}@example.test`,
@@ -178,6 +182,40 @@ try {
     console.log(
       `Native host email ownership, persistent sign-in and guest retirement passed: ${width}px`,
     );
+  }
+  const profile = await mkdtemp(join(tmpdir(), "gather-host-restart-"));
+  let installed;
+  try {
+    const options = { ...browserOptions, viewport: { width: 390, height: 844 } };
+    installed = await chromium.launchPersistentContext(profile, options);
+    const first = installed.pages()[0] || (await installed.newPage());
+    await first.goto(origin);
+    await first.locator('[name="email"]').fill("synthetic-390@example.test");
+    await first.locator('[name="password"]').fill(password);
+    await first.getByRole("button", { name: "Sign in", exact: true }).click();
+    await first.locator('[data-action="new-event"]').first().waitFor();
+    await first.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    const launchPath = await first.evaluate(async () => {
+      const manifest = document.querySelector('link[rel="manifest"]');
+      const response = await fetch(manifest.href, { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Host app manifest is unavailable.");
+      return (await response.json()).start_url;
+    });
+    await installed.close();
+    installed = await chromium.launchPersistentContext(profile, options);
+    const reopened = installed.pages()[0] || (await installed.newPage());
+    await reopened.goto(new URL(launchPath, origin).href);
+    await reopened.locator('[data-action="new-event"]').first().waitFor();
+    assert.equal(
+      await reopened.locator('form[data-form="host-login"]').count(),
+      0,
+    );
+    console.log(
+      "Host email and password session survives a browser restart at the manifest launch URL.",
+    );
+  } finally {
+    await installed?.close();
+    await rm(profile, { recursive: true, force: true });
   }
   const invited = (
     await api(
