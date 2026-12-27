@@ -3205,26 +3205,42 @@ function rsvp(event = selectedEvent(), manual = false) {
   render();
   window.scrollTo(0, 0);
 }
-function hostFamilyList(people, attendance = {}, notes) {
-  if (!people.length) return "";
-  return ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(notes)}${people.map((person) => ui`<div class="rsvp-person"><span>${escape(fullName(person))}<small>${attendance[person.id] === "yes" ? C("Attending") : attendance[person.id] === "no" ? C("Not attending") : C("Not recorded")}</small></span>${button("host-family-rsvp", H("RSVP"), `data-id="${escape(person.id)}" aria-label="${H("RSVP")} · ${escape(fullName(person))}"`)}</div>`).join("")}</section>`;
+function rsvpPersonCard(person, attendance, selections = "", family = false) {
+  const status =
+    attendance === "yes"
+      ? "Attending"
+      : attendance === "no"
+        ? "Not attending"
+        : family
+          ? "Not recorded"
+          : "No response";
+  return row({
+    title: escape(fullName(person)),
+    symbol: person.parent ? "child" : "contacts",
+    action: family ? "host-family-rsvp" : "manual-rsvp",
+    id: person.plusOneFor || person.id,
+    attributes: "data-rsvp-person-card",
+    meta: ui`${eventHouseholdID(person.inviteCode)}<span>${C(status)}</span>${selections}`,
+  });
 }
-function rsvpTotals(guests, attendance, attendingFamily = []) {
+function rsvpTotals(guests, attendance, attendingFamily, groups) {
+  const count = (people, status) => {
+    const matched = people.filter(
+      ({ id }) => status === null || (attendance[id] || "") === status,
+    );
+    const children = matched.filter(({ parent }) => !!parent).length;
+    return ui`${matched.length - children} ${C("Adults")} &amp; ${children} ${C("Children")}`;
+  };
   return ui`<div class="rsvp-totals">${[
     [null, "Invited"],
     ["yes", "Attending"],
     ["no", "Not Attending"],
     ["", "No Responses"],
   ]
-    .map(([status, label]) => {
-      const people = (
-        status === "yes" ? [...guests, ...attendingFamily] : guests
-      ).filter(
-        ({ id }) => status === null || (attendance[id] || "") === status,
-      );
-      const children = people.filter(({ parent }) => !!parent).length;
-      return ui`<div><strong>${people.length - children} ${C("Adults")} &amp; ${children} ${C("Children")}</strong><span>${C(label)}</span></div>`;
-    })
+    .map(
+      ([status, label]) =>
+        ui`<div><strong>${count(status === "yes" ? [...guests, ...attendingFamily] : guests, status)}${groups.length ? ui` ${C("Total")}` : ""}</strong>${groups.length ? ui`<ul class="rsvp-inviter-counts">${groups.map(([member, people]) => ui`<li>${member ? escape(member.first) : C("Unassigned")} – ${count(people, status)}</li>`).join("")}</ul>` : ""}<span>${C(label)}</span></div>`,
+    )
     .join("")}</div>`;
 }
 async function dashboard() {
@@ -3259,15 +3275,11 @@ async function dashboard() {
     people.push(guest);
     grouped.set(inviter, people);
   }
-  const inviterTotals = [...grouped].some(([member]) => member)
-    ? ui`<section><h3>${C("Invited By")}</h3>${[...inviters.values(), null]
+  const inviterGroups = [...grouped].some(([member]) => member)
+    ? [...inviters.values(), null]
         .filter((member) => grouped.has(member))
-        .map(
-          (member) =>
-            ui`<section><h4>${member ? escape(fullName(member)) : C("Unassigned")}</h4>${rsvpTotals(grouped.get(member), attendance)}</section>`,
-        )
-        .join("")}</section>`
-    : "";
+        .map((member) => [member, grouped.get(member)])
+    : [];
   const family = d.hostFamily || [];
   const choices = Object.assign(
     {},
@@ -3284,20 +3296,33 @@ async function dashboard() {
           responders.get(response.guest) ||
             d.guests.find(({ id }) => id === response.guest),
         );
-  const contributionRows = d.responses.flatMap((response) =>
-    [
-      ...Object.entries(response.claims)
-        .filter(([key]) => menuNames.has(key))
-        .map(([key, quantity]) => [menuNames.get(key), quantity]),
-      ...(response.customItems || []).map(({ name, quantity }) => [
-        name,
-        quantity,
-      ]),
-    ].map(
-      ([name, quantity]) =>
-        ui`<li>${escape(responseName(response))}: ${escape(name)} × ${quantity}</li>`,
-    ),
+  const contributions = new Map(
+    d.responses.map((response) => [
+      response.guest,
+      [
+        ...Object.entries(response.claims)
+          .filter(([key]) => menuNames.has(key))
+          .map(([key, quantity]) => [menuNames.get(key), quantity]),
+        ...(response.customItems || []).map(({ name, quantity }) => [
+          name,
+          quantity,
+        ]),
+      ],
+    ]),
   );
+  const contributionRows = d.responses.flatMap((response) =>
+    contributions
+      .get(response.guest)
+      .map(
+        ([name, quantity]) =>
+          ui`<li>${escape(responseName(response))}: ${escape(name)} × ${quantity}</li>`,
+      ),
+  );
+  const selectionsFor = (person) => {
+    const choice = menuNames.get(choices[person.id]);
+    const bringing = contributions.get(person.id) || [];
+    return ui`${choice ? ui`<small>${C("Your choice")} · ${escape(choice)}</small>` : ""}${bringing.length ? ui`<small>${C("Something to bring")} · ${bringing.map(([name, quantity]) => ui`${escape(name)} × ${quantity}`).join(", ")}</small>` : ""}`;
+  };
   const choiceRows = [...guests, ...family]
     .filter(({ id }) => menuNames.has(choices[id]))
     .map(
@@ -3305,33 +3330,32 @@ async function dashboard() {
         ui`<li>${escape(fullName(person))}: ${escape(menuNames.get(choices[person.id]))}</li>`,
     );
   const overall = d.event.familyInvited
-    ? rsvpTotals([...guests, ...family], attendance)
-    : rsvpTotals(guests, attendance, family);
+    ? rsvpTotals([...guests, ...family], attendance, [], inviterGroups)
+    : rsvpTotals(guests, attendance, family, inviterGroups);
+  const peopleList = (people, isFamily = false) =>
+    ui`<ul class="browse-rows rsvp-person-cards">${people
+      .map((person) =>
+        rsvpPersonCard(
+          person,
+          attendance[person.id],
+          selectionsFor(person),
+          isFamily,
+        ),
+      )
+      .join("")}</ul>`;
+  const familyList = family.length
+    ? ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(d.familyNotes ? { notes: d.familyNotes } : null)}${peopleList(family, true)}</section>`
+    : "";
   modal(
     C(state.actionEvent ? "RSVP dashboard" : "Choose an invited guest"),
-    ui`<p>${escape(e.title)}</p>${state.actionEvent ? overall : ""}${inviterTotals}${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
+    ui`${state.actionEvent ? ui`<p>${escape(e.title)}</p>${overall}` : ""}${familyList}<div class="rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}<ul class="browse-rows">${withPlusOnes(
-              group.people,
-            )
-              .map((guest) =>
-                row({
-                  title: escape(fullName(guest)),
-                  symbol: guest.parent ? "child" : "contacts",
-                  meta: ui`${eventHouseholdID(guest.inviteCode)}${C(attendance[guest.id] === "yes" ? "Attending" : attendance[guest.id] === "no" ? "Not attending" : "No response")}`,
-                  controls: button(
-                    "manual-rsvp",
-                    H("RSVP"),
-                    `data-id="${escape(guest.plusOneFor || guest.id)}"`,
-                  ),
-                }),
-              )
-              .join("")}</ul></li>`,
+            ui`<section class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${peopleList(withPlusOnes(group.people))}</section>`,
         )
-        .join("") || M("<li>No invited guests.</li>")
-    }</ul>${
+        .join("") || ui`<p>${C("No invited guests.")}</p>`
+    }</div>${
       d.menu.some(({ kind }) => kind !== "choice") || contributionRows.length
         ? ui`<h3>${C("Something to bring")}</h3>${d.menu
             .filter(({ kind }) => kind !== "choice")

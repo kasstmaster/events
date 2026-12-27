@@ -158,7 +158,7 @@ try {
         .locator(".rsvp-households .browse-row button")
         .first()
         .innerText(),
-      "RSVP",
+      "Casey Example",
     );
     await page.screenshot({
       path: `test-results/household-rsvp-${width}.png`,
