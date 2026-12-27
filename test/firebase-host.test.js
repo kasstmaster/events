@@ -1,3 +1,5 @@
+import { sha256Hex } from "../server/digests.js";
+import { DEVICE_ROTATION_MS } from "../server/device-sessions.js";
 import test from "node:test";
 import { application, password } from "./helpers/application.js";
 import assert from "node:assert/strict";
@@ -446,8 +448,32 @@ test("existing household host connects Firebase and loses every Gather session w
     f.store.household(original.household.id).id,
     original.household.id,
   );
+  const sessionHash = sha256Hex(result.cookie.split("=")[1]);
+  const proof = f.store.get("passwordless-session", sessionHash, "platform");
+  f.store.put(
+    "passwordless-session",
+    sessionHash,
+    "platform",
+    {
+      ...proof,
+      rotatedAt: Date.now() - DEVICE_ROTATION_MS - 1,
+    },
+    proof.version,
+  );
+  for (const path of ["/", "/api/startup?view=home", "/api/app/manifest"]) {
+    const reopened = await f.request(path, { cookie: result.cookie });
+    assert.equal(reopened.status, 200);
+    assert.equal(
+      reopened.cookie,
+      undefined,
+      "closing during a read cannot lose a replacement cookie",
+    );
+  }
+  const renewed = await f.request("/api/session", { cookie: result.cookie });
+  assert.equal(renewed.body.role, "host");
+  assert.ok(renewed.cookie && renewed.cookie !== result.cookie);
   actual.disabled = true;
-  const blocked = await f.request("/api/host", { cookie: result.cookie });
+  const blocked = await f.request("/api/host", { cookie: renewed.cookie });
   assert.notEqual(
     blocked.status,
     200,
