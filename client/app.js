@@ -307,7 +307,7 @@ const isEditing = () =>
   !!document.querySelector(
     "form[data-form=rsvp][data-dirty=true],form[data-form=guest],form[data-form^=personal-][data-dirty=true],form[data-form=username-recovery][data-dirty=true],:is(.inline-household-details,.inline-event-details)[data-dirty=true]",
   ) ||
-  $("#editor").open ||
+  !!document.querySelector("dialog[open]") ||
   !!document.querySelector(".browse-menu[open]") ||
   document.activeElement?.matches("input,select,textarea");
 function adoptInitialPage(kind) {
