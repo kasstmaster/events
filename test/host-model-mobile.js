@@ -207,9 +207,31 @@ try {
       return (await response.json()).start_url;
     });
     await installed.close();
-    installed = await chromium.launchPersistentContext(profile, options);
+    installed = await chromium.launchPersistentContext(profile, {
+      ...options,
+      serviceWorkers: "block",
+    });
+    await installed.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query) =>
+        query === "(display-mode: standalone)"
+          ? { matches: true }
+          : original(query);
+    });
+    const launchURL = new URL(launchPath, origin).href;
+    await installed.route(
+      launchURL,
+      async (route) => {
+        // Model a launcher opening the document without the stored cookie.
+        const response = await fetch(launchURL);
+        const markup = await response.text();
+        assert.match(markup, /"session":\{"role":null\}/);
+        await route.fulfill({ contentType: "text/html", body: markup });
+      },
+      { times: 1 },
+    );
     const reopened = installed.pages()[0] || (await installed.newPage());
-    await reopened.goto(new URL(launchPath, origin).href);
+    await reopened.goto(launchURL);
     await reopened.locator('[data-action="new-event"]').first().waitFor();
     assert.equal(
       await reopened.locator('form[data-form="host-login"]').count(),

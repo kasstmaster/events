@@ -91,9 +91,17 @@ function startStartupRead() {
   const path = location.pathname;
   const { url } = startupRoute(path);
   const initialEvent = document.querySelector("#gather-public-event");
-  const response = initialEvent
-    ? Promise.resolve(new Response(initialEvent.textContent))
-    : fetch(url, { credentials: path === "/" ? "include" : "same-origin" });
+  // A launcher navigation can omit a Strict cookie that a same-origin
+  // request can still send. Recheck only an installed app's signed-out Home.
+  const recheckInstalledHome =
+    path === "/" &&
+    initialEvent &&
+    matchMedia("(display-mode: standalone)").matches &&
+    !document.querySelector("#app[data-gather-initial]");
+  const response =
+    initialEvent && !recheckInstalledHome
+      ? Promise.resolve(new Response(initialEvent.textContent))
+      : fetch(url, { credentials: path === "/" ? "include" : "same-origin" });
   if (initialEvent) initialEvent.remove();
   // Store the original promise so the app handles failures through its usual UI.
   response.catch(() => {});
