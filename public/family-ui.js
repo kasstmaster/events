@@ -7,6 +7,7 @@ import {
   sorting,
   topbar,
   editorActions,
+  browseDisclosure,
   row,
   searchBox,
   ordered,
@@ -468,35 +469,40 @@ export function familyTools(ctx) {
               )
                 .map(
                   (item) =>
-                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}">${checkbox("", null, { checked: item.completed, extra: `aria-label="${H("Complete")} ${escape(item.title)}"  data-family-check="${item.id}"` })}<span class="family-item-title browse-row-content">${escape(item.title)}</span>${
+                    `<li data-family-item="${item.id}" class="browse-row ${item.completed ? "completed" : ""}">${checkbox("", null, { checked: item.completed, extra: `aria-label="${H("Complete")} ${escape(item.title)}"  data-family-check="${item.id}"` })}<div class="browse-row-content">${
                       adult()
-                        ? `<div class="browse-row-actions">${tool("family-item-edit", "Edit item", item.id, "edit")}${menu(
-                            "Item actions",
-                            "more",
-                            [
-                              ...(!d.preferences.alphabetical
-                                ? [
-                                    {
-                                      action: "family-item-up",
-                                      label: "Move up",
-                                      id: item.id,
-                                    },
-                                    {
-                                      action: "family-item-down",
-                                      label: "Move down",
-                                      id: item.id,
-                                    },
-                                  ]
-                                : []),
-                              {
-                                action: "family-item-delete",
-                                label: "Delete item",
-                                id: item.id,
-                              },
-                            ],
-                          )}${!d.preferences.alphabetical ? `<button type="button" data-family-drag="${item.id}" draggable="true" aria-label="${H("Drag")} ${escape(item.title)}">↕</button>` : ""}</div>`
-                        : ""
-                    }</li>`,
+                        ? browseDisclosure(
+                            escape(item.title),
+                            `${tool("family-item-edit", "Edit item", item.id, "edit")}${menu(
+                              "Item actions",
+                              "more",
+                              [
+                                ...(!d.preferences.alphabetical
+                                  ? [
+                                      {
+                                        action: "family-item-up",
+                                        label: "Move up",
+                                        id: item.id,
+                                      },
+                                      {
+                                        action: "family-item-down",
+                                        label: "Move down",
+                                        id: item.id,
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  action: "family-item-delete",
+                                  label: "Delete item",
+                                  id: item.id,
+                                },
+                              ],
+                            )}${!d.preferences.alphabetical ? `<button type="button" data-family-drag="${item.id}" draggable="true" aria-label="${H("Drag")} ${escape(item.title)}">↕</button>` : ""}`,
+                            "",
+                            "family-item-title",
+                          )
+                        : `<span class="family-item-title">${escape(item.title)}</span>`
+                    }</div></li>`,
                 )
                 .join("") ||
               `<li class="browse-empty">${H("No items here yet.")}</li>`

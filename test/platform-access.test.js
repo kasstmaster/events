@@ -469,6 +469,7 @@ test("Family History shows active households immediately and derives cousins fro
           relationship: "Child",
           phone: "private-phone",
         },
+        { id: "removed-contact", first: "Removed contact", archived: true },
       ],
     });
   }
@@ -478,8 +479,11 @@ test("Family History shows active households immediately and derives cousins fro
   );
   assert.equal((await f.request(historyPath)).status, 401);
   const directory = await f.request(editPath, { cookie: f.admin });
-  const first = directory.body.adults.find(({ name }) => name === "Alex");
-  const second = directory.body.adults.find(({ name }) => name === "Jordan");
+  assert.ok(
+    directory.body.people.every(({ name }) => name !== "Removed contact"),
+  );
+  const first = directory.body.people.find(({ name }) => name === "Alex");
+  const second = directory.body.people.find(({ name }) => name === "Jordan");
   const relationship = {
     first: first.key,
     relation: "Brother",
@@ -512,7 +516,53 @@ test("Family History shows active households immediately and derives cousins fro
         name === "Alex" && relationship === "Uncle" && relative === "Blake",
     ),
   );
-  assert.doesNotMatch(JSON.stringify(alpha), /private-phone|example\.test/);
+  assert.doesNotMatch(
+    JSON.stringify(alpha),
+    /Removed contact|private-phone|example\.test/,
+  );
+  const child = directory.body.people.find(({ name }) => name === "Avery");
+  const parentLink = await post({
+    first: child.key,
+    second: first.key,
+    relation: "Son",
+    reciprocal: "Father",
+  });
+  assert.equal(parentLink.status, 200);
+  const stepLink = await post({
+    first: child.key,
+    second: second.key,
+    relation: "Stepson",
+    reciprocal: "Stepmother",
+  });
+  assert.equal(stepLink.status, 200);
+  const relationships = (await view()).body.find(
+    ({ name }) => name === "Alpha",
+  ).connections;
+  assert.ok(
+    relationships.some(
+      ({ name, relationship, relative }) =>
+        name === "Avery" && relationship === "Son" && relative === "Alex",
+    ),
+  );
+  assert.ok(
+    relationships.some(
+      ({ name, relationship, relative }) =>
+        name === "Avery" && relationship === "Stepson" && relative === "Jordan",
+    ),
+  );
+  const storedStep = stepLink.body.connections.find(
+    ({ relation }) => relation === "Stepson",
+  );
+  assert.equal(
+    (
+      await post({
+        id: storedStep.id,
+        version: storedStep.version,
+        remove: true,
+      })
+    ).status,
+    200,
+  );
   const [{ id, version }] = saved.body.connections;
   assert.equal((await post({ id, version, remove: true })).status, 200);
   assert.deepEqual(

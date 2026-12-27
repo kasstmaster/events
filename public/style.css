@@ -2646,10 +2646,6 @@ body #app .contacts-select-event {
   overflow-wrap: anywhere;
 }
 
-.address-family-icon {
-  justify-self: center;
-  object-fit: contain;
-}
 .address-title-content .address-guest-id {
   white-space: normal;
 }
@@ -3268,8 +3264,6 @@ body #notice {
 .address-book-panel {
   --address-book-inset: 25px;
   --contact-row-inset: 16px;
-  --contact-action-width: 44px;
-  --contact-checkbox-width: 22px;
   padding-inline: var(--address-book-inset);
 }
 body .address-book-panel .browse-category {
@@ -3281,37 +3275,9 @@ body .address-book-panel .browse-category {
 body .address-book-panel .browse-row {
   padding-inline: var(--contact-row-inset);
 }
-/* Keep the name column aligned when a contact has fewer available actions. */
-.address-book-panel [data-contact-kind] > .browse-row-actions {
-  display: grid;
-  flex: none;
-  grid-template-columns:
-    var(--contact-checkbox-width)
-    repeat(2, var(--contact-action-width));
-  gap: var(--action-gap);
-}
-.address-book-panel [data-contact-kind] .browse-row-actions > * {
-  grid-row: 1;
-}
-.address-book-panel [data-contact-kind] .browse-row-actions > .check {
-  grid-column: 1;
-  justify-content: center;
-}
-.address-book-panel [data-contact-kind] .browse-row-actions > .nav-control {
-  grid-column: 2;
-}
-.address-book-panel [data-contact-kind] .browse-row-actions > .browse-menu {
-  grid-column: 3;
-}
-.address-book-panel .browse-row-actions > :is(.nav-control, .browse-menu) {
-  width: var(--contact-action-width);
-}
 label.contact-household-select {
   justify-content: flex-end;
-  padding-inline-end: calc(
-    2 * (var(--contact-action-width) + var(--action-gap)) +
-      var(--contact-row-inset)
-  );
+  padding-inline-end: var(--contact-row-inset);
   font-weight: normal;
   text-align: right;
 }
@@ -3371,6 +3337,19 @@ label.contact-household-select {
   )
   > :where(button, .button) {
   margin: 0;
+}
+
+/* Keep Back alongside the card tools when the editor takes over the header. */
+body.card-editor-active
+  .top-shell.appearance-active:has(.card-editing-toolbar)
+  #top-navigation {
+  display: block;
+  grid-area: 1 / 1;
+}
+body.card-editor-active
+  .top-shell.appearance-active:has(.card-editing-toolbar)
+  .app-topbar {
+  padding-block: 0;
 }
 
 .card-editing-toolbar {
@@ -4087,4 +4066,40 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 .menu-row:has([name="menuPurpose"] option[value="choice"]:checked)
   .menu-contribution {
   display: none;
+}
+
+/* Utility views share the same compact type and list rhythm. */
+[data-compact-page] body {
+  --title-font: system-ui, sans-serif;
+  --body-font: system-ui, sans-serif;
+  --description-font: system-ui, sans-serif;
+  --toolbar-label-font: system-ui, sans-serif;
+  --button-label-font: system-ui, sans-serif;
+  --title-size: 22px;
+  --text-size: 16px;
+  --description-size: 14px;
+  line-height: 1.45;
+}
+[data-compact-page] body #app #main .browse-open {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+}
+[data-compact-page] .browse-row,
+[data-compact-page] .browse-rows.family-items > li {
+  min-height: 48px;
+  gap: 8px;
+  padding-block: 2px;
+}
+[data-compact-page] .browse-row-icon:not([data-page-sort] *) {
+  display: none;
+}
+.browse-disclosure > summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.browse-disclosure > .browse-row-actions {
+  flex-wrap: wrap;
 }

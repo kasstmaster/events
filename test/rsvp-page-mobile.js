@@ -60,6 +60,16 @@ async function device(cookie, width) {
   await page.goto(origin);
   return { page, context };
 }
+async function openRSVP(page) {
+  await page
+    .locator(".event-toolbar-row")
+    .getByRole("button", { name: "RSVP", exact: true })
+    .click();
+  await page
+    .locator("dialog[data-event-confirmation]")
+    .getByRole("button", { name: "OK", exact: true })
+    .click();
+}
 try {
   const owner = (
     await api("/api/login", { email: "rsvp@example.test", password })
@@ -85,6 +95,7 @@ try {
       {
         title: "Shared RSVP Event",
         description: "Synthetic",
+        rsvpConfirmation: "Please review the RSVP details.",
         invited: [adult.id, child.id],
         menu: [
           { id: "salad", name: "Salad", kind: "potluck", quantity: 2 },
@@ -194,9 +205,13 @@ try {
       await q.locator(".top-shell .event-summary").innerText(),
       /Attending[\s\S]*2\s+Invited/,
     );
-    await q.locator('.event-toolbar-row [data-action="rsvp"]').click();
+    await openRSVP(q);
     const guestForm = q.locator('main form[data-form="rsvp"]');
     await guestForm.waitFor();
+    assert.equal(
+      await q.locator("html").getAttribute("data-compact-page"),
+      null,
+    );
     assert.equal(await q.locator("#editor[open]").count(), 0);
     await guestForm
       .getByLabel("Casey Example", { exact: true })
@@ -228,14 +243,28 @@ try {
       await q.locator(".top-shell .event-summary").innerText(),
       /4\s+Attending[\s\S]*2\s+Invited/,
     );
-    await q.locator('.event-toolbar-row [data-action="rsvp"]').click();
+    await openRSVP(q);
     await q.locator('form[data-form="rsvp"]').waitFor();
     await q.getByRole("button", { name: "Cancel", exact: true }).click();
     await q.locator(".event-hero").waitFor();
-    await p.locator('.event-toolbar-row [data-action="rsvp"]').click();
-    const eventList = p.getByRole("dialog", {
-      name: "Choose an invited guest",
-    });
+    const rsvpTrigger = p
+      .locator(".event-toolbar-row")
+      .getByRole("button", { name: "RSVP", exact: true });
+    await rsvpTrigger.click();
+    await p.locator("dialog[data-event-confirmation][open]").waitFor();
+    await p.goBack();
+    await p
+      .locator("dialog[data-event-confirmation][open]")
+      .waitFor({ state: "hidden" });
+    await p.locator(".event-hero").waitFor();
+    await openRSVP(p);
+    const eventList = p.locator("#main .host-rsvp-list");
+    await eventList.waitFor();
+    assert.equal(await p.locator("html").getAttribute("data-compact-page"), "");
+    assert.equal(
+      await q.locator("html").getAttribute("data-compact-page"),
+      null,
+    );
     await eventList
       .getByText("Casey Example: Chicken", { exact: true })
       .waitFor();
@@ -248,10 +277,14 @@ try {
       .getByText("Casey Example: Salad × 1", { exact: true })
       .waitFor();
     assert.equal(await eventList.locator(".rsvp-totals").count(), 0);
-    await eventList.getByRole("button", { name: "Close editor" }).click();
+    await p
+      .locator("#top-navigation")
+      .getByRole("button", { name: "Back", exact: true })
+      .click();
+    await p.locator(".event-hero").waitFor();
     await p.locator('.toolbar [data-action="home"]').click();
     await p.getByRole("button", { name: "RSVPs", exact: true }).click();
-    const homeList = p.getByRole("dialog", { name: "RSVP dashboard" });
+    const homeList = p.locator("#main .host-rsvp-list");
     await homeList.locator(".rsvp-totals").waitFor();
     await homeList
       .getByText("Casey Example: Chicken", { exact: true })
