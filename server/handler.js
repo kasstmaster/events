@@ -1149,7 +1149,16 @@ export function createHandler({
             : session.household !== selected.id))
       )
         fail(403, "This account is not available at this household address.");
-      const renewed = refreshDeviceSession(store, session, raw, origin);
+      // An interrupted app launch or background read may never deliver its
+      // replacement cookie. Keep remembered host credentials on passive reads.
+      const passiveHostRead =
+        replacement &&
+        session?.role === "host" &&
+        method === "GET" &&
+        path !== "/api/session";
+      const renewed = refreshDeviceSession(store, session, raw, origin, {
+        rotate: !passiveHostRead,
+      });
       if (renewed) {
         session = renewed.session;
         cookie(res, renewed.auth);
