@@ -86,7 +86,11 @@ try {
         title: "Shared RSVP Event",
         description: "Synthetic",
         invited: [adult.id, child.id],
-        menu: [{ id: "salad", name: "Salad", kind: "potluck", quantity: 2 }],
+        menu: [
+          { id: "salad", name: "Salad", kind: "potluck", quantity: 2 },
+          { id: "chicken", name: "Chicken", kind: "choice", quantity: 1 },
+          { id: "pasta", name: "Pasta", kind: "choice", quantity: 1 },
+        ],
         registries: [],
         deadline: "2028-06-01",
       },
@@ -198,6 +202,13 @@ try {
       .getByLabel("Riley · child", { exact: true })
       .selectOption("yes");
     await guestForm.getByLabel("Quantity for Salad").fill("1");
+    await guestForm
+      .locator(`[name="choice:${adult.id}"]`)
+      .selectOption("chicken");
+    await guestForm
+      .locator(`[name="choice:${child.id}"]`)
+      .selectOption("pasta");
+
     assert.equal(
       await q.evaluate(
         () => document.documentElement.scrollWidth > innerWidth + 1,
@@ -218,6 +229,27 @@ try {
     await q.locator('form[data-form="rsvp"]').waitFor();
     await q.getByRole("button", { name: "Cancel", exact: true }).click();
     await q.locator(".event-hero").waitFor();
+    await p.locator('.event-toolbar-row [data-action="rsvp"]').click();
+    const eventList = p.getByRole("dialog", {
+      name: "Choose an invited guest",
+    });
+    await eventList
+      .getByText("Casey Example: Chicken", { exact: true })
+      .waitFor();
+    await eventList.getByText(/Riley.*: Pasta/).waitFor();
+    await eventList
+      .getByText("Casey Example: Salad × 1", { exact: true })
+      .waitFor();
+    assert.equal(await eventList.locator(".rsvp-totals").count(), 0);
+    await eventList.getByRole("button", { name: "Close editor" }).click();
+    await p.locator('.toolbar [data-action="home"]').click();
+    await p.getByRole("button", { name: "RSVPs", exact: true }).click();
+    const homeList = p.getByRole("dialog", { name: "RSVP dashboard" });
+    await homeList.locator(".rsvp-totals").waitFor();
+    await homeList
+      .getByText("Casey Example: Chicken", { exact: true })
+      .waitFor();
+    await homeList.getByText(/Riley.*: Pasta/).waitFor();
     assert.deepEqual(errors, []);
     await h.context.close();
     await g.context.close();

@@ -212,11 +212,13 @@ function eventSummary(event, role) {
         ...(event.menu.some((item) => item.kind === "potluck")
           ? [
               [
-                event.menu.reduce(
-                  (n, item) =>
-                    n + Math.max(0, item.quantity - (item.claimed || 0)),
-                  0,
-                ),
+                event.menu
+                  .filter(({ kind }) => kind !== "choice")
+                  .reduce(
+                    (n, item) =>
+                      n + Math.max(0, item.quantity - (item.claimed || 0)),
+                    0,
+                  ),
                 "Items needed",
               ],
               [
@@ -545,7 +547,7 @@ export function eventPage(
   const own = event.response || { version: 0, attendance: {}, claims: {} };
   const menus =
     !archived && event.menu.length
-      ? ui`<section class="panel" data-event-section="menus"><p class="eyebrow">Something to share</p>${eventContainerTitle("At the table")}${event.menu.map((item) => ui`<div class="menu-item" data-event-edit="table" data-menu-item="${escape(item.id)}"><div><strong>${escape(item.name)}</strong><div class="muted small">${item.kind === "drink" ? C("Drinks") : C("Potluck")}</div></div><span class="pill">${Math.max(0, item.quantity - (item.claimed || 0))} needed</span></div>`).join("")}</section>`
+      ? ui`<section class="panel" data-event-section="menus"><p class="eyebrow">Something to share</p>${eventContainerTitle("At the table")}${event.menu.map((item) => ui`<div class="menu-item" data-event-edit="table" data-menu-item="${escape(item.id)}"><div><strong>${escape(item.name)}</strong><div class="muted small">${C(item.kind === "choice" ? "Your choice" : "Something to bring")}</div></div>${item.kind === "choice" ? "" : ui`<span class="pill">${Math.max(0, item.quantity - (item.claimed || 0))} needed</span>`}</div>`).join("")}</section>`
       : "";
   const modernVisitor = role === "visitor" && hostOnly;
   const answered = modernVisitor ? recipientHasRSVP(event) : own.version;
@@ -564,6 +566,18 @@ export function eventPage(
                       )
                       .join("")}</ul>`
                   : M('<p class="muted">No items selected.</p>')
+              }${
+                Object.keys(event.partyChoices || own.choices || {}).length
+                  ? ui`<h3>${C("Your choice")}</h3><ul>${event.members
+                      .filter(
+                        ({ id }) => (event.partyChoices || own.choices)?.[id],
+                      )
+                      .map(
+                        (m) =>
+                          ui`<li>${escape(memberName(m, hostOnly))}: ${escape(event.menu.find(({ id }) => id === (event.partyChoices || own.choices)[m.id])?.name || "")}</li>`,
+                      )
+                      .join("")}</ul>`
+                  : ""
               }`
             : ui`<p class="muted">${C(role === "host" && !event.invitingHousehold ? "Guests will see their RSVP information here." : "We’d love to know if you can join us.")}</p>`
         }</section>`);

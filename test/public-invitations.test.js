@@ -417,3 +417,61 @@ test("host-only RSVP cards and a shared event link use the same four-digit House
   assert.equal(revoked.status, 200);
   assert.equal((await access(rotated.body.householdID)).status, 404);
 });
+
+test("meal choices are per attendee and do not consume contribution quantities", async (t) => {
+  const f = await application(t, env);
+  const host = await f.host("Meals");
+  const adult = await f.guest(host);
+  const child = await f.guest(host, { first: "Riley", parent: adult.id });
+  const other = await f.guest(host, { first: "Someone", last: "Else" });
+  const event = await f.event(host, [adult, child, other], {
+    menu: [
+      { id: "pasta", name: "Pasta", kind: "choice", quantity: 1 },
+      { id: "salad", name: "Salad", kind: "potluck", quantity: 2 },
+    ],
+  });
+  const reference = publicEventReference(f.store, host.household.id, event.id);
+  const path = `/api/public/events/${reference}`;
+  const { shortCode, code } = recipientHouseholdID(
+    f.store,
+    host.household.id,
+    adult.id,
+  );
+  const access = await f.request(path + "/access", {
+    method: "POST",
+    data: { householdID: shortCode || code },
+  });
+  assert.equal(access.status, 200);
+  const save = (data) =>
+    f.request(path + "/rsvp", {
+      method: "PUT",
+      data: {
+        grant: access.body.grant,
+        version: 0,
+        attendance: { [adult.id]: "yes", [child.id]: "yes" },
+        claims: { salad: 1 },
+        ...data,
+      },
+    });
+  assert.equal((await save({ choices: { [other.id]: "pasta" } })).status, 400);
+  assert.equal((await save({ choices: { [adult.id]: "salad" } })).status, 400);
+  const chosen = await save({
+    choices: { [adult.id]: "pasta", [child.id]: "pasta" },
+  });
+  assert.equal(chosen.status, 200);
+  assert.deepEqual(chosen.body.event.partyChoices, {
+    [adult.id]: "pasta",
+    [child.id]: "pasta",
+  });
+  assert.deepEqual(chosen.body.event.response.claims, { salad: 1 });
+  assert.equal(
+    chosen.body.event.menu.find(({ id }) => id === "pasta").claimed,
+    0,
+  );
+  const changed = await save({
+    version: chosen.body.event.response.version,
+    attendance: { [child.id]: "no" },
+  });
+  assert.equal(changed.status, 200);
+  assert.deepEqual(changed.body.event.partyChoices, { [adult.id]: "pasta" });
+});

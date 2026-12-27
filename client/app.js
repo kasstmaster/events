@@ -2879,22 +2879,35 @@ document.addEventListener("input", (event) => {
 function menuRow(item = {}) {
   return ui`<div class="menu-row" data-menu-id="${item.id || crypto.randomUUID()}">${field(H("Item name"), "menuName", item.name || "", "text", 'required maxlength="160"')}<div class="row">${select(
     H("Menu"),
+    "menuPurpose",
+    [
+      ["bring", C("Something to bring")],
+      ["choice", C("Your choice")],
+    ],
+    item.kind === "choice" ? "choice" : "bring",
+  )}<span class="menu-contribution">${select(
+    H("Contribution type"),
     "menuKind",
     [
-      ["potluck", C("Potluck")],
+      ["potluck", C("Food")],
       ["drink", C("Drinks")],
     ],
-    item.kind || "potluck",
-  )}${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", 'required min="1" max="10000"')}${button("remove-menu", H("Remove"), "", "quiet")}</div>${field(H("Ingredients and allergens"), "menuIngredients", (item.ingredients || []).join(", "), "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="small" data-dish-preferences>${escape(dishPreferences(item.name || "", item.ingredients || [], state.editingEvent?.invited || []))}</p></div>`;
+    item.kind === "drink" ? "drink" : "potluck",
+  )}</span><span class="menu-contribution">${field(H("Needed"), "menuQuantity", item.quantity || 1, "number", `required min="1" max="10000" ${item.kind === "choice" ? "disabled" : ""}`)}</span>${button("remove-menu", H("Remove"), "", "quiet")}</div>${field(H("Ingredients and allergens"), "menuIngredients", (item.ingredients || []).join(", "), "text", 'maxlength="5000" placeholder="e.g. citrus, dairy"')}<p class="small" data-dish-preferences>${escape(dishPreferences(item.name || "", item.ingredients || [], state.editingEvent?.invited || []))}</p></div>`;
 }
 function readMenuRows(form) {
-  return [...form.querySelectorAll(".menu-row")].map((row) => ({
-    id: row.dataset.menuId,
-    name: row.querySelector("[name=menuName]").value,
-    ingredients: foodList(row.querySelector("[name=menuIngredients]").value),
-    kind: row.querySelector("[name=menuKind]").value,
-    quantity: Number(row.querySelector("[name=menuQuantity]").value),
-  }));
+  return [...form.querySelectorAll(".menu-row")].map((row) => {
+    const choice = row.querySelector("[name=menuPurpose]").value === "choice";
+    return {
+      id: row.dataset.menuId,
+      name: row.querySelector("[name=menuName]").value,
+      ingredients: foodList(row.querySelector("[name=menuIngredients]").value),
+      kind: choice ? "choice" : row.querySelector("[name=menuKind]").value,
+      quantity: choice
+        ? 1
+        : Number(row.querySelector("[name=menuQuantity]").value),
+    };
+  });
 }
 function registryRow(registry = {}) {
   return ui`<div class="registry-row" data-registry-id="${registry.id || crypto.randomUUID()}">${field(H("Registry title"), "registryTitle", registry.title || "", "text", 'required maxlength="100" placeholder="Wedding Registry"')}${field(H("Registry URL"), "registryUrl", registry.url || "", "url", 'required maxlength="2048" placeholder="https://…"')}${informationEditor(popupRuns(registry.confirmation), "Registry confirmation message (optional)", true)}<div class="row">${button("registry-up", H("↑ Move up"), 'aria-label="Move registry up"', "quiet")}${button("registry-down", H("↓ Move down"), 'aria-label="Move registry down"', "quiet")}${button("remove-registry", H("Remove registry"), "", "quiet")}</div></div>`;
@@ -3041,26 +3054,64 @@ function rsvpMenuFields(event, manual = false, draft) {
     !Object.values(draft?.claims || event.response.claims || {}).some(
       (quantity) => quantity > 0,
     );
-  return ui`<fieldset><legend>Something to bring</legend>${
-    event.menu
-      .map((item) => {
-        const mine = event.response.claims[item.id] || 0;
-        const matches = ingredientAllergens(
-          [item.name, ...(item.ingredients || [])],
-          allergies.ingredients,
-        );
-        const alerts = [
-          ...new Set([
-            ...matches,
-            ...allergies.dishes.filter(
-              (dish) => foodKey(dish) === foodKey(item.name),
+  const contributions = event.menu.filter(({ kind }) => kind !== "choice");
+  const choices = event.menu.filter(({ kind }) => kind === "choice");
+  const alertsFor = (item) => [
+    ...new Set([
+      ...ingredientAllergens(
+        [item.name, ...(item.ingredients || [])],
+        allergies.ingredients,
+      ),
+      ...allergies.dishes.filter(
+        (dish) => foodKey(dish) === foodKey(item.name),
+      ),
+    ]),
+  ];
+  const priorChoices = event.partyChoices || event.response.choices || {};
+  const attendance = event.partyAttendance || event.response.attendance;
+  const members = draft
+    ? event.members.filter(
+        ({ id }) => (draft.attendance[id] || attendance[id]) === "yes",
+      )
+    : event.members;
+  return ui`${
+    contributions.length || !choices.length
+      ? ui`<fieldset><legend>${C("Something to bring")}</legend>${
+          contributions
+            .map((item) => {
+              const mine = event.response.claims[item.id] || 0;
+              const alerts = alertsFor(item);
+              return ui`<div class="menu-item"><label class="grow">${escape(item.name)}<small>${item.kind === "drink" ? C("Drinks") : C("Potluck")} · ${Math.max(0, item.quantity - item.claimed)} remaining</small>${alerts.length ? ui`<small><strong>${C("Allergy alert")}:</strong> ${escape(alerts.join(", "))}</small>` : ""}</label>${field(M('<span class="sr-only">Quantity for ') + escape(item.name) + "</span>", "claim:" + item.id, draft?.claims[item.id] ?? mine, "number", `min="0" max="${Math.max(mine, item.quantity - item.claimed + mine)}" required`)}</div>`;
+            })
+            .join("") || M("<p>No menu items yet.</p>")
+        }</fieldset>`
+      : ""
+  }${
+    choices.length && members.length
+      ? ui`<fieldset><legend>${C("Your choice")}</legend>${members
+          .map((member) =>
+            select(
+              ui`${C("Choice for")} ${escape(fullName(member))}`,
+              "choice:" + member.id,
+              [
+                ["", C("No choice selected")],
+                ...choices.map((item) => {
+                  const alerts = alertsFor(item);
+                  return [
+                    item.id,
+                    item.name +
+                      (alerts.length
+                        ? ` · ${C("Allergy alert")}: ${alerts.join(", ")}`
+                        : ""),
+                  ];
+                }),
+              ],
+              draft?.choices?.[member.id] ?? priorChoices[member.id] ?? "",
             ),
-          ]),
-        ];
-        return ui`<div class="menu-item"><label class="grow">${escape(item.name)}<small>${item.kind === "drink" ? C("Drinks") : C("Potluck")} · ${Math.max(0, item.quantity - item.claimed)} remaining</small>${alerts.length ? ui`<small><strong>${C("Allergy alert")}:</strong> ${escape(alerts.join(", "))}</small>` : ""}</label>${field(M('<span class="sr-only">Quantity for ') + escape(item.name) + "</span>", "claim:" + item.id, draft?.claims[item.id] ?? mine, "number", `min="0" max="${Math.max(mine, item.quantity - item.claimed + mine)}" required`)}</div>`;
-      })
-      .join("") || M("<p>No menu items yet.</p>")
-  }</fieldset>${event.customItemsEnabled ? ui`${requireMenu ? ui`<p class="small" data-custom-menu-hint ${customLocked ? "" : "hidden"}>${C("Select at least one menu item to add a custom item.")}</p>` : ""}${area(H("Custom items · one per line"), "customItems", draft?.customItems ?? (event.response.customItems || []).map((i) => i.name).join("\n"), `maxlength="5000" ${requireMenu ? "data-require-menu-selection" : ""} ${customLocked ? "readonly" : ""}`)}` : ""}`;
+          )
+          .join("")}</fieldset>`
+      : ""
+  }${event.customItemsEnabled ? ui`${requireMenu ? ui`<p class="small" data-custom-menu-hint ${customLocked ? "" : "hidden"}>${C("Select at least one menu item to add a custom item.")}</p>` : ""}${area(H("Custom items · one per line"), "customItems", draft?.customItems ?? (event.response.customItems || []).map((i) => i.name).join("\n"), `maxlength="5000" ${requireMenu ? "data-require-menu-selection" : ""} ${customLocked ? "readonly" : ""}`)}` : ""}`;
 }
 function rsvpFields(event, manual = false) {
   return ui`<p>${escape(event.title)}</p>${eventHouseholdID(event.householdID)}${event.deadline && !manual ? ui`<p class="muted small">RSVP by ${escape(dateLabel(event.deadline))}. Responses close after this date.</p>` : ""}<fieldset><legend>${event.hostFamily ? C("Your family") : C("Your invited party")}</legend>${event.members
@@ -3218,41 +3269,82 @@ async function dashboard() {
         .join("")}</section>`
     : "";
   const family = d.hostFamily || [];
+  const choices = Object.assign(
+    {},
+    ...d.responses.map((response) => response.choices),
+  );
+  const menuNames = new Map(d.menu.map(({ id, name }) => [id, name]));
+  const responders = new Map(
+    (d.responders || []).map((person) => [person.id, person]),
+  );
+  const responseName = (response) =>
+    response.hostFamily
+      ? C("Your family")
+      : fullName(
+          responders.get(response.guest) ||
+            d.guests.find(({ id }) => id === response.guest),
+        );
+  const contributionRows = d.responses.flatMap((response) =>
+    [
+      ...Object.entries(response.claims)
+        .filter(([key]) => menuNames.has(key))
+        .map(([key, quantity]) => [menuNames.get(key), quantity]),
+      ...(response.customItems || []).map(({ name, quantity }) => [
+        name,
+        quantity,
+      ]),
+    ].map(
+      ([name, quantity]) =>
+        ui`<li>${escape(responseName(response))}: ${escape(name)} × ${quantity}</li>`,
+    ),
+  );
+  const choiceRows = [...guests, ...family]
+    .filter(({ id }) => menuNames.has(choices[id]))
+    .map(
+      (person) =>
+        ui`<li>${escape(fullName(person))}: ${escape(menuNames.get(choices[person.id]))}</li>`,
+    );
   const overall = d.event.familyInvited
     ? rsvpTotals([...guests, ...family], attendance)
     : rsvpTotals(guests, attendance, family);
   modal(
-    C("RSVP dashboard"),
-    ui`<p>${escape(e.title)}</p>${overall}${inviterTotals}${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
+    C(state.actionEvent ? "RSVP dashboard" : "Choose an invited guest"),
+    ui`<p>${escape(e.title)}</p>${state.actionEvent ? overall : ""}${inviterTotals}${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<li class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${withPlusOnes(
+            ui`<li class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}<ul class="browse-rows">${withPlusOnes(
               group.people,
             )
-              .map(
-                (g) =>
-                  ui`<div class="rsvp-person"><span>${escape(fullName(g))}${eventHouseholdID(g.inviteCode)}<small>${(attendance[g.id] || "") === "yes" ? C("Attending") : attendance[g.id] === "no" ? C("Not attending") : C("No response")}</small></span>${button("manual-rsvp", H("RSVP"), `data-id="${g.plusOneFor || g.id}"`)}</div>`,
+              .map((guest) =>
+                row({
+                  title: escape(fullName(guest)),
+                  symbol: guest.parent ? "child" : "contacts",
+                  meta: ui`${eventHouseholdID(guest.inviteCode)}${C(attendance[guest.id] === "yes" ? "Attending" : attendance[guest.id] === "no" ? "Not attending" : "No response")}`,
+                  controls: button(
+                    "manual-rsvp",
+                    H("RSVP"),
+                    `data-id="${escape(guest.plusOneFor || guest.id)}"`,
+                  ),
+                }),
               )
-              .join("")}</li>`,
+              .join("")}</ul></li>`,
         )
         .join("") || M("<li>No invited guests.</li>")
-    }</ul><h3>Potluck & drinks</h3>${d.menu.map((item) => ui`<div class="menu-item"><strong>${escape(item.name)}</strong><span>${item.claimed} / ${item.quantity} · ${Math.max(0, item.quantity - item.claimed)} remaining</span></div>`).join("")}<h3>Custom menu items</h3><ul>${d.responses.flatMap((r) => (r.customItems || []).map((i) => ui`<li>${escape(r.hostFamily ? C("Your family") : fullName(d.guests.find((g) => g.id === r.guest)))}: ${escape(i.name)} × ${i.quantity}</li>`)).join("") || "<li>No custom items.</li>"}</ul><h3>Who’s bringing what</h3><ul>${
-      d.responses
-        .filter((r) => Object.keys(r.claims).length)
-        .map(
-          (r) =>
-            ui`<li>${escape(r.hostFamily ? C("Your family") : fullName(d.guests.find((g) => g.id === r.guest)))}: ${Object.entries(
-              r.claims,
+    }</ul>${
+      d.menu.some(({ kind }) => kind !== "choice") || contributionRows.length
+        ? ui`<h3>${C("Something to bring")}</h3>${d.menu
+            .filter(({ kind }) => kind !== "choice")
+            .map(
+              (item) =>
+                ui`<div class="menu-item"><strong>${escape(item.name)}</strong><span>${item.claimed} / ${item.quantity} · ${Math.max(0, item.quantity - item.claimed)} remaining</span></div>`,
             )
-              .map(
-                ([key, n]) =>
-                  `${escape(d.menu.find((m) => m.id === key)?.name)} × ${n}`,
-              )
-              .join(", ")}</li>`,
-        )
-        .join("") || M("<li>No items claimed yet.</li>")
-    }</ul>${button("refresh-dashboard", H("Refresh totals"))}`,
+            .join(
+              "",
+            )}<ul>${contributionRows.join("") || M("<li>No items claimed yet.</li>")}</ul>`
+        : ""
+    }${d.menu.some(({ kind }) => kind === "choice") ? ui`<h3>${C("Your choice")}</h3><ul>${choiceRows.join("") || ui`<li>${C("No choices selected yet.")}</li>`}</ul>` : ""}
+    ${button("refresh-dashboard", H("Refresh totals"))}`,
   );
 }
 async function copyText(text, container = document.body) {
@@ -3833,10 +3925,12 @@ async function submit(form) {
     const e = state.manualRSVP || selectedEvent(),
       returnEvent = state.event,
       attendance = { ...state.visitor?.rsvpDraft?.attendance },
-      claims = {};
+      claims = {},
+      choices = {};
     for (const [key, val] of data) {
       if (key.startsWith("attendance:")) attendance[key.slice(11)] = val;
       if (key.startsWith("claim:")) claims[key.slice(6)] = Number(val);
+      if (key.startsWith("choice:")) choices[key.slice(7)] = val;
     }
     const inline = state.session.role === "visitor" && state.hostOnly;
     const grant = state.visitor?.grant;
@@ -3857,6 +3951,7 @@ async function submit(form) {
           partyVersions: e.partyVersions,
           attendance,
           claims,
+          choices,
           customItems: value.customItems
             ? value.customItems
                 .split("\n")
@@ -5334,7 +5429,7 @@ async function runAction(target) {
       rsvp(
         {
           ...projection,
-          householdID: state.data.guests.find((guest) => guest.id === key)
+          householdID: state.data.guests?.find((guest) => guest.id === key)
             ?.inviteCode,
         },
         true,
@@ -5434,6 +5529,7 @@ async function runAction(target) {
             ...(event.partyAttendance || event.response.attendance),
           },
           claims: { ...event.response.claims },
+          choices: { ...(event.partyChoices || event.response.choices) },
           customItems: (event.response.customItems || [])
             .map((item) => item.name)
             .join("\n"),
@@ -5477,20 +5573,7 @@ async function runAction(target) {
         state.session.role === "host" &&
         !selectedEvent()?.invitingHousehold
       ) {
-        const e = selectedEvent();
-        modal(
-          C("Choose an invited guest"),
-          hostFamilyList(e.members || []) +
-            householdGroups(
-              state.data.guests.filter((g) => e.invited.includes(g.id)),
-              state.data.addresses,
-            )
-              .map(
-                (group) =>
-                  ui`<section class="rsvp-household"><h3>${escape(group.label)}</h3><ul class="browse-rows">${group.people.map((g) => row({ title: escape(fullName(g)), symbol: g.parent ? "child" : "contacts", action: "manual-rsvp", id: g.id })).join("")}</ul></section>`,
-              )
-              .join("") || M("<p>No invited guests.</p>"),
-        );
+        await dashboard();
         return;
       }
       rsvp();
@@ -5644,7 +5727,15 @@ document.addEventListener("input", (event) => {
   if (!draft || !input.closest("#recipient-rsvp form")) return;
   if (input.name.startsWith("claim:"))
     draft.claims[input.name.slice(6)] = input.value;
+  else if (input.name.startsWith("choice:"))
+    draft.choices[input.name.slice(7)] = input.value;
   else if (input.name === "customItems") draft.customItems = input.value;
+});
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (input.name === "menuPurpose")
+    input.closest(".menu-row").querySelector("[name=menuQuantity]").disabled =
+      input.value === "choice";
 });
 document.addEventListener("input", (event) => {
   if (!event.target.matches('input[name^="claim:"]')) return;

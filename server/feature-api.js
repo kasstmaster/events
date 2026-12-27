@@ -102,6 +102,15 @@ function changeEventInvitations(
         {
           ...response,
           attendance,
+          ...(response.choices
+            ? {
+                choices: Object.fromEntries(
+                  Object.entries(response.choices).filter(([key]) =>
+                    Object.hasOwn(attendance, key),
+                  ),
+                ),
+              }
+            : {}),
           claims: attending ? response.claims : {},
           customItems: attending ? response.customItems : [],
         },
@@ -196,6 +205,15 @@ function changeEventInvitations(
           {
             ...response,
             attendance,
+            ...(response.choices
+              ? {
+                  choices: Object.fromEntries(
+                    Object.entries(response.choices).filter(([key]) =>
+                      Object.hasOwn(attendance, key),
+                    ),
+                  ),
+                }
+              : {}),
             claims: attending ? response.claims : {},
             customItems: attending ? response.customItems : [],
           },
