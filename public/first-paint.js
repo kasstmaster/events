@@ -212,11 +212,13 @@ function eventSummary(event, role) {
         ...(event.menu.some((item) => item.kind === "potluck")
           ? [
               [
-                event.menu.reduce(
-                  (n, item) =>
-                    n + Math.max(0, item.quantity - (item.claimed || 0)),
-                  0,
-                ),
+                event.menu
+                  .filter(({ kind }) => kind !== "choice")
+                  .reduce(
+                    (n, item) =>
+                      n + Math.max(0, item.quantity - (item.claimed || 0)),
+                    0,
+                  ),
                 "Items needed",
               ],
               [
