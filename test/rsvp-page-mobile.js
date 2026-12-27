@@ -247,6 +247,7 @@ try {
     await q.locator('form[data-form="rsvp"]').waitFor();
     await q.getByRole("button", { name: "Cancel", exact: true }).click();
     await q.locator(".event-hero").waitFor();
+    await p.bringToFront();
     const rsvpTrigger = p
       .locator(".event-toolbar-row")
       .getByRole("button", { name: "RSVP", exact: true });
