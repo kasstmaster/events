@@ -4067,8 +4067,10 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   --description-size: 14px;
   line-height: 1.45;
 }
-[data-compact-page] .browse-content {
-  max-width: 100%;
+[data-compact-page] body #app #main .browse-open {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
 }
 [data-compact-page] .browse-row,
 [data-compact-page] .browse-rows.family-items > li {

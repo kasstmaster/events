@@ -1540,6 +1540,7 @@ function render(target = $("#app"), example = false) {
       role,
       householdName: state.publicHousehold?.name || state.data?.household?.name,
       showBrand:
+        (!compactPage || !role) &&
         !event &&
         !state.view.startsWith("event-") &&
         ![
