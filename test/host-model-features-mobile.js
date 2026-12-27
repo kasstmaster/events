@@ -280,14 +280,14 @@ try {
             .querySelector(".card-preview-panel")
             .getBoundingClientRect();
           const toolbar = document.querySelector(".card-editing-toolbar");
-          const logo = document
-            .querySelector(".top-shell .brand")
+          const back = document
+            .querySelector('.top-shell [data-action="page-back"]')
             .getBoundingClientRect();
           const row = toolbar.getBoundingClientRect();
           return (
             panel.right <= preview.left &&
-            row.top < logo.bottom &&
-            row.bottom > logo.top &&
+            row.top < back.bottom &&
+            row.bottom > back.top &&
             getComputedStyle(toolbar).flexWrap === "nowrap"
           );
         }),
