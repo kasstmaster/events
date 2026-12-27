@@ -186,7 +186,10 @@ try {
   const profile = await mkdtemp(join(tmpdir(), "gather-host-restart-"));
   let installed;
   try {
-    const options = { ...browserOptions, viewport: { width: 390, height: 844 } };
+    const options = {
+      ...browserOptions,
+      viewport: { width: 390, height: 844 },
+    };
     installed = await chromium.launchPersistentContext(profile, options);
     const first = installed.pages()[0] || (await installed.newPage());
     await first.goto(origin);
@@ -194,7 +197,7 @@ try {
     await first.locator('[name="password"]').fill(password);
     await first.getByRole("button", { name: "Sign in", exact: true }).click();
     await first.locator('[data-action="new-event"]').first().waitFor();
-    await first.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await first.waitForFunction(() => !!navigator.serviceWorker.controller);
     const launchPath = await first.evaluate(async () => {
       const manifest = document.querySelector('link[rel="manifest"]');
       const response = await fetch(manifest.href, { credentials: "same-origin" });
