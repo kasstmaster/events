@@ -3061,24 +3061,29 @@ body :is(input, textarea)::placeholder {
   text-align: center;
   min-width: 0;
 }
-:is(.rsvp-person, .rsvp-household-heading) {
+.rsvp-household-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--action-gap, 8px);
-  padding: 8px 0;
+  padding-block: 8px;
 }
-:is(.rsvp-person, .rsvp-household-heading, .rsvp-households .browse-row-actions)
-  > button {
+.rsvp-household-heading > button {
   flex: 0 0 5rem;
   width: 5rem;
   margin-left: auto;
 }
-.rsvp-household {
-  list-style: none;
+.rsvp-person-cards {
+  display: grid;
+  gap: var(--action-gap, 8px);
 }
-.rsvp-households .browse-row {
-  padding-inline-end: 0;
+.rsvp-person-cards > .browse-row[data-rsvp-person-card] {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.rsvp-person-cards small {
+  display: block;
 }
 
 #appearance-toolbar .card-controls {
@@ -3137,9 +3142,6 @@ body :is([contenteditable="true"], [contenteditable="plaintext-only"]) * {
   color: inherit !important;
 }
 
-.rsvp-person small {
-  display: block;
-}
 @media (max-width: 600px) {
   .rsvp-totals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
