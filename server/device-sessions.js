@@ -108,7 +108,13 @@ export function refreshDeviceSession(
   session,
   raw,
   origin,
-  { force = false, grace = true, proofChanges = {}, now = Date.now() } = {},
+  {
+    force = false,
+    grace = true,
+    rotate = true,
+    proofChanges = {},
+    now = Date.now(),
+  } = {},
 ) {
   if (!session || !token(raw)) return null;
   return store.transaction(() => {
@@ -132,7 +138,7 @@ export function refreshDeviceSession(
     if (
       !force &&
       proof.persistent &&
-      now - (proof.rotatedAt || proof.at || 0) < DEVICE_ROTATION_MS
+      (!rotate || now - (proof.rotatedAt || proof.at || 0) < DEVICE_ROTATION_MS)
     )
       return null;
     const current = store.one(
