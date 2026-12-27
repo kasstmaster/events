@@ -22,6 +22,7 @@ export function bindEventConfirmations() {
   const root = document.documentElement;
   let historyDialog;
   let closingPopupHistory = false;
+  let confirmedAction;
   const closesOnBack = (dialog) =>
     dialog.matches?.("dialog:not(.inline-management)");
   document.addEventListener(
@@ -42,9 +43,15 @@ export function bindEventConfirmations() {
     (event) => {
       if (closingPopupHistory) {
         closingPopupHistory = false;
+        const action = confirmedAction;
+        confirmedAction = null;
         if (!event.state?.gatherPopup && historyDialog?.open) {
           history.pushState({ ...event.state, gatherPopup: true }, "");
           event.stopImmediatePropagation();
+        } else if (action) {
+          setTimeout(() => {
+            if (action.isConnected) action.click();
+          }, 0);
         }
         return;
       }
@@ -176,10 +183,21 @@ export function bindEventConfirmations() {
         trigger.nextElementSibling.showModal();
         return;
       }
-      event.target
-        .closest?.("[data-confirm-event-action]")
-        ?.closest("dialog")
-        .close();
+      const action = event.target.closest?.("[data-confirm-event-action]");
+      const dialog = action?.closest("dialog");
+      if (!dialog?.open) return;
+      if (
+        action.matches("button[data-action]") &&
+        dialog === historyDialog &&
+        history.state?.gatherPopup
+      ) {
+        // Finish the dialog's Back navigation before a confirmed action
+        // can replace that history entry with its destination page.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        confirmedAction = action;
+      }
+      dialog.close();
     },
     true,
   );
