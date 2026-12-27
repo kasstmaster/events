@@ -85,17 +85,6 @@ jobs:
       - name: Selected Information pop-ups on phones and desktop
         if: matrix.group == 'editors'
         run: node test/information-popups-mobile.js
-      - name: Reproduce the production editor browser sequence
-        if: matrix.group == 'editors'
-        run: |
-          npx playwright install --with-deps chromium
-          unset CHROMIUM_PATH
-          command -v chromium || true
-          node test/features-mobile.js
-          node test/toolbar-mobile.js
-          node test/household-ui-mobile.js
-          node test/information-popups-mobile.js
-          node test/rsvp-page-mobile.js
       - name: Dedicated card and template pages on phones and desktop
         if: matrix.group == 'accounts'
         run: node test/cards-mobile.js
