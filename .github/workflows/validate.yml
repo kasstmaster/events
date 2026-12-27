@@ -75,6 +75,11 @@ jobs:
       - name: Full-page RSVP and host-family attendance
         if: matrix.group == 'editors'
         run: node test/rsvp-page-mobile.js
+      - name: Repeat host RSVP using the production browser executable
+        if: matrix.group == 'editors'
+        run: |
+          npx playwright install chromium
+          CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')" node test/rsvp-page-mobile.js
       - name: Fixed toolbar and inline appearance browser checks
         if: matrix.group == 'editors'
         timeout-minutes: 3
