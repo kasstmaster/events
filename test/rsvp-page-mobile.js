@@ -111,7 +111,10 @@ try {
     p.on("pageerror", () => errors.push("script-error"));
     await p.getByRole("button", { name: "RSVPs", exact: true }).click();
     await p.locator(".host-family").waitFor();
-    assert.equal(await p.locator(".host-family .rsvp-person").count(), 2);
+    assert.equal(
+      await p.locator(".host-family [data-rsvp-person-card]").count(),
+      2,
+    );
     await p
       .locator(".host-family [data-action=host-family-rsvp]")
       .first()
@@ -237,6 +240,10 @@ try {
       .getByText("Casey Example: Chicken", { exact: true })
       .waitFor();
     await eventList.getByText(/Riley.*: Pasta/).waitFor();
+    const eventCards = eventList.locator("[data-rsvp-person-card]");
+    const eventPeople = await eventCards.getByRole("button").allTextContents();
+    assert.ok(eventPeople.includes("Casey Example"));
+
     await eventList
       .getByText("Casey Example: Salad × 1", { exact: true })
       .waitFor();
@@ -250,6 +257,14 @@ try {
       .getByText("Casey Example: Chicken", { exact: true })
       .waitFor();
     await homeList.getByText(/Riley.*: Pasta/).waitFor();
+    assert.deepEqual(
+      await homeList
+        .locator("[data-rsvp-person-card]")
+        .getByRole("button")
+        .allTextContents(),
+      eventPeople,
+    );
+
     assert.deepEqual(errors, []);
     await h.context.close();
     await g.context.close();

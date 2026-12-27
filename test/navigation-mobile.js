@@ -1552,11 +1552,9 @@ try {
     exact: true,
   });
   assert.equal(await noteAction.locator("span").isVisible(), false);
-  const rsvpAction = p.getByRole("button", { name: "RSVP", exact: true });
-  const noteBounds = await noteAction.boundingBox();
-  const rsvpBounds = await rsvpAction.boundingBox();
-  assert.equal(noteBounds.x, rsvpBounds.x);
-  assert.equal(noteBounds.width, rsvpBounds.width);
+  const rsvpAction = p
+    .locator("[data-rsvp-person-card]")
+    .getByRole("button", { name: "Casey Example", exact: true });
   await rsvpAction.click();
   await p
     .getByRole("heading", { name: "Record guest RSVP", exact: true })
