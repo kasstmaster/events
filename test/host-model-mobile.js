@@ -206,6 +206,11 @@ try {
       if (!response.ok) throw new Error("Host app manifest is unavailable.");
       return (await response.json()).start_url;
     });
+    // Let Playwright supply the launch document without a worker intercept.
+    await first.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((worker) => worker.unregister()));
+    });
     await installed.close();
     installed = await chromium.launchPersistentContext(profile, {
       ...options,
@@ -219,6 +224,7 @@ try {
           : original(query);
     });
     const launchURL = new URL(launchPath, origin).href;
+    let unsignedLaunches = 0;
     await installed.route(
       launchURL,
       async (route) => {
@@ -226,12 +232,14 @@ try {
         const response = await fetch(launchURL);
         const markup = await response.text();
         assert.match(markup, /"session":\{"role":null\}/);
+        unsignedLaunches++;
         await route.fulfill({ contentType: "text/html", body: markup });
       },
       { times: 1 },
     );
     const reopened = installed.pages()[0] || (await installed.newPage());
     await reopened.goto(launchURL);
+    assert.equal(unsignedLaunches, 1);
     await reopened.locator('[data-action="new-event"]').first().waitFor();
     assert.equal(
       await reopened.locator('form[data-form="host-login"]').count(),
