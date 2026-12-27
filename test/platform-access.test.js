@@ -469,6 +469,7 @@ test("Family History shows active households immediately and derives cousins fro
           relationship: "Child",
           phone: "private-phone",
         },
+        { id: "removed-contact", first: "Removed contact", archived: true },
       ],
     });
   }
@@ -478,6 +479,9 @@ test("Family History shows active households immediately and derives cousins fro
   );
   assert.equal((await f.request(historyPath)).status, 401);
   const directory = await f.request(editPath, { cookie: f.admin });
+  assert.ok(
+    directory.body.people.every(({ name }) => name !== "Removed contact"),
+  );
   const first = directory.body.people.find(({ name }) => name === "Alex");
   const second = directory.body.people.find(({ name }) => name === "Jordan");
   const relationship = {
@@ -512,7 +516,10 @@ test("Family History shows active households immediately and derives cousins fro
         name === "Alex" && relationship === "Uncle" && relative === "Blake",
     ),
   );
-  assert.doesNotMatch(JSON.stringify(alpha), /private-phone|example\.test/);
+  assert.doesNotMatch(
+    JSON.stringify(alpha),
+    /Removed contact|private-phone|example\.test/,
+  );
   const child = directory.body.people.find(({ name }) => name === "Avery");
   const parentLink = await post({
     first: child.key,
