@@ -868,15 +868,24 @@ try {
         .click();
       const breakdown = page
         .getByRole("dialog", { name: "RSVP dashboard" })
-        .locator("section")
-        .filter({
-          has: page.getByRole("heading", { name: /^Jamie/, level: 4 }),
-        })
-        .last();
-      assert.match(
-        await breakdown.innerText(),
-        /1 Adults & 0 Children\s+Invited/,
-      );
+        .locator(".rsvp-totals > div");
+      await breakdown.first().waitFor();
+      assert.equal(await breakdown.count(), 4);
+      for (const [index, label] of [
+        "Invited",
+        "Attending",
+        "Not Attending",
+        "No Responses",
+      ].entries()) {
+        const group = breakdown.nth(index);
+        const adults = index === 0 || index === 3 ? 1 : 0;
+        assert.match(
+          await group.innerText(),
+          new RegExp(
+            `^${adults} Adults & 0 Children Total\\s+Jamie – ${adults} Adults & 0 Children\\s+${label}$`,
+          ),
+        );
+      }
       await page.getByRole("button", { name: "Close editor" }).click();
       await page.locator('[data-action="open-event"]').first().click();
       await page
