@@ -3339,6 +3339,19 @@ label.contact-household-select {
   margin: 0;
 }
 
+/* Keep Back alongside the card tools when the editor takes over the header. */
+body.card-editor-active
+  .top-shell.appearance-active:has(.card-editing-toolbar)
+  #top-navigation {
+  display: block;
+  grid-area: 1 / 1;
+}
+body.card-editor-active
+  .top-shell.appearance-active:has(.card-editing-toolbar)
+  .app-topbar {
+  padding-block: 0;
+}
+
 .card-editing-toolbar {
   grid-column: 2;
   grid-row: 1;
