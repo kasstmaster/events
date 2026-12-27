@@ -557,6 +557,15 @@ function eventInput(input, store, household, existing) {
     design: input.appearanceMode === "inherit" ? {} : nextDesign,
     ...(appearanceMode ? { appearanceMode } : {}),
     invited,
+    ...(existing?.inviterAssignments
+      ? {
+          inviterAssignments: Object.fromEntries(
+            Object.entries(existing.inviterAssignments).filter(([key]) =>
+              invited.includes(key),
+            ),
+          ),
+        }
+      : {}),
     ...(existing?.plusOnes
       ? { plusOnes: existing.plusOnes.filter((id) => invited.includes(id)) }
       : {}),
@@ -2714,6 +2723,9 @@ export function createHandler({
                   )
                 : guests,
               hostFamily: store.invitedHostFamily(existing, household),
+              inviters: existing.inviterAssignments
+                ? hostFamilyMembers(store, household)
+                : [],
               familyNotes:
                 store.get(
                   "host-family-roster",

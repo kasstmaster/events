@@ -2346,6 +2346,15 @@ function contactsInviteTools() {
               command: "cancel",
               action: "contacts-uninvite",
             },
+            ...(contactInviteOriginEvent
+              ? [
+                  {
+                    label: "Invited By",
+                    command: "save",
+                    action: "contacts-invited-by",
+                  },
+                ]
+              : []),
           ],
           {
             className: "contacts-selection-actions",
@@ -3149,6 +3158,24 @@ function hostFamilyList(people, attendance = {}, notes) {
   if (!people.length) return "";
   return ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(notes)}${people.map((person) => ui`<div class="rsvp-person"><span>${escape(fullName(person))}<small>${attendance[person.id] === "yes" ? C("Attending") : attendance[person.id] === "no" ? C("Not attending") : C("Not recorded")}</small></span>${button("host-family-rsvp", H("RSVP"), `data-id="${escape(person.id)}" aria-label="${H("RSVP")} · ${escape(fullName(person))}"`)}</div>`).join("")}</section>`;
 }
+function rsvpTotals(guests, attendance, attendingFamily = []) {
+  return ui`<div class="rsvp-totals">${[
+    [null, "Invited"],
+    ["yes", "Attending"],
+    ["no", "Not Attending"],
+    ["", "No Responses"],
+  ]
+    .map(([status, label]) => {
+      const people = (
+        status === "yes" ? [...guests, ...attendingFamily] : guests
+      ).filter(
+        ({ id }) => status === null || (attendance[id] || "") === status,
+      );
+      const children = people.filter(({ parent }) => !!parent).length;
+      return ui`<div><strong>${people.length - children} ${C("Adults")} &amp; ${children} ${C("Children")}</strong><span>${C(label)}</span></div>`;
+    })
+    .join("")}</div>`;
+}
 async function dashboard() {
   const e = selectedEvent(),
     d = await api(`/api/host/events/${e.id}/dashboard`),
@@ -3167,26 +3194,36 @@ async function dashboard() {
           ]
         : [person],
     );
+  const guests = withPlusOnes(d.guests);
+  const inviters = new Map(
+    (d.inviters || []).map((member) => [member.id, member]),
+  );
+  const grouped = new Map();
+  for (const guest of guests) {
+    const inviter =
+      inviters.get(
+        d.event.inviterAssignments?.[guest.plusOneFor || guest.id],
+      ) || null;
+    const people = grouped.get(inviter) || [];
+    people.push(guest);
+    grouped.set(inviter, people);
+  }
+  const inviterTotals = [...grouped].some(([member]) => member)
+    ? ui`<section><h3>${C("Invited By")}</h3>${[...inviters.values(), null]
+        .filter((member) => grouped.has(member))
+        .map(
+          (member) =>
+            ui`<section><h4>${member ? escape(fullName(member)) : C("Unassigned")}</h4>${rsvpTotals(grouped.get(member), attendance)}</section>`,
+        )
+        .join("")}</section>`
+    : "";
+  const family = d.hostFamily || [];
+  const overall = d.event.familyInvited
+    ? rsvpTotals([...guests, ...family], attendance)
+    : rsvpTotals(guests, attendance, family);
   modal(
     C("RSVP dashboard"),
-    ui`<p>${escape(e.title)}</p><div class="rsvp-totals">${[
-      [null, "Invited"],
-      ["yes", "Attending"],
-      ["no", "Not Attending"],
-      ["", "No Responses"],
-    ]
-      .map(([status, label]) => {
-        const people = [
-          ...withPlusOnes(d.guests),
-          ...(status === "yes" || d.event.familyInvited
-            ? d.hostFamily || []
-            : []),
-        ].filter((g) => status === null || (attendance[g.id] || "") === status);
-        return ui`<div><strong>${people.filter((g) => !g.parent).length} ${C("Adults")} &amp; ${people.filter((g) => !!g.parent).length} ${C("Children")}</strong><span>${C(label)}</span></div>`;
-      })
-      .join(
-        "",
-      )}</div>${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
+    ui`<p>${escape(e.title)}</p>${overall}${inviterTotals}${hostFamilyList(d.hostFamily || [], attendance, d.familyNotes ? { notes: d.familyNotes } : null)}<ul class="browse-rows rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
@@ -3406,6 +3443,30 @@ async function submit(form) {
     (await hostAdmin.submit(form))
   )
     return;
+  if (kind === "event-invited-by") {
+    if (
+      state.session.role !== "host" ||
+      value.event !== contactInviteOriginEvent
+    )
+      return;
+    if (!value.inviter)
+      throw Error(C("Choose a family member or select Unassigned."));
+    await api(
+      `/api/host/events/${encodeURIComponent(value.event)}/invited-by`,
+      {
+        method: "PUT",
+        version: Number(value.version),
+        data: {
+          inviter: value.inviter === "unassigned" ? "" : value.inviter,
+          guestIds: [...contactSelectionTargets()],
+        },
+      },
+    );
+    contactInviteSelection.clear();
+    contactInviteMode = false;
+    await saved(C("Invited By saved."));
+    return;
+  }
   if (kind === "saved-dish") {
     const dish = await api("/api/host/saved-menu", {
       method: "POST",
@@ -4474,6 +4535,32 @@ async function runAction(target) {
         return;
       }
       if (contactInviteSaving) return;
+      if (action === "contacts-invited-by") {
+        const event = state.data.events.find(
+          ({ id }) => id === contactInviteOriginEvent,
+        );
+        const guests = [...contactSelectionTargets()];
+        if (
+          !event ||
+          !guests.length ||
+          guests.some((id) => !event.invited.includes(id))
+        ) {
+          notify(C("Select guests already invited to this event."));
+          return;
+        }
+        const family = state.data.hostFamily || [];
+        modal(
+          C("Invited By"),
+          ui`
+          <p>${escape(event.title)} · ${guests.length} ${C("contacts selected")}</p>
+          ${select(H("My Family"), "inviter", [["", C("Choose a family member")], ...family.map((member) => [member.id, fullName(member)]), ["unassigned", C("Unassigned")]], "")}
+          <input type="hidden" name="event" value="${escape(event.id)}">
+          <input type="hidden" name="version" value="${event.version}">
+        `,
+          "event-invited-by",
+        );
+        return;
+      }
       if (action === "contacts-invite-cancel") {
         closeModal();
         resetContactInvites();

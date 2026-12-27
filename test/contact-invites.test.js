@@ -554,3 +554,62 @@ test("event plus ones are scoped to selected guests and count toward RSVP totals
   assert.equal(f.store.totals(record, host.household.id).attending, 2);
   assert.equal(response.body.plusOnes, undefined);
 });
+
+test("Invited By is optional, scoped to one event, and accepts a family child", async (t) => {
+  const f = await application(t);
+  const host = await f.host("Alpha");
+  const other = await f.host("Other");
+  const child = await f.member(host, "kid", "FamilyChild");
+  const guest = await f.guest(host);
+  const event = await f.event(host, [guest]);
+  const second = await f.event(host, [guest]);
+  const path = `/api/host/events/${event.id}/invited-by`;
+  const assign = (inviter, version = event.version, cookie = host.cookie) =>
+    f.request(path, {
+      method: "PUT",
+      cookie,
+      version,
+      data: { inviter, guestIds: [guest.id] },
+    });
+  assert.equal((await assign("family-" + other.user)).status, 400);
+  assert.equal(
+    (await assign("family-" + child.id, event.version, other.cookie)).status,
+    404,
+  );
+  const saved = await assign("family-" + child.id);
+  assert.equal(saved.status, 200);
+  const dashboard = await f.request(`/api/host/events/${event.id}/dashboard`, {
+    cookie: host.cookie,
+  });
+  assert.deepEqual(dashboard.body.event.inviterAssignments, {
+    [guest.id]: "family-" + child.id,
+  });
+  assert.deepEqual(dashboard.body.event.invited, [guest.id]);
+  assert.equal(
+    f.store.get("event", second.id, host.household.id).inviterAssignments,
+    undefined,
+  );
+  assert.equal((await assign("")).status, 409);
+  const cleared = await assign("", saved.body.version);
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(
+    f.store.get("event", event.id, host.household.id).inviterAssignments,
+    {},
+  );
+  const reassigned = await assign("family-" + host.user, cleared.body.version);
+  assert.equal(reassigned.status, 200);
+  const uninvited = await f.request(
+    `/api/host/events/${event.id}/uninvite-guests`,
+    {
+      method: "POST",
+      cookie: host.cookie,
+      version: reassigned.body.version,
+      data: { guestIds: [guest.id] },
+    },
+  );
+  assert.equal(uninvited.status, 200);
+  assert.deepEqual(
+    f.store.get("event", event.id, host.household.id).inviterAssignments,
+    {},
+  );
+});

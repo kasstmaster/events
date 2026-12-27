@@ -47,7 +47,14 @@ export function effectiveUI(
   );
 }
 export function safeEvent(event) {
-  const { notes, reminders, familyInvited, plusOnes, ...safe } = event;
+  const {
+    notes,
+    reminders,
+    familyInvited,
+    plusOnes,
+    inviterAssignments,
+    ...safe
+  } = event;
   return safe;
 }
 export function webURL(value) {
