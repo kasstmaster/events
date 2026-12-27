@@ -166,7 +166,12 @@ try {
     assert.equal(await p.locator("[data-contact-invite]").count(), 3);
     if (width === 390) {
       await p
-        .getByRole("button", { name: "Casey Example", exact: true })
+        .locator(".browse-disclosure > summary")
+        .filter({ hasText: /^Casey Example$/ })
+        .click();
+      await p
+        .locator(".browse-disclosure[open]")
+        .getByRole("button", { name: "Edit contact", exact: true })
         .click();
       const form = p.locator('form[data-form="guest"]');
       await form.getByText("Food preferences", { exact: true }).click();
@@ -214,7 +219,8 @@ try {
     assert.equal(await search.evaluate((input) => input.selectionStart), 4);
     assert.equal(
       await p
-        .getByRole("button", { name: "Casey Example", exact: true })
+        .locator(".browse-disclosure > summary")
+        .filter({ hasText: /^Casey Example$/ })
         .count(),
       1,
     );
@@ -296,8 +302,11 @@ try {
     assert.ok(await all.evaluate((checkbox) => checkbox.indeterminate));
     await p.getByLabel("Select Casey Example", { exact: true }).uncheck();
     const contact = p.locator(".browse-row").filter({
-      has: p.getByRole("button", { name: "Casey Example", exact: true }),
+      has: p
+        .locator(".browse-disclosure > summary")
+        .filter({ hasText: /^Casey Example$/ }),
     });
+    await contact.locator(".browse-disclosure > summary").click();
     await contact.getByLabel("Contact actions", { exact: true }).click();
     await contact
       .getByRole("menuitem", { name: "Uninvite", exact: true })

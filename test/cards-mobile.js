@@ -356,7 +356,7 @@ try {
         .evaluate(() => window.__printCalls),
       1,
     );
-    await click(p, "Close");
+    await click(p, "Back");
     await p
       .getByRole("heading", { name: "Your Cards & Templates", exact: true })
       .waitFor();

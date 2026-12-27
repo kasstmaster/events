@@ -54,6 +54,7 @@ import {
 } from "/event-information.js";
 import {
   bindBrowseMenus,
+  browseInformationPage,
   bindListReorder,
   addressBookDescription,
   tool,
@@ -1006,6 +1007,8 @@ function rememberPage() {
     resetContactInvites();
     state.rsvpMarkup = "";
     state.manualRSVP = null;
+    state.hostRSVPList = null;
+    state.familyHistory = null;
     state.editingResponse = null;
     pageIdentity = identity;
   }
@@ -1014,9 +1017,13 @@ function rememberPage() {
     view: state.view,
     recipientGrant: state.visitor?.grant,
     event: state.event,
+    actionEvent: state.actionEvent?.id,
     settingsOpen: !!state.settingsOpen,
+    settingsSection: inlineHostSettings() ? state.settingsSection || "" : "",
     adminMode: !!state.adminMode,
     family: family.navigation(),
+    familyHistory: state.view === "family-history" ? state.familyHistory : null,
+    hostRSVPList: state.view === "host-rsvp-list" ? state.hostRSVPList : null,
     rolePreview: state.eventRolePreview ? { ...state.eventRolePreview } : null,
     extraPage: ["event-extra-page", "event-member-home"].includes(state.view)
       ? extraPages.navigation()
@@ -1028,12 +1035,16 @@ function rememberPage() {
       p.view,
       p.event,
       p.settingsOpen,
+      p.settingsSection,
       p.adminMode,
       p.rolePreview?.role?.id,
       p.extraPage?.active?.id,
       p.extraPage?.member?.id,
       p.rolePreview?.page?.id,
       p.view === "family" ? [p.family.selected, p.family.section] : null,
+      p.familyHistory?.selected,
+      p.hostRSVPList?.data.event.id,
+      p.view === "cards-page" ? p.actionEvent : null,
     ]);
   const eventURL =
     state.hostOnly && state.session.role === "host" && location.pathname === "/"
@@ -1109,6 +1120,7 @@ async function returnFromSettings() {
     event: target.event,
     adminMode: target.adminMode,
     settingsOpen: false,
+    settingsSection: target.page?.settingsSection || "",
     settingsReturn: null,
     actionEvent:
       state.data.events?.find((e) => e.id === target.actionEvent) || null,
@@ -1128,15 +1140,10 @@ async function previousPage() {
     return;
   }
   const entry = browserPages.get(browserPage)?.previous;
-  if (
-    entry &&
-    browserPages.get(entry)?.page === previous &&
-    (!state.settingsReturn || previous.view === state.settingsReturn.view)
-  ) {
+  if (entry && browserPages.has(entry)) {
     history.back();
     return;
   }
-  if (state.settingsOpen && state.settingsReturn) return returnFromSettings();
   pageTrail.pop();
   if (!(await restorePage(previous))) pageTrail.push(previous);
 }
@@ -1175,12 +1182,17 @@ async function restorePage(previous) {
     return false;
   }
   resetContactInvites();
-  state.actionEvent = null;
+  state.actionEvent =
+    state.data?.events?.find((event) => event.id === previous.actionEvent) ||
+    null;
   extraPages.restoreNavigation(previous.extraPage);
   Object.assign(state, {
     view: previous.view,
+    familyHistory: previous.familyHistory,
+    hostRSVPList: previous.hostRSVPList,
     event: previous.event,
     settingsOpen: previous.settingsOpen,
+    settingsSection: previous.settingsSection,
     adminMode: previous.adminMode,
     eventRolePreview: previous.rolePreview || null,
   });
@@ -1247,6 +1259,15 @@ function render(target = $("#app"), example = false) {
     !state.visitor?.rsvpDraft
   )
     state.view = "home";
+  if (
+    !example &&
+    !returningToPage &&
+    state.data?.household &&
+    hasEmbeddedHostSettings()
+  ) {
+    const scope = `${state.data.household.id}:${visibleAppearanceEvent()?.id || "home"}`;
+    if (embeddedSettingsScope !== scope) state.settingsSection = "";
+  }
   if (!example) rememberPage();
   const designTarget = example ? target : document.documentElement;
   const existingEditor = !example && document.querySelector("#editor");
@@ -1375,6 +1396,18 @@ function render(target = $("#app"), example = false) {
     content = recipientRSVPPage();
   else if (role && state.view === "rsvp-page")
     content = ui`${topbar({ title: C("RSVP"), back: "rsvp-cancel" })}<section class="panel"><h1>${C(state.manualRSVP?.hostFamily ? "RSVP for your family" : state.manualRSVP ? "Record guest RSVP" : "Will you join us?")}</h1><form data-form="rsvp">${state.rsvpMarkup}${formError}${editorActions("RSVP", "rsvp-cancel")}</form>${extraPages.memberButtons(selectedEvent()?.pageMembers || [])}</section>`;
+  else if (
+    role === "host" &&
+    state.view === "family-history" &&
+    state.familyHistory
+  )
+    content = familyHistory.page();
+  else if (
+    role === "host" &&
+    state.view === "host-rsvp-list" &&
+    state.hostRSVPList
+  )
+    content = hostRSVPPage();
   else if (state.view === "rsvp-cards") content = rsvpCards.page();
   else if (state.view === "cards-page") content = tools.cardsPage();
   else if (state.view === "card-preview") content = tools.cardPreviewPage();
@@ -1407,7 +1440,7 @@ function render(target = $("#app"), example = false) {
     ["admin-approvals", "admin-hosts"].includes(state.view)
   ) {
     content =
-      ui`${topbar({ title: C("Hosts"), back: "home" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
+      ui`${topbar({ title: C("Hosts"), back: "page-back" })}<section class="panel"><h2>Approved emails</h2><form data-form="approval">${field(H("Email address"), "email", "", "email", "required")}${formError}<button>Approve host</button></form><ul class="guest-list">${state.data.approvals.map((a) => ui`<li class="row between"><span>${escape(a.email)}</span>${button("revoke", H("Remove"), `data-email="${escape(a.email)}"`, "quiet")}</li>`).join("") || M('<li class="muted">No pending approvals.</li>')}</ul></section><section class="panel"><h2>Registered hosts</h2>${button("account-management", H("Registered accounts"))}${button("account-recovery", H("Account Recovery"))}<ul>${state.data.hosts.map((h) => ui`<li>${escape(h.email)} ${button("admin-household-identity", H("Household name / domain"), `data-id="${h.id}"`)} ${h.logoRequested ? ui`<span class="small">Family icon requested</span>` : ""} ${button("recover-owner", H("Recover owner sign-in"), `data-id="${h.id}"`)}${h.platformAdmin ? ui`<span>Administrator tools enabled</span>` : button("grant-platform-access", H("Make administrator"), `data-id="${h.id}"`)}${button("delete-host", H("Delete account"), `data-id="${h.id}"`, "danger")}</li>`).join("") || M("<li>No hosts yet.</li>")}</ul><p class="small muted">Host guest records and RSVPs are not included here.</p></section>` +
       hostAdmin.transitionPage() +
       tools.cleanupPanel();
   } else {
@@ -1473,6 +1506,25 @@ function render(target = $("#app"), example = false) {
     if (incoming.length)
       content += ui`<section class="panel"><h2>${C("Administrator inheritance")}</h2>${incoming.some((handoff) => handoff.canAccept) ? ui`<p>${C("Accept only when your predecessor can no longer manage Gather because of illness or death.")}</p>` : ""}${incoming.map((handoff) => ui`<p>${C("Predecessor’s expiration date")} ${escape(handoff.date)} (${escape(handoff.timeZone)})</p>${handoff.canAccept ? button("administrator-inheritance-accept", H("Accept as successor"), `data-id="${escape(handoff.id)}"`) : ui`<p>${C("You are the successor.")}</p>`}`).join("")}</section>`;
   }
+  const compactPage =
+    !example &&
+    !state.preview &&
+    !standardHome &&
+    !standardFamily &&
+    !standardEvent &&
+    state.view !== "home" &&
+    !["event-extra-page", "event-member-home"].includes(state.view) &&
+    !(state.view === "rsvp-page" && role !== "host") &&
+    !(
+      role === "visitor" &&
+      [
+        "recipient-access",
+        "recipient-family",
+        "recipient-family-review",
+        ...recipientRSVPSteps,
+      ].includes(state.view)
+    );
+  designTarget.toggleAttribute("data-compact-page", compactPage);
   const pageLayout = standardHome ? "hostHome" : standardEvent ? "event" : "";
   // Use the same event chrome and container geometry after in-document navigation.
   if (standardEvent)
@@ -1775,7 +1827,8 @@ function render(target = $("#app"), example = false) {
           ].includes(state.view)
         ? state.actionEvent || activeEvent
         : state.eventInviteDraft?.record);
-  if (state.hostOnly && eventContext?.ui) {
+  if (compactPage) applySettingsPalette(designTarget);
+  else if (state.hostOnly && eventContext?.ui) {
     applyDesign(eventContext.ui.design, designTarget);
     state.activeUI = eventContext.ui;
   } else if (
@@ -1890,6 +1943,7 @@ const closeModal = () => {
 const selectedEvent = () =>
   (state.settingsOpen && settingsAppearanceEvent()) ||
   state.actionEvent ||
+  (state.view === "host-rsvp-list" && state.hostRSVPList?.data.event) ||
   [...(state.data.events || []), ...(state.data.receivedEvents || [])].find(
     (e) => (e.invitationKey || e.id) === state.event,
   );
@@ -1934,7 +1988,7 @@ function embeddedHostSettings(event) {
   const scope = `${state.data.household.id}:${event?.id || "home"}`;
   if (embeddedSettingsScope !== scope) {
     embeddedSettingsScope = scope;
-    state.settingsSection = "";
+    if (!returningToPage) state.settingsSection = "";
     state.copyAppearanceOpen = false;
     state.familyMemberEditing = null;
     state.familyMemberDraft = null;
@@ -2472,11 +2526,10 @@ function addressBookPerson(
       person.deceased ? C("Deceased") : formatContactPhone(person.phone),
     ),
     symbol: person.parent ? "child" : "contacts",
-    action,
     id: person.id,
     attributes: `data-contact-kind="${person.parent ? "child" : "adult"}" ${invited ? "data-contact-already-invited" : ""}`,
-    controls:
-      (person.deceased ? "" : contactSelectionCheckbox(person, selected)) +
+    controls: person.deceased ? "" : contactSelectionCheckbox(person, selected),
+    disclosure:
       tool(action, "Edit contact", person.id, "edit") +
       (actions.length ? menu("Contact actions", "more", actions) : ""),
   });
@@ -2514,8 +2567,7 @@ function addressBookFamily(invitationEvent) {
   if (!householdMatches && !members.length) return "";
   return (
     addressBookHouseholdHeader({
-      title: ui`${state.data.household.logo ? ui`<img class="address-family-icon" src="${escape(state.data.household.logo)}" width="32" height="32" alt="">` : ""}<span data-address-title>${C("My Family")}</span>`,
-      code: state.data.personal?.account?.householdId || profile?.publicCode,
+      title: ui`<span data-address-title>${C("My Family")}</span>`,
       lines,
       controls: tool(
         "address-book-family",
@@ -2591,7 +2643,7 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "home", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "page-back", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
     grouped
       .map(({ key, people: rows, address, label }) => {
         const members = households.get(key).filter((guest) => !guest.deceased);
@@ -3244,9 +3296,26 @@ function rsvpTotals(guests, attendance, attendingFamily, groups) {
     .join("")}</div>`;
 }
 async function dashboard() {
-  const e = selectedEvent(),
-    d = await api(`/api/host/events/${e.id}/dashboard`),
-    attendance = Object.assign({}, ...d.responses.map((r) => r.attendance));
+  const event = selectedEvent();
+  if (!event) return;
+  const session = state.session;
+  const refreshing = state.view === "host-rsvp-list";
+  const fromHome = refreshing
+    ? state.hostRSVPList.fromHome
+    : !!state.actionEvent;
+  const data = await api(`/api/host/events/${event.id}/dashboard`);
+  if (state.session !== session || selectedEvent()?.id !== event.id) return;
+  state.hostRSVPList = { data, fromHome };
+  state.view = "host-rsvp-list";
+  state.actionEvent = null;
+  state.settingsOpen = false;
+  render();
+  if (!refreshing) window.scrollTo(0, 0);
+}
+
+function hostRSVPPage() {
+  const { data: d, fromHome } = state.hostRSVPList;
+  const attendance = Object.assign({}, ...d.responses.map((r) => r.attendance));
   const plusOnes = new Set(d.event.plusOnes || []);
   const withPlusOnes = (people) =>
     people.flatMap((person) =>
@@ -3346,9 +3415,9 @@ async function dashboard() {
   const familyList = family.length
     ? ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(d.familyNotes ? { notes: d.familyNotes } : null)}${peopleList(family, true)}</section>`
     : "";
-  modal(
-    C(state.actionEvent ? "RSVP dashboard" : "Choose an invited guest"),
-    ui`${state.actionEvent ? ui`<p>${escape(e.title)}</p>${overall}` : ""}${familyList}<div class="rsvp-households">${
+  return browseInformationPage(
+    C(fromHome ? "RSVP dashboard" : "Choose an invited guest"),
+    ui`<div class="panel host-rsvp-list">${fromHome ? ui`<p>${escape(d.event.title)}</p>${overall}` : ""}${familyList}<div class="rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
@@ -3368,7 +3437,7 @@ async function dashboard() {
             )}<ul>${contributionRows.join("") || M("<li>No items claimed yet.</li>")}</ul>`
         : ""
     }${d.menu.some(({ kind }) => kind === "choice") ? ui`<h3>${C("Your choice")}</h3><ul>${choiceRows.join("") || ui`<li>${C("No choices selected yet.")}</li>`}</ul>` : ""}
-    ${button("refresh-dashboard", H("Refresh totals"))}`,
+    ${button("refresh-dashboard", H("Refresh totals"))}</div>`,
   );
 }
 async function copyText(text, container = document.body) {
@@ -3898,6 +3967,7 @@ async function submit(form) {
       version: a.version,
       data: { notes: value.notes },
     });
+    if (state.view === "host-rsvp-list") await dashboard();
     await saved("Household notes saved.");
     return;
   }
@@ -4178,6 +4248,16 @@ async function runAction(target) {
   actionMenu?.closest("details")?.removeAttribute("open");
   if (actionMenu?.hasAttribute("popover")) actionMenu.hidePopover?.();
   try {
+    if (action === "page-back") {
+      const popup = [
+        ...document.querySelectorAll("dialog[open]:not(.inline-management)"),
+      ].at(-1);
+      if (popup) {
+        if (popup.id === "editor") closeModal();
+        else popup.close();
+        return;
+      }
+    }
     if (
       state.eventRolePreview &&
       (await extraPages.rolePreviewAction(action, target))
@@ -4318,20 +4398,26 @@ async function runAction(target) {
       if (!confirm(String(C("Discard unsaved guest changes?")))) return;
       state.editingGuest = null;
     }
+    if (action === "page-back" && guestForm) {
+      render();
+      return;
+    }
+    if (
+      action === "page-back" &&
+      state.view === "contacts" &&
+      state.familyMemberEditing
+    ) {
+      state.familyMemberEditing = null;
+      state.familyMemberDraft = null;
+      render();
+      return;
+    }
     if (action === "guest-cancel") {
       state.editingGuest = null;
       render();
       return;
     }
     if (action === "page-back") {
-      const popup = document.querySelector(
-        "dialog[open]:not(.inline-management)",
-      );
-      if (popup) {
-        if (popup.id === "editor") closeModal();
-        else popup.close();
-        return;
-      }
       if (state.preview || state.example) return;
       await previousPage();
       return;
@@ -5415,7 +5501,11 @@ async function runAction(target) {
       return;
     }
     if (action === "address-notes") {
-      const a = state.data.addresses.find((a) => a.id === target.dataset.id);
+      const a = (
+        state.view === "host-rsvp-list"
+          ? state.hostRSVPList.data.addresses
+          : state.data.addresses
+      ).find((a) => a.id === target.dataset.id);
       if (!a) throw new Error("Address not found.");
       state.editingAddressNotes = structuredClone(a);
       modal(
@@ -6370,6 +6460,7 @@ const familyHistory = familyHistoryUI({
   escape,
   modal,
   closeModal,
+  render,
   button,
   select,
   notify,
@@ -6483,6 +6574,7 @@ async function ensureTools() {
           selectedEvent,
           renderDefaultExample,
           render,
+          previousPage,
           startAppearance,
         });
         loadedTools.bind();
@@ -6533,7 +6625,6 @@ const toolActions = new Set([
   "card-zoom-in",
   "card-tool-category",
   "card-tool-action",
-  "card-preview-back",
 ]);
 const toolForms = new Set([
   "ui-settings",

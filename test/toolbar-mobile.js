@@ -734,7 +734,13 @@ try {
   await p.getByRole("button", { name: "Save", exact: true }).click();
   await p.getByText("Guest saved.", { exact: true }).waitFor();
   assert.equal(store.list("guest", host.household).length, count + 1);
-  await click(p, "Casey Example");
+  const contact = p
+    .locator(".browse-disclosure")
+    .filter({ hasText: "Casey Example" });
+  await contact.locator(":scope > summary").click();
+  await contact
+    .getByRole("button", { name: "Edit contact", exact: true })
+    .click();
   assert.equal(
     await p.getByLabel("Private guest notes", { exact: true }).count(),
     0,

@@ -227,7 +227,10 @@ try {
       await page.locator('[data-action="download-card"]').click();
       const exported = readFileSync(await (await download).path(), "utf8");
       assert.doesNotMatch(exported, /card-qr-example|data-qr-modules/);
-      await page.locator('[data-action="card-preview-back"]').click();
+      await page
+        .locator("#top-navigation")
+        .getByRole("button", { name: "Back", exact: true })
+        .click();
       await page.getByRole("button", { name: "Create", exact: true }).click();
       const canvasQR = page.locator("#card-canvas image");
       await canvasQR.waitFor({ state: "attached" });
@@ -631,6 +634,7 @@ try {
         .click();
       await household.waitFor({ state: "detached" });
       const familyCard = page.locator("[data-address-family]");
+      assert.equal(await familyCard.locator(".address-guest-id").count(), 0);
       assert.ok(
         await familyCard.evaluate(
           (node) => node.parentElement.firstElementChild === node,
@@ -655,6 +659,7 @@ try {
       assert.equal(await selectFamily.isChecked(), true);
       await selectFamily.uncheck();
       assert.equal(await selectFamilyMember.isChecked(), false);
+      await familyContact.locator(".browse-disclosure > summary").click();
       await familyContact
         .getByRole("button", { name: "Edit contact", exact: true })
         .click();
@@ -690,6 +695,7 @@ try {
             )
             .members.some((member) => member.sharedAddress === address.id),
         );
+        await familyContact.locator(".browse-disclosure > summary").click();
         await familyContact
           .getByRole("button", { name: "Edit contact", exact: true })
           .click();
@@ -763,16 +769,14 @@ try {
         await childForm
           .getByRole("button", { name: "Save", exact: true })
           .click();
-        const childName = family.getByRole("button", {
-          name: "Jamie · Synthetic Household",
-          exact: true,
-        });
+        const childName = family
+          .locator(".browse-disclosure > summary")
+          .filter({ hasText: /^Jamie · Synthetic Household$/ });
         await childName.waitFor();
-        const adultName = familyContact.locator(".browse-open");
-        const guestName = family.getByRole("button", {
-          name: "Casey Example",
-          exact: true,
-        });
+        const adultName = familyContact.locator(".browse-disclosure > summary");
+        const guestName = family
+          .locator(".browse-disclosure > summary")
+          .filter({ hasText: /^Casey Example$/ });
         for (const size of [390, 768, 1366]) {
           await page.setViewportSize({ width: size, height: 1000 });
           const childBox = await childName.boundingBox();
@@ -867,7 +871,7 @@ try {
         )
         .click();
       const breakdown = page
-        .getByRole("dialog", { name: "RSVP dashboard" })
+        .locator("#main .host-rsvp-list")
         .locator(".rsvp-totals > div");
       await breakdown.first().waitFor();
       assert.equal(await breakdown.count(), 4);
@@ -886,7 +890,10 @@ try {
           ),
         );
       }
-      await page.getByRole("button", { name: "Close editor" }).click();
+      await page
+        .locator("#top-navigation")
+        .getByRole("button", { name: "Back", exact: true })
+        .click();
       await page.locator('[data-action="open-event"]').first().click();
       await page
         .getByRole("heading", { name: event.title, exact: true })
@@ -1599,7 +1606,7 @@ try {
     assert.equal(await allowedRoles.isVisible(), true);
     assert.equal(await members.isVisible(), false);
     await form.locator('[name="audience"]').selectOption("public");
-    assert.equal(await background(page), "#554422");
+    assert.equal(await background(page), "#151719");
     await form.locator('[name="title"]').fill("Public details " + width);
     const note = form.locator("[data-information-input]");
     await note.fill("  First  line");
@@ -2098,6 +2105,15 @@ try {
       .first()
       .click();
     await page
+      .locator(".browse-row")
+      .filter({
+        has: page.locator(
+          '[data-action="edit-guest"][data-id="' + guest.id + '"]',
+        ),
+      })
+      .locator(".browse-disclosure > summary")
+      .click();
+    await page
       .locator('[data-action="edit-guest"][data-id="' + guest.id + '"]')
       .first()
       .click();
@@ -2208,14 +2224,17 @@ try {
   await adminPage
     .getByRole("button", { name: "Family History", exact: true })
     .click();
-  const history = adminPage.locator("#editor");
+  const history = adminPage.locator("#main");
   await history
-    .getByRole("heading", { name: "Synthetic Household", exact: true })
+    .getByRole("button", { name: "Synthetic Household", exact: true })
     .waitFor();
-  await history
+  await adminPage
+    .locator("#top-navigation")
     .getByRole("button", { name: "Connect family members", exact: true })
     .click();
-  const linkForm = history.locator('form[data-form="family-relationship"]');
+  const linkForm = adminPage.locator(
+    '#editor form[data-form="family-relationship"]',
+  );
   const pickPerson = async (name, household) => {
     const control = linkForm.getByLabel(name, { exact: true });
     const suffix = " · " + household;
@@ -2237,10 +2256,19 @@ try {
   await linkForm
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
-  await history.getByText(/Sister of/).waitFor();
+  await adminPage.locator("#editor").waitFor({ state: "hidden" });
   await history
-    .getByRole("button", { name: "Close editor", exact: true })
+    .getByRole("button", { name: "My Household", exact: true })
     .click();
+  await history.getByText(/Sister of/).waitFor();
+  const historyBack = adminPage
+    .locator("#top-navigation")
+    .getByRole("button", { name: "Back", exact: true });
+  await historyBack.click();
+  await history
+    .getByRole("button", { name: "My Household", exact: true })
+    .waitFor();
+  await historyBack.click();
   const inviteForm = adminPage.locator('form[data-form="host-admin-invite"]');
   await addHost.waitFor();
   assert.equal(await inviteForm.count(), 0);

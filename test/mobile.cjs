@@ -514,15 +514,17 @@ const { existsSync, mkdirSync } = require("node:fs");
       .getByText("Lemonade × 2", { exact: true })
       .waitFor();
     await click(alpha.page, "RSVPs");
-    await dialog(alpha.page)
+    await alpha.page
+      .locator("#main .host-rsvp-list")
       .locator(".rsvp-totals > div")
       .filter({ has: alpha.page.getByText("Attending", { exact: true }) })
       .getByText("1 Adults & 1 Children", { exact: true })
       .waitFor();
-    await dialog(alpha.page)
+    await alpha.page
+      .locator("#main .host-rsvp-list")
       .getByText("2 / 3 · 1 remaining", { exact: true })
       .waitFor();
-    await click(alpha.page, "✕");
+    await click(alpha.page, "Back");
     await click(alpha.page, "View Event");
     await click(alpha.page, "Settings");
     await alpha.page

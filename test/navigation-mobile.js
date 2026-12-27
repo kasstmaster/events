@@ -394,13 +394,29 @@ try {
     .locator('[data-home-card="history"]')
     .getByRole("button", { name: "Family History", exact: true })
     .click();
-  const familyHistory = p.getByRole("dialog", { name: "Family History" });
+  const familyHistory = p.locator("#main .browse-content");
+  const back = p
+    .locator("#top-navigation")
+    .getByRole("button", { name: "Back", exact: true });
   for (const name of ["Alpha", "Beta"]) {
-    await familyHistory.getByRole("heading", { name, exact: true }).waitFor();
+    await familyHistory.getByRole("button", { name, exact: true }).waitFor();
   }
+  assert.equal(
+    await familyHistory
+      .getByRole("heading", { name: "Alpha", exact: true })
+      .count(),
+    0,
+  );
   await familyHistory
-    .getByRole("button", { name: "Close editor", exact: true })
+    .getByRole("button", { name: "Alpha", exact: true })
     .click();
+  await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
+  await back.click();
+  await familyHistory
+    .getByRole("button", { name: "Alpha", exact: true })
+    .waitFor();
+  await p.goBack();
+  await p.locator('[data-home-card="history"]').waitFor();
   await p.setViewportSize({ width: 1440, height: 900 });
 
   assert.equal(
@@ -449,9 +465,13 @@ try {
       "Invitation Cards",
     ]);
     await card.getByRole("button", { name: "RSVPs", exact: true }).click();
-    await p.getByRole("dialog").getByText(title, { exact: true }).waitFor();
+    await p
+      .locator("#main .host-rsvp-list")
+      .getByText(title, { exact: true })
+      .waitFor();
     assert.ok(requests.includes(`/api/host/events/${event.id}/dashboard`));
-    await click(p, "Close editor");
+    await back.click();
+    await card.waitFor();
     assert.equal(
       await card
         .getByRole("button", { name: "Reminders", exact: true })
@@ -481,7 +501,10 @@ try {
     await p.locator("#card-editor-form").waitFor();
     assert.equal(await p.locator('[name="cardEvent"]').inputValue(), event.id);
     await p.locator('[data-action="card-editor-back"]').click();
-    await click(p, "Close");
+    await back.click();
+    await p
+      .getByRole("button", { name: "Edit invitation", exact: true })
+      .waitFor();
     await click(p, "Home");
   }
   assert.equal(
@@ -778,7 +801,9 @@ try {
     syncJob.version,
   );
   await p.evaluate(() => window.dispatchEvent(new Event("online")));
-  await p.getByText("(555) 123-0000", { exact: true }).waitFor();
+  await p
+    .getByText("(555) 123-0000", { exact: true })
+    .waitFor({ state: "attached" });
   await p.getByText("Contacts synced.", { exact: true }).waitFor();
   assert.equal(
     await p
@@ -788,14 +813,8 @@ try {
   );
   assert.equal(manualStatusReads, 0);
   await p.unroute("**/api/host/integrations/anylist");
-  const padding = await p
-    .locator(".browse-open")
-    .first()
-    .evaluate((el) => {
-      const s = getComputedStyle(el);
-      return [s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight];
-    });
-  assert.deepEqual(padding, ["8px", "8px", "8px", "8px"]);
+  const contactSummary = p.locator(".browse-disclosure > summary").first();
+  assert.ok((await contactSummary.boundingBox()).height >= 44);
 
   await footer(p, [
     "Home",
@@ -814,10 +833,19 @@ try {
     })
     .waitFor();
   await p.getByRole("searchbox").fill("Casey");
-  await p.getByRole("button", { name: "Casey Example", exact: true }).waitFor();
+  await p
+    .locator(".browse-disclosure > summary")
+    .filter({ hasText: /^Casey Example$/ })
+    .waitFor();
   assert.equal(
     await p.locator(".app-topbar").evaluate((el) => getComputedStyle(el).color),
-    "rgb(19, 75, 55)",
+    "rgb(240, 242, 239)",
+  );
+  assert.match(
+    await p
+      .locator(".app-topbar h1")
+      .evaluate((heading) => getComputedStyle(heading).fontFamily),
+    /system-ui/,
   );
   stage(
     "sticky contact invitations, multiple selection and additive event choice",
@@ -855,12 +883,14 @@ try {
     rowKinds.slice(rowKinds.indexOf("child")).every((kind) => kind === "child"),
   );
   const childIcon = await p
-    .getByRole("button", { name: "Riley", exact: true })
+    .locator(".browse-disclosure > summary")
+    .filter({ hasText: /^Riley$/ })
     .locator("xpath=ancestor::li[1]")
     .locator(".browse-row-icon path")
     .getAttribute("d");
   const adultIcon = await p
-    .getByRole("button", { name: "Jordan New", exact: true })
+    .locator(".browse-disclosure > summary")
+    .filter({ hasText: /^Jordan New$/ })
     .locator("xpath=ancestor::li[1]")
     .locator(".browse-row-icon path")
     .getAttribute("d");
@@ -879,7 +909,10 @@ try {
   );
   assert.equal(await p.locator(".contacts-selection-actions").count(), 0);
   assert.equal(
-    await p.getByRole("button", { name: "Casey Example", exact: true }).count(),
+    await p
+      .locator(".browse-disclosure > summary")
+      .filter({ hasText: /^Casey Example$/ })
+      .count(),
     1,
   );
   await p.getByLabel("Select Riley", { exact: true }).check();
@@ -1054,6 +1087,7 @@ try {
   const first = store
     .list("family-item", host.household)
     .find((i) => i.title === "Zucchini");
+  await p.locator(`[data-family-item="${first.id}"] summary`).click();
   await p
     .locator(`[data-family-item="${first.id}"] [data-action=family-item-edit]`)
     .click();
@@ -1352,7 +1386,7 @@ try {
     .getByRole("heading", { name: "Choose an invited guest", exact: true })
     .waitFor();
   assert.equal(store.list("response", host.household).length, 0);
-  await click(p, "Close editor");
+  await back.click();
   await p.locator("[data-event-edit=description]").dblclick();
   assert.equal(
     await p.getByLabel("Description", { exact: true }).inputValue(),
@@ -1409,7 +1443,10 @@ try {
     .click();
   await p.getByRole("button", { name: "Edit invitation", exact: true }).click();
   await p.locator("#card-preview-canvas > svg").waitFor();
-  await click(p, "Close");
+  await back.click();
+  await p
+    .getByRole("button", { name: "Edit invitation", exact: true })
+    .waitFor();
   await click(p, "Home");
   await p.getByRole("heading", { name: "Dinner Two", exact: true }).waitFor();
   await click(p, "Home");
@@ -1544,7 +1581,7 @@ try {
     .getByRole("button", { name: "RSVPs", exact: true })
     .click();
   await p
-    .getByRole("dialog")
+    .locator("#main .host-rsvp-list")
     .getByText("Private household detail", { exact: true })
     .waitFor();
   const noteAction = p.getByRole("button", {

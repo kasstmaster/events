@@ -1,5 +1,5 @@
 import { C, H, ui } from "/ui-runtime.js";
-import { row, tool } from "/browse-ui.js";
+import { browseInformationPage, row, tool } from "/browse-ui.js";
 import { renderInformation } from "/event-information.js";
 
 export function familyHistoryUI({
@@ -8,6 +8,7 @@ export function familyHistoryUI({
   escape,
   modal,
   closeModal,
+  render,
   button,
   select,
   notify,
@@ -15,34 +16,58 @@ export function familyHistoryUI({
   let directory, editing;
   const endpoint = "/api/admin/family-relationships";
   async function showHistory() {
+    const session = state.session;
     const entries = await api("/api/host/family-biography-archive");
-    modal(
-      C("Family History"),
-      (state.session.platformAdmin
-        ? button("family-relationship-manage", H("Connect family members"))
-        : "") +
-        (entries
-          .map(
-            ({
-              name,
-              live,
-              content,
-              addresses,
-              members,
-              events,
-              connections,
-            }) => ui`
-          <section class="panel"><h3>${escape(name)}</h3>
+    if (state.session !== session) return;
+    state.familyHistory = { entries, selected: null };
+    state.view = "family-history";
+    state.event = null;
+    state.actionEvent = null;
+    state.settingsOpen = false;
+    state.adminMode = false;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function page() {
+    const { entries, selected } = state.familyHistory;
+    const household = selected === null ? null : entries[selected];
+    if (household) {
+      const { name, live, content, addresses, members, events, connections } =
+        household;
+      return browseInformationPage(
+        escape(name),
+        ui`
+          <section class="panel family-history-details">
           <p class="small muted">${C(live ? "Registered host household" : "Archived household")}</p>
           <div class="event-additional-content">${renderInformation(content)}</div>
           ${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}
           ${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}
           ${connections?.length ? ui`<h4>${C("Family connections")}</h4><ul>${connections.map(({ name, relationship, relative, household }) => ui`<li>${escape(name)} · ${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})</li>`).join("")}</ul>` : ""}
           ${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}
-          </section>`,
-          )
-          .join("") ||
-          ui`<p>${C("No households have been registered yet.")}</p>`),
+          </section>
+      `,
+      );
+    }
+    return browseInformationPage(
+      C("Family History"),
+      entries.length
+        ? ui`<ul class="browse-rows">${entries
+            .map(({ name, live }, index) =>
+              row({
+                title: escape(name),
+                meta: C(
+                  live ? "Registered host household" : "Archived household",
+                ),
+                action: "family-history-household",
+                id: String(index),
+                symbol: "home",
+              }),
+            )
+            .join("")}</ul>`
+        : ui`<p class="connection">${C("No households have been registered yet.")}</p>`,
+      state.session.platformAdmin
+        ? button("family-relationship-manage", H("Connect family members"))
+        : "",
     );
   }
   function showConnections(existing) {
@@ -93,9 +118,19 @@ export function familyHistoryUI({
     );
   }
   return {
+    page,
     async action(action, key) {
       if (action === "family-history-open") await showHistory();
-      else if (action === "family-relationship-manage") {
+      else if (action === "family-history-household") {
+        if (
+          state.view !== "family-history" ||
+          !state.familyHistory?.entries[key]
+        )
+          return true;
+        state.familyHistory = { ...state.familyHistory, selected: Number(key) };
+        render();
+        window.scrollTo(0, 0);
+      } else if (action === "family-relationship-manage") {
         directory = await api(endpoint);
         showConnections();
       } else if (action === "family-relationship-edit") {
@@ -121,7 +156,11 @@ export function familyHistoryUI({
         Object.assign(data, { id: editing.id, version: editing.version });
       await api(endpoint, { method: "POST", data });
       closeModal();
-      await showHistory();
+      state.familyHistory = {
+        ...state.familyHistory,
+        entries: await api("/api/host/family-biography-archive"),
+      };
+      render();
       notify(C("Relationship saved."));
       return true;
     },
