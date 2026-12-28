@@ -145,6 +145,36 @@ try {
         .count(),
       2,
     );
+    const roster = page.locator(".rsvp-households .rsvp-household");
+    assert.equal(
+      await roster.locator(".browse-row .rsvp-household-id").count(),
+      0,
+    );
+    assert.ok(
+      await roster
+        .locator(".browse-row")
+        .first()
+        .evaluate((entry) => {
+          const name = entry.querySelector(".browse-open");
+          const status = entry.querySelector(".rsvp-person-status");
+          const center = (element) => {
+            const box = element.getBoundingClientRect();
+            return box.top + box.height / 2;
+          };
+          const bounds = status.getBoundingClientRect();
+          return (
+            Math.abs(center(name) - center(status)) < 1 &&
+            Math.abs(
+              bounds.right -
+                entry
+                  .querySelector(".browse-row-heading")
+                  .getBoundingClientRect().right,
+            ) < 1 &&
+            parseFloat(getComputedStyle(status).fontSize) <
+              parseFloat(getComputedStyle(name).fontSize)
+          );
+        }),
+    );
     assert.match(
       await page.locator(".rsvp-households .rsvp-household").innerText(),
       /Casey Example[\s\S]*Attending[\s\S]*Riley[\s\S]*Not attending/,

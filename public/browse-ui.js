@@ -137,6 +137,7 @@ export function browseInformationPage(title, content, extra = "") {
 
 export function row({
   title,
+  titleAside = "",
   meta = "",
   symbol = "list",
   action,
@@ -149,7 +150,12 @@ export function row({
   disclosure = "",
   detail = "",
 }) {
-  return ui`<li class="browse-row" ${attributes}><span class="browse-row-icon">${icon(symbol)}</span><div class="browse-row-content">${disclosure ? browseDisclosure(title, disclosure, meta) : action || popup ? ui`<button type="button" class="browse-open ${buttonClass}" ${popup ? ui`popovertarget="${popup.id}"` : ui`data-action="${action}" data-id="${id}"`} ${disabled ? "disabled" : ""}>${title}</button>` : ui`<strong>${title}</strong>`}${popup ? ui`<div class="browse-menu settings-popup"><div id="${popup.id}" popover role="menu" aria-label="${title} menu">${menuItems(popup.items)}</div></div>` : ""}${meta && !disclosure ? ui`<p>${meta}</p>` : ""}${detail}</div><div class="browse-row-actions">${controls}</div></li>`;
+  const name = disclosure
+    ? browseDisclosure(title, disclosure, meta)
+    : action || popup
+      ? ui`<button type="button" class="browse-open ${buttonClass}" ${popup ? ui`popovertarget="${popup.id}"` : ui`data-action="${action}" data-id="${id}"`} ${disabled ? "disabled" : ""}>${title}</button>`
+      : ui`<strong>${title}</strong>`;
+  return ui`<li class="browse-row" ${attributes}><span class="browse-row-icon">${icon(symbol)}</span><div class="browse-row-content">${titleAside ? ui`<div class="browse-row-heading">${name}${titleAside}</div>` : name}${popup ? ui`<div class="browse-menu settings-popup"><div id="${popup.id}" popover role="menu" aria-label="${title} menu">${menuItems(popup.items)}</div></div>` : ""}${meta && !disclosure ? ui`<p>${meta}</p>` : ""}${detail}</div><div class="browse-row-actions">${controls}</div></li>`;
 }
 export function browseDisclosure(title, actions, meta = "", summaryClass = "") {
   return ui`<details class="browse-disclosure"><summary class="${summaryClass}">${title}</summary>${meta ? ui`<p>${meta}</p>` : ""}<div class="browse-row-actions">${actions}</div></details>`;

@@ -874,6 +874,17 @@ try {
         .locator("#main .host-rsvp-list")
         .locator(".rsvp-totals > div");
       await breakdown.first().waitFor();
+      const householdID = page.locator(
+        ".rsvp-households .rsvp-household-heading .rsvp-household-id code",
+      );
+      await householdID.waitFor();
+      assert.match(await householdID.innerText(), /^\d{4}$/);
+      assert.equal(
+        await page
+          .locator("[data-rsvp-person-card] .rsvp-household-id")
+          .count(),
+        0,
+      );
       assert.equal(await breakdown.count(), 4);
       for (const [index, label] of [
         "Invited",
