@@ -55,6 +55,7 @@ import {
 import {
   bindBrowseMenus,
   browseInformationPage,
+  browsePage,
   bindListReorder,
   addressBookDescription,
   tool,
@@ -1343,17 +1344,20 @@ function render(target = $("#app"), example = false) {
   )
     content = weddingImport.page();
   else if (state.hostOnly && state.view === "share-event" && role === "host")
-    content = ui`${topbar({ title: C("Evite"), back: "page-back" })}<section class="panel"><ul class="browse-rows">${state.data.events
-      .filter((e) => !eventHasPassed(e))
-      .map((e) =>
-        row({
-          title: escape(e.title),
-          action: "share-event-select",
-          id: e.id,
-          symbol: "share",
-        }),
-      )
-      .join("")}</ul></section>`;
+    content = browseInformationPage(
+      C("Evite"),
+      ui`<ul class="browse-rows">${state.data.events
+        .filter((e) => !eventHasPassed(e))
+        .map((e) =>
+          row({
+            title: escape(e.title),
+            action: "share-event-select",
+            id: e.id,
+            symbol: "share",
+          }),
+        )
+        .join("")}</ul>`,
+    );
   else if (state.view === "event-pages-manage" && role) {
     event = selectedEvent();
     content = extraPages.page();
@@ -2644,61 +2648,80 @@ function contactsPage() {
       group.people,
     ]),
   );
-  return ui`<div class="browse-shell address-book-shell">${topbar({ title: C("Address Book"), titleControl: contactInviteEventsOpen ? contactEventPicker() : "", back: "page-back", search: "contacts-search", plus: contactInviteEventsOpen ? [] : [{ action: "add-guest", label: "Add Guest" }], sort: [], extra: "" })}${contactSearchOpen ? searchBox("contacts", contactSearch, escape, "Search Address Book") : ""}<div class="address-book-content"><section class="panel address-book-panel">${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
-    grouped
-      .map(({ key, people: rows, address, label }) => {
-        const members = households.get(key).filter((guest) => !guest.deceased);
-        const householdID = members.find(
-          (guest) => guest.inviteCode,
-        )?.inviteCode;
-        const header = addressBookHouseholdHeader({
-          title: ui`<span data-address-title>${escape(key ? label : C("No shared address"))}</span>`,
-          code: key ? householdID : "",
-          lines: key ? address?.lines : "",
-          controls: notePencil(address),
-          attributes: `data-address-group="${escape(key)}"`,
-          extra: key ? householdNotes(address) : "",
-          members,
-          selection: key ? `data-contact-household="${escape(key)}"` : "",
-        });
-        return (
-          header +
-          rows
-            .map(
-              (g) =>
-                addressBookPerson(
-                  g,
-                  "edit-guest",
-                  selectedContacts.has(g.id),
-                  [
-                    ...(g.deceased
-                      ? []
-                      : [
-                          {
-                            action: "contact-invite",
-                            label: "Invite",
-                            id: g.id,
-                          },
-                          {
-                            action: "contact-uninvite",
-                            label: "Uninvite",
-                            id: g.id,
-                          },
-                        ]),
-                    { action: "delete-guest", label: "Remove", id: g.id },
-                  ],
-                  !g.deceased && alreadyInvited.has(g.id),
-                ) +
-                (state.editingGuest?.id === g.id
-                  ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
-                  : ""),
-            )
-            .join("")
-        );
-      })
-      .join("") ||
-    ui`<li class="browse-empty">${C("No matching contacts. Use the plus menu to add someone.")}</li>`
-  }</ul></section></div></div>`;
+  return browsePage(
+    topbar({
+      title: C("Address Book"),
+      titleControl: contactInviteEventsOpen ? contactEventPicker() : "",
+      back: "page-back",
+      search: "contacts-search",
+      plus: contactInviteEventsOpen
+        ? []
+        : [{ action: "add-guest", label: "Add Guest" }],
+    }),
+    ui`${addressBookDescription(true, state.hostOnly)}${contactsInviteTools()}${!state.hostOnly && !contactInviteMode && state.session.role === "host" ? button("personal-contacts", H("Linked households")) : ""}<ul class="browse-rows" ${contactInviteSaving ? "inert" : ""}>${addressBookFamily(invitationEvent)}${state.editingGuest && !state.editingGuest.id ? ui`<li class="browse-row"><strong>${C("New guest")}</strong></li><li class="inline-contact" data-contact-editor="new"></li>` : ""}${
+      grouped
+        .map(({ key, people: rows, address, label }) => {
+          const members = households
+            .get(key)
+            .filter((guest) => !guest.deceased);
+          const householdID = members.find(
+            (guest) => guest.inviteCode,
+          )?.inviteCode;
+          const header = addressBookHouseholdHeader({
+            title: ui`<span data-address-title>${escape(key ? label : C("No shared address"))}</span>`,
+            code: key ? householdID : "",
+            lines: key ? address?.lines : "",
+            controls: notePencil(address),
+            attributes: `data-address-group="${escape(key)}"`,
+            extra: key ? householdNotes(address) : "",
+            members,
+            selection: key ? `data-contact-household="${escape(key)}"` : "",
+          });
+          return (
+            header +
+            rows
+              .map(
+                (g) =>
+                  addressBookPerson(
+                    g,
+                    "edit-guest",
+                    selectedContacts.has(g.id),
+                    [
+                      ...(g.deceased
+                        ? []
+                        : [
+                            {
+                              action: "contact-invite",
+                              label: "Invite",
+                              id: g.id,
+                            },
+                            {
+                              action: "contact-uninvite",
+                              label: "Uninvite",
+                              id: g.id,
+                            },
+                          ]),
+                      { action: "delete-guest", label: "Remove", id: g.id },
+                    ],
+                    !g.deceased && alreadyInvited.has(g.id),
+                  ) +
+                  (state.editingGuest?.id === g.id
+                    ? ui`<li class="inline-contact" data-contact-editor="${g.id}"></li>`
+                    : ""),
+              )
+              .join("")
+          );
+        })
+        .join("") ||
+      ui`<li class="browse-empty">${C("No matching contacts. Use the plus menu to add someone.")}</li>`
+    }</ul>`,
+    {
+      contentClass: "address-book-panel",
+      before: contactSearchOpen
+        ? searchBox("contacts", contactSearch, escape, "Search Address Book")
+        : "",
+    },
+  );
 }
 function toggleContactInvite(key, checked = !contactInviteSelection.has(key)) {
   if (contactInviteSaving) return;
@@ -3414,20 +3437,20 @@ function hostRSVPPage() {
       )
       .join("")}</ul>`;
   const familyList = family.length
-    ? ui`<section class="rsvp-household host-family"><h3>${C("YOUR FAMILY")}</h3>${householdNotes(d.familyNotes ? { notes: d.familyNotes } : null)}${peopleList(family, true)}</section>`
+    ? ui`<section class="rsvp-household host-family"><h3 class="browse-category">${C("YOUR FAMILY")}</h3>${householdNotes(d.familyNotes ? { notes: d.familyNotes } : null)}${peopleList(family, true)}</section>`
     : "";
   return browseInformationPage(
     C(fromHome ? "RSVP dashboard" : "Choose an invited guest"),
-    ui`<div class="panel host-rsvp-list">${fromHome ? ui`<p>${escape(d.event.title)}</p>${overall}` : ""}${familyList}<div class="rsvp-households">${
+    ui`<div class="host-rsvp-list">${fromHome ? ui`<div class="browse-list-intro"><p>${escape(d.event.title)}</p>${overall}</div>` : ""}${familyList}<div class="rsvp-households">${
       householdGroups(d.guests, d.addresses)
         .map(
           (group) =>
-            ui`<section class="rsvp-household"><div class="rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${peopleList(withPlusOnes(group.people))}</section>`,
+            ui`<section class="rsvp-household"><div class="browse-category rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${peopleList(withPlusOnes(group.people))}</section>`,
         )
         .join("") || ui`<p>${C("No invited guests.")}</p>`
     }</div>${
       d.menu.some(({ kind }) => kind !== "choice") || contributionRows.length
-        ? ui`<h3>${C("Something to bring")}</h3>${d.menu
+        ? ui`<h3 class="browse-category">${C("Something to bring")}</h3>${d.menu
             .filter(({ kind }) => kind !== "choice")
             .map(
               (item) =>
@@ -3437,7 +3460,7 @@ function hostRSVPPage() {
               "",
             )}<ul>${contributionRows.join("") || M("<li>No items claimed yet.</li>")}</ul>`
         : ""
-    }${d.menu.some(({ kind }) => kind === "choice") ? ui`<h3>${C("Your choice")}</h3><ul>${choiceRows.join("") || ui`<li>${C("No choices selected yet.")}</li>`}</ul>` : ""}
+    }${d.menu.some(({ kind }) => kind === "choice") ? ui`<h3 class="browse-category">${C("Your choice")}</h3><ul>${choiceRows.join("") || ui`<li>${C("No choices selected yet.")}</li>`}</ul>` : ""}
     ${button("refresh-dashboard", H("Refresh totals"))}</div>`,
   );
 }
