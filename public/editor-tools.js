@@ -1,4 +1,11 @@
-import { topbar, tool, editorToolbar, editorActions } from "/browse-ui.js";
+import {
+  topbar,
+  tool,
+  editorToolbar,
+  editorActions,
+  browsePage,
+  row,
+} from "/browse-ui.js";
 import { ui, M, C, H, formError, checkbox } from "/ui-runtime.js";
 import { layouts, roleDefaults, viewLabels } from "./ui-system.js";
 import {
@@ -478,12 +485,46 @@ export function featureTools(ctx) {
     ];
     const preview = (card) =>
       ui`<div class="card-library-preview" style="background-color:${escape(card.color)}">${card.background ? ui`<img src="${escape(card.background)}" alt="" loading="lazy" decoding="async">` : ""}${renderCard({ ...card, background: "", color: "transparent" }, {}, "/card-qr-example.svg", "library-" + card.id + "-")}</div>`;
-    state.cardsPageMarkup = ui`${!admin && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p><h3>${admin ? C("Shared templates") : C("Saved cards")}</h3><ul>${records.map((r) => ui`<li>${escape(r.name)} ${button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet")}${button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet")}${admin ? preview(r) : ""}</li>`).join("") || M("<li>Nothing saved yet.</li>")}</ul>${admin ? "" : ui`<h3>Start from a template</h3><div class="stack">${templates.map((t) => ui`<div>${button("use-card-template", escape(t.name), `data-id="${t.id}"`)}${preview(t)}</div>`).join("")}</div>`}`;
+    state.cardsPageMarkup = ui`<div class="browse-list-intro">${!admin && selectedEvent() ? button("event-template", H("Edit invitation")) : ""}<p>One editor for invitations, thank-you cards and holiday cards. Use a desktop or larger tablet for detailed layout work.</p></div><h3 class="browse-category">${admin ? C("Shared templates") : C("Saved cards")}</h3><ul class="browse-rows">${
+      records
+        .map((r) =>
+          row({
+            title: escape(r.name),
+            detail: admin ? preview(r) : "",
+            controls:
+              button("edit-card", H("Open"), `data-id="${r.id}"`, "quiet") +
+              button("remove-card", H("Remove"), `data-id="${r.id}"`, "quiet"),
+          }),
+        )
+        .join("") ||
+      ui`<li class="browse-empty">${C("Nothing saved yet.")}</li>`
+    }</ul>${
+      admin
+        ? ""
+        : ui`<h3 class="browse-category">${C("Start from a template")}</h3><ul class="browse-rows">${templates
+            .map((t) =>
+              row({
+                title: escape(t.name),
+                action: "use-card-template",
+                id: t.id,
+                detail: preview(t),
+              }),
+            )
+            .join("")}</ul>`
+    }`;
     state.cardPrivateTemplates = privateTemplates;
     state.cardRecords = records;
     state.cardTemplates = templates;
     if (role() === "host" && state.cardPrivateTemplates.length)
-      state.cardsPageMarkup += ui`<h3>Private template editing</h3>${state.cardPrivateTemplates.map((t) => button("edit-private-template", escape(t.name), `data-id="${t.id}"`)).join("")}`;
+      state.cardsPageMarkup += ui`<h3 class="browse-category">${C("Private template editing")}</h3><ul class="browse-rows">${state.cardPrivateTemplates
+        .map((t) =>
+          row({
+            title: escape(t.name),
+            action: "edit-private-template",
+            id: t.id,
+          }),
+        )
+        .join("")}</ul>`;
     if (show) {
       document.querySelector("#editor").close();
       state.view = "cards-page";
@@ -491,7 +532,18 @@ export function featureTools(ctx) {
     }
   }
   function cardsPage() {
-    return ui`${topbar({ title: C(role() === "admin" ? "Shared card templates" : "Your Cards & Templates"), back: "page-back", plus: [{ action: "new-card", label: "Create" }] })}<section class="panel">${state.cardsPageMarkup || ""}</section>`;
+    return browsePage(
+      topbar({
+        title: C(
+          role() === "admin"
+            ? "Shared card templates"
+            : "Your Cards & Templates",
+        ),
+        back: "page-back",
+        plus: [{ action: "new-card", label: "Create" }],
+      }),
+      state.cardsPageMarkup || "",
+    );
   }
   async function cardPreview(card, source = false) {
     state.cardPreviewSource = source;

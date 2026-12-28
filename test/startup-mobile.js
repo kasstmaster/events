@@ -798,7 +798,9 @@ test(
         await earlyPage.locator('[data-action="addresses"]').click();
         holdApp = false;
         unblock.resolve();
-        await earlyPage.locator(".address-book-shell").waitFor();
+        await earlyPage
+          .locator(".browse-shell > .address-book-panel")
+          .waitFor();
         assert.equal(workspaceRequests, 1);
       } finally {
         unblock.resolve();
@@ -807,7 +809,7 @@ test(
       requested.length = 0;
       for (let visit = 0; visit < 2; visit++) {
         await page.locator('[data-action="addresses"]:visible').first().click();
-        await page.locator(".address-book-shell").waitFor();
+        await page.locator(".browse-shell > .address-book-panel").waitFor();
         await page
           .locator('button[data-action="home"]:visible')
           .first()
