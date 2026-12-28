@@ -1300,6 +1300,14 @@ body .browse-menu [aria-checked="true"] {
   background: var(--panel);
   padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }
+.browse-content [data-address-book-description],
+.browse-list-intro {
+  padding: 12px 16px;
+  margin: 0;
+}
+.browse-list-intro > :first-child {
+  margin-top: 0;
+}
 .browse-row,
 .browse-rows.family-items > li {
   display: flex;
@@ -1472,10 +1480,13 @@ body .browse-menu [aria-checked="true"] {
 }
 @media (min-width: 601px) {
   .browse-shell {
-    margin: 0 -24px;
+    margin: 0 -22px;
   }
 }
 @media print {
+  .browse-shell {
+    margin-inline: 0;
+  }
   .app-topbar {
     display: none;
   }
@@ -3069,21 +3080,11 @@ body :is(input, textarea)::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: var(--action-gap, 8px);
-  padding-block: 8px;
 }
 .rsvp-household-heading > button {
   flex: 0 0 5rem;
   width: 5rem;
   margin-left: auto;
-}
-.rsvp-person-cards {
-  display: grid;
-  gap: var(--action-gap, 8px);
-}
-.rsvp-person-cards > .browse-row[data-rsvp-person-card] {
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--panel);
 }
 .rsvp-person-cards small {
   display: block;
@@ -3188,11 +3189,6 @@ body #notice {
   pointer-events: auto;
 }
 
-/* Keep the distinct Address Book panel inside page padding on tablets too. */
-.browse-shell.address-book-shell {
-  margin: 0;
-}
-
 .rsvp-enclosure-preview svg,
 .information-image img {
   display: block;
@@ -3261,23 +3257,9 @@ body #notice {
   grid-row: 1;
 }
 
-.address-book-panel {
-  --address-book-inset: 25px;
-  --contact-row-inset: 16px;
-  padding-inline: var(--address-book-inset);
-}
-body .address-book-panel .browse-category {
-  margin-inline: calc(-1 * var(--address-book-inset));
-  padding-inline: var(--address-book-inset);
-  border: 0;
-  border-top: 1px solid var(--border-color);
-}
-body .address-book-panel .browse-row {
-  padding-inline: var(--contact-row-inset);
-}
 label.contact-household-select {
   justify-content: flex-end;
-  padding-inline-end: var(--contact-row-inset);
+  padding-inline-end: 0;
   font-weight: normal;
   text-align: right;
 }

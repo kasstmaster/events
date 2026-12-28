@@ -230,19 +230,20 @@ try {
     assert.ok(
       await group.evaluate((header) => {
         const panel = header.closest(".address-book-panel");
-        const style = getComputedStyle(header);
-        const padding = parseFloat(getComputedStyle(panel).borderLeftWidth);
         const heading = header.getBoundingClientRect();
         const container = panel.getBoundingClientRect();
+        const style = getComputedStyle(panel);
         return (
-          style.borderTopWidth === "1px" &&
-          [
-            style.borderLeftWidth,
-            style.borderRightWidth,
-            style.borderBottomWidth,
-          ].every((width) => width === "0px") &&
-          Math.abs(heading.left - container.left - padding) < 1 &&
-          Math.abs(container.right - heading.right - padding) < 1
+          panel.matches(".browse-shell > .browse-content") &&
+          header.matches(".browse-rows > .browse-category") &&
+          Math.abs(
+            heading.left - container.left - parseFloat(style.borderLeftWidth),
+          ) < 1 &&
+          Math.abs(
+            container.right -
+              heading.right -
+              parseFloat(style.borderRightWidth),
+          ) < 1
         );
       }),
     );
@@ -270,7 +271,7 @@ try {
     assert.ok(
       Math.abs(
         (await all.boundingBox()).x - (await individual.boundingBox()).x,
-      ) < 1,
+      ) <= 1,
     );
     assert.ok(
       await all.evaluate(

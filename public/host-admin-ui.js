@@ -1,6 +1,6 @@
 import { memberName } from "./first-paint.js";
 import { ui, C, H, formError, checkbox } from "./ui-runtime.js";
-import { topbar, row, editorActions } from "./browse-ui.js";
+import { browseInformationPage, row, editorActions } from "./browse-ui.js";
 export function hostAdminUI({
   state,
   api,
@@ -48,36 +48,39 @@ export function hostAdminUI({
       const registration = addingHost
         ? ui`<h2>Issue a temporary registration link</h2><form data-form="host-admin-invite">${field(H("Invited email address"), "email", "", "email", "required")}${select(H("Existing household · adult host member only"), "household", [["", "New household"], ...[...new Map((state.data.hosts || []).map((h) => [h.household, h])).values()].map((h) => [h.household, h.householdName || h.name || h.email])], "")}${select(H("Existing adult family entry · optional"), "rosterMember", [["", "Create a new family entry"], ...hosts.flatMap((h) => h.members.filter((m) => !m.child).map((m) => [m.id, h.name + " · " + [m.first, m.last].filter(Boolean).join(" ")]))], "")}${field(H("Approved adult member name"), "memberName", "", "text")}${checkbox(C("I explicitly approve this adult to manage the selected household."), "approvedAdult")}${formError}<button>Create registration link</button></form>${signupURL ? ui`<p>Share this link privately. Email ownership verification is still required.</p>${field(H("Registration link"), "issuedSignupLink", signupURL, "text", "readonly")}` : ""}${button("host-admin-close-invite", H("Close registration form"))}`
         : button("host-admin-add", H("Add a new host"));
-      const registrationLinks = ui`<h2>Registration links</h2><form data-form="host-admin-invite-list">${formError}<button>Load links</button></form>${pendingInvite ? ui`<form data-form="host-admin-revoke-invite"><p>Revoke ${escape(pendingInvite.email)} registration link?</p>${formError}<button>Revoke registration link</button></form>` : ""}<ul class="browse-rows">${invitations.map((item) => row({ title: escape(item.email) + (item.used ? " · used" : item.revoked ? " · revoked" : item.expires < Date.now() ? " · expired" : " · pending"), action: "host-admin-revoke-invite", id: item.id, symbol: "contacts" })).join("")}</ul>`;
-      return ui`${topbar({ title: C("Hosts"), back: "page-back" })}<section class="panel">${registration}</section><section class="panel">${registrationLinks}</section><section class="panel"><h2>Registered hosts</h2><form data-form="host-admin-directory">${formError}<button>Refresh registered hosts</button></form>${hosts.length ? button("wedding-import-open", H("Import existing wedding content")) : ""}${field(H("Search registered hosts"), "hostDirectorySearch", filter, "search")}<label>Sort<select name="hostDirectorySort"><option value="name" ${sort === "name" ? "selected" : ""}>Household</option><option value="email" ${sort === "email" ? "selected" : ""}>Email</option></select></label><ul class="browse-rows">${hosts
-        .filter((h) =>
-          (h.name + " " + h.email + " " + h.subdomain)
-            .toLowerCase()
-            .includes(filter.toLowerCase()),
-        )
-        .sort((a, b) => String(a[sort]).localeCompare(String(b[sort])))
-        .map((h) =>
-          row({
-            title:
-              escape(h.name) +
-              " · " +
-              escape(h.email) +
-              (h.enabled ? "" : " · disabled"),
-            action: "host-admin-edit",
-            id: h.id,
-            symbol: "contacts",
-            controls: h.platformAdmin
-              ? C("Administrator tools enabled")
-              : button(
-                  "grant-platform-access",
-                  H("Make administrator"),
-                  `data-id="${escape(h.id)}"`,
-                ),
-          }),
-        )
-        .join(
-          "",
-        )}</ul></section>${selected ? this.hostPage(selected) : ""}${this.transitionPage()}`;
+      const registrationLinks = ui`<h2 class="browse-category">Registration links</h2><div class="browse-list-intro"><form data-form="host-admin-invite-list">${formError}<button>Load links</button></form>${pendingInvite ? ui`<form data-form="host-admin-revoke-invite"><p>Revoke ${escape(pendingInvite.email)} registration link?</p>${formError}<button>Revoke registration link</button></form>` : ""}</div><ul class="browse-rows">${invitations.map((item) => row({ title: escape(item.email) + (item.used ? " · used" : item.revoked ? " · revoked" : item.expires < Date.now() ? " · expired" : " · pending"), action: "host-admin-revoke-invite", id: item.id, symbol: "contacts" })).join("")}</ul>`;
+      return browseInformationPage(
+        C("Hosts"),
+        ui`<div class="browse-list-intro">${registration}</div><section>${registrationLinks}</section><section><h2 class="browse-category">Registered hosts</h2><div class="browse-list-intro"><form data-form="host-admin-directory">${formError}<button>Refresh registered hosts</button></form>${hosts.length ? button("wedding-import-open", H("Import existing wedding content")) : ""}${field(H("Search registered hosts"), "hostDirectorySearch", filter, "search")}<label>Sort<select name="hostDirectorySort"><option value="name" ${sort === "name" ? "selected" : ""}>Household</option><option value="email" ${sort === "email" ? "selected" : ""}>Email</option></select></label></div><ul class="browse-rows">${hosts
+          .filter((h) =>
+            (h.name + " " + h.email + " " + h.subdomain)
+              .toLowerCase()
+              .includes(filter.toLowerCase()),
+          )
+          .sort((a, b) => String(a[sort]).localeCompare(String(b[sort])))
+          .map((h) =>
+            row({
+              title:
+                escape(h.name) +
+                " · " +
+                escape(h.email) +
+                (h.enabled ? "" : " · disabled"),
+              action: "host-admin-edit",
+              id: h.id,
+              symbol: "contacts",
+              controls: h.platformAdmin
+                ? C("Administrator tools enabled")
+                : button(
+                    "grant-platform-access",
+                    H("Make administrator"),
+                    `data-id="${escape(h.id)}"`,
+                  ),
+            }),
+          )
+          .join(
+            "",
+          )}</ul></section>${selected ? this.hostPage(selected) : ""}${this.transitionPage()}`,
+      );
     },
     transitionPage() {
       return ui`<section class="panel"><h2>Prepare host-only transition</h2><p>This prepares recoverable local Address Books and strong recipient IDs. It does not enable replacement mode or deploy anything. Existing printed short IDs require reissuance.</p><form data-form="host-admin-transition">${plan ? ui`<p>Review each current adult host account. Existing owners must remain approved.</p>${plan.households.map((h) => ui`<fieldset><legend>${escape(h.name)}</legend>${h.users.map((u) => ui`${checkbox(escape(u.email), "approvedAdults", { value: u.id, checked: u.id === h.owner })}`).join("")}</fieldset>`).join("")}${field(H("Type PREPARE HOST-ONLY TRANSITION"), "confirm", "", "text", "required")}` : ""}${passwordField()}${formError}<button>${plan ? "Prepare reviewed transition" : "Review transition"}</button></form></section>`;

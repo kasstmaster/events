@@ -8,6 +8,7 @@ import {
   topbar,
   editorActions,
   browseDisclosure,
+  browsePage,
   row,
   searchBox,
   ordered,
@@ -64,17 +65,17 @@ function familyHomeRows(data) {
 
 function familyBrowseContent(data, content, markRead, status = "") {
   const notifications = data.notifications.filter((n) => !n.read);
-  return `<div class="browse-content">${notifications.length ? `<details class="browse-notifications"><summary>${H("In-app notifications")} (${notifications.length})</summary><ul class="browse-rows">${notifications.map((n) => row({ title: escapeMarkup(n.title), action: "family-notification", id: n.id, controls: markRead(n.id) })).join("")}</ul></details>` : ""}${content}<p id="family-save-status" class="connection" role="status">${status}</p>${data.pendingHistory ? "<p>Older task history is still being prepared in bounded batches.</p>" : ""}</div>`;
+  return `${notifications.length ? `<details class="browse-notifications"><summary>${H("In-app notifications")} (${notifications.length})</summary><ul class="browse-rows">${notifications.map((n) => row({ title: escapeMarkup(n.title), action: "family-notification", id: n.id, controls: markRead(n.id) })).join("")}</ul></details>` : ""}${content}<p id="family-save-status" class="connection" role="status">${status}</p>${data.pendingHistory ? "<p>Older task history is still being prepared in bounded batches.</p>" : ""}`;
 }
 
 export function familyHomeContent(data, button) {
   return (
-    `<div class="browse-shell">${familyBrowseContent(
-      data,
-      familyHomeRows(data),
-      (id) =>
+    browsePage(
+      "",
+      familyBrowseContent(data, familyHomeRows(data), (id) =>
         button("family-read", H("Mark read"), `data-id="${escapeMarkup(id)}"`),
-    )}</div>` + button("my-account", H("My account"))
+      ),
+    ) + button("my-account", H("My account"))
   );
 }
 
@@ -327,7 +328,25 @@ export function familyTools(ctx) {
       );
       content = renderRows(rows);
     }
-    return `<div class="browse-shell">${header}${showSearch ? searchBox("family", search, escape, "Search Lists, Tasks, Records and Chores") : ""}${familyBrowseContent(d, content, (id) => action("family-read", "Mark read", id), escape(C(saveStatus)))}</div>`;
+    return browsePage(
+      header,
+      familyBrowseContent(
+        d,
+        content,
+        (id) => action("family-read", "Mark read", id),
+        escape(C(saveStatus)),
+      ),
+      {
+        before: showSearch
+          ? searchBox(
+              "family",
+              search,
+              escape,
+              "Search Lists, Tasks, Records and Chores",
+            )
+          : "",
+      },
+    );
   }
   function recordControls(r) {
     if (!canManageRecord(r)) return "";

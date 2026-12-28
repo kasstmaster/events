@@ -394,7 +394,11 @@ try {
     .locator('[data-home-card="history"]')
     .getByRole("button", { name: "Family History", exact: true })
     .click();
-  const familyHistory = p.locator("#main .browse-content");
+  const familyHistory = p.locator("#main .browse-shell > .browse-content");
+  assert.equal(
+    await familyHistory.getByText("Registered host household").count(),
+    0,
+  );
   const back = p
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });
@@ -411,6 +415,10 @@ try {
     .getByRole("button", { name: "Alpha", exact: true })
     .click();
   await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
+  assert.equal(
+    await familyHistory.getByText("Registered host household").count(),
+    0,
+  );
   await back.click();
   await familyHistory
     .getByRole("button", { name: "Alpha", exact: true })

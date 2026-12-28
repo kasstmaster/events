@@ -28,6 +28,12 @@ export function familyHistoryUI({
     render();
     window.scrollTo(0, 0);
   }
+  function historyGroup(title, entries) {
+    return entries.length
+      ? ui`<h2 class="browse-category">${C(title)}</h2><ul class="browse-rows">${entries.map((entry) => row(entry)).join("")}</ul>`
+      : "";
+  }
+
   function page() {
     const { entries, selected } = state.familyHistory;
     const household = selected === null ? null : entries[selected];
@@ -37,13 +43,40 @@ export function familyHistoryUI({
       return browseInformationPage(
         escape(name),
         ui`
-          <section class="panel family-history-details">
-          <p class="small muted">${C(live ? "Registered host household" : "Archived household")}</p>
-          <div class="event-additional-content">${renderInformation(content)}</div>
-          ${addresses.length ? ui`<h4>${C("Address history")}</h4><ul>${addresses.map(({ address, movedIn }) => ui`<li>${escape(address)}${movedIn ? ui` <small>${escape(movedIn)}</small>` : ""}</li>`).join("")}</ul>` : ""}
-          ${members.length ? ui`<h4>${C("Family members")}</h4><ul>${members.map(({ name, relationship }) => ui`<li>${escape(name)}${relationship ? " · " + escape(relationship) : ""}</li>`).join("")}</ul>` : ""}
-          ${connections?.length ? ui`<h4>${C("Family connections")}</h4><ul>${connections.map(({ name, relationship, relative, household }) => ui`<li>${escape(name)} · ${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})</li>`).join("")}</ul>` : ""}
-          ${events.length ? ui`<h4>${C("Past events")}</h4><ul>${events.map(({ title, date, address }) => ui`<li>${escape(title)} · ${escape(date)}${address ? " · " + escape(address) : ""}</li>`).join("")}</ul>` : ""}
+          <section class="family-history-details">
+          <div class="browse-list-intro">
+            ${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
+            <div class="event-additional-content">${renderInformation(content)}</div>
+          </div>
+          ${historyGroup(
+            "Address history",
+            addresses.map(({ address, movedIn }) => ({
+              title: escape(address),
+              meta: escape(movedIn || ""),
+            })),
+          )}
+          ${historyGroup(
+            "Family members",
+            members.map(({ name, relationship }) => ({
+              title: escape(name),
+              meta: escape(relationship || ""),
+            })),
+          )}
+          ${historyGroup(
+            "Family connections",
+            (connections || []).map(
+              ({ name, relationship, relative, household }) => ({
+                title: ui`${escape(name)} · ${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
+              }),
+            ),
+          )}
+          ${historyGroup(
+            "Past events",
+            events.map(({ title, date, address }) => ({
+              title: escape(title),
+              meta: [date, address].filter(Boolean).map(escape).join(" · "),
+            })),
+          )}
           </section>
       `,
       );
@@ -55,9 +88,7 @@ export function familyHistoryUI({
             .map(({ name, live }, index) =>
               row({
                 title: escape(name),
-                meta: C(
-                  live ? "Registered host household" : "Archived household",
-                ),
+                meta: live ? "" : C("Archived household"),
                 action: "family-history-household",
                 id: String(index),
                 symbol: "home",
