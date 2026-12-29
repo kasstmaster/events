@@ -366,6 +366,7 @@ export function linkIndependentGuest(store, household, guest, ticket) {
 }
 
 export function matchingGuests(store, household, input) {
+  if (isolatedAddressBook(store, household)) return [];
   const first = compareName(text(input.first, 80, true)),
     last = compareName(text(input.last, 80, true)),
     suffix = compareName(input.suffix);
@@ -517,24 +518,21 @@ export async function identityAPI(ctx) {
     store.limit("guest-match:" + session.household, 60);
     const input = await body(req);
     const independent = isolatedAddressBook(store, session.household);
-    if (path === "/api/host/contact-matches" && !independent)
-      fail(409, "Prepare the independent Address Book first.");
-    if (independent && session.role !== "host")
-      fail(403, "Host access is required.");
+    if (path === "/api/host/guest-matches") {
+      json(res, matchingGuests(store, session.household, input));
+      return true;
+    }
+    if (!independent) fail(409, "Prepare the independent Address Book first.");
+    if (session.role !== "host") fail(403, "Host access is required.");
     for (const expired of store.list("guest-match", session.household))
-      if (independent && expired.expires < Date.now())
+      if (expired.expires < Date.now())
         store.remove(
           "guest-match",
           expired.id,
           session.household,
           expired.version,
         );
-    json(
-      res,
-      independent
-        ? independentGuestMatch(store, session.household, input)
-        : matchingGuests(store, session.household, input),
-    );
+    json(res, independentGuestMatch(store, session.household, input));
     return true;
   }
   const unlink = path.match(/^\/api\/host\/guests\/([\w-]+)\/unlink$/);
