@@ -3296,7 +3296,8 @@ function rsvpPersonCard(person, attendance, selections = "", family = false) {
     action: family ? "host-family-rsvp" : "manual-rsvp",
     id: person.plusOneFor || person.id,
     attributes: "data-rsvp-person-card",
-    meta: ui`${eventHouseholdID(person.inviteCode)}<span>${C(status)}</span>${selections}`,
+    titleAside: ui`<small class="rsvp-person-status">${C(status)}</small>`,
+    meta: selections,
   });
 }
 function rsvpTotals(guests, attendance, attendingFamily, groups) {
@@ -3443,9 +3444,19 @@ function hostRSVPPage() {
     C(fromHome ? "RSVP dashboard" : "Choose an invited guest"),
     ui`<div class="host-rsvp-list">${fromHome ? ui`<div class="browse-list-intro"><p>${escape(d.event.title)}</p>${overall}</div>` : ""}${familyList}<div class="rsvp-households">${
       householdGroups(d.guests, d.addresses)
+        .flatMap((group) =>
+          group.address
+            ? [group]
+            : [
+                ...Map.groupBy(
+                  group.people,
+                  (person) => person.inviteCode || "",
+                ).values(),
+              ].map((people) => ({ ...group, people })),
+        )
         .map(
           (group) =>
-            ui`<section class="rsvp-household"><div class="browse-category rsvp-household-heading"><h3>${escape(group.label)}</h3>${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${peopleList(withPlusOnes(group.people))}</section>`,
+            ui`<section class="rsvp-household"><div class="browse-category rsvp-household-heading"><h3>${escape(group.label)}</h3>${eventHouseholdID(group.people.find((person) => person.inviteCode)?.inviteCode)}${group.address ? tool("address-notes", "Edit private notes", group.address.id, "edit", "", " rsvp-notes-button") : ""}</div>${group.address ? householdNotes(group.address) : ""}${peopleList(withPlusOnes(group.people))}</section>`,
         )
         .join("") || ui`<p>${C("No invited guests.")}</p>`
     }</div>${
