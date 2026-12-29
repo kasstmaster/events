@@ -2650,15 +2650,21 @@ body #app .contacts-select-event {
 
 .address-title-content {
   grid-column: 2;
-  display: grid;
-  gap: 4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  column-gap: 8px;
   min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
+.address-title-content [data-address-title] {
+  min-width: 0;
+}
 .address-title-content .address-guest-id {
-  white-space: normal;
+  flex: none;
+  font-size: 0.75em;
 }
 #contacts-sync-status:empty {
   display: none;
@@ -3078,7 +3084,7 @@ body :is(input, textarea)::placeholder {
 .rsvp-household-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--action-gap, 8px);
 }
 .rsvp-household-heading > button {
@@ -3086,8 +3092,30 @@ body :is(input, textarea)::placeholder {
   width: 5rem;
   margin-left: auto;
 }
-.rsvp-person-cards small {
+.rsvp-person-cards .browse-row-content p small {
   display: block;
+}
+.browse-row-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.browse-row-heading > .browse-open {
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rsvp-person-status {
+  flex: none;
+  text-align: end;
+  font-size: 0.8em;
+}
+.rsvp-person-cards .browse-row-actions:empty {
+  display: none;
+}
+.rsvp-household-heading .rsvp-household-id {
+  font-size: 0.8em;
 }
 
 #appearance-toolbar .card-controls {
@@ -4075,6 +4103,10 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 }
 [data-compact-page] .browse-row-icon:not([data-page-sort] *) {
   display: none;
+}
+.browse-disclosure {
+  border-bottom: 0;
+  padding-block: 0;
 }
 .browse-disclosure > summary {
   display: list-item;
