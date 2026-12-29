@@ -14,7 +14,10 @@ export function familyHistoryUI({
   notify,
 }) {
   let directory, editing;
-  const endpoint = "/api/admin/family-relationships";
+  const endpoint = () =>
+    state.session.platformAdmin
+      ? "/api/admin/family-relationships"
+      : "/api/host/family-relationships";
   async function showHistory() {
     const session = state.session;
     const entries = await api("/api/host/family-biography-archive");
@@ -96,7 +99,8 @@ export function familyHistoryUI({
             )
             .join("")}</ul>`
         : ui`<p class="connection">${C("No households have been registered yet.")}</p>`,
-      state.session.platformAdmin
+      state.session.platformAdmin ||
+        ["owner", "administrator"].includes(state.session.householdRole)
         ? button("family-relationship-manage", H("Connect family members"))
         : "",
     );
@@ -113,7 +117,7 @@ export function familyHistoryUI({
     const labels = directory.labels.map((label) => [label, C(label)]);
     modal(
       C("Connect family members"),
-      ui`<p>${C("Choose two people and describe how each is related to the other. A person can have different relationships with different relatives.")}</p>
+      ui`<p>${C("Choose two people and describe how each is related to the other. Choose No relationship to suppress a suggestion, or choose a different label to correct it.")}</p>
       ${select(H("First person"), "first", people, existing?.first || "", "required")}
       ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
       ${select(H("Second person"), "second", people, existing?.second || "", "required")}
@@ -162,7 +166,7 @@ export function familyHistoryUI({
         render();
         window.scrollTo(0, 0);
       } else if (action === "family-relationship-manage") {
-        directory = await api(endpoint);
+        directory = await api(endpoint());
         showConnections();
       } else if (action === "family-relationship-edit") {
         const link = directory?.connections.find((row) => row.id === key);
@@ -170,10 +174,16 @@ export function familyHistoryUI({
       } else if (action === "family-relationship-remove") {
         const link = directory?.connections.find((row) => row.id === key);
         if (link && confirm(String(C("Remove this family relationship?")))) {
-          directory = await api(endpoint, {
+          directory = await api(endpoint(), {
             method: "POST",
             data: { id: link.id, version: link.version, remove: true },
           });
+          closeModal();
+          state.familyHistory = {
+            ...state.familyHistory,
+            entries: await api("/api/host/family-biography-archive"),
+          };
+          render();
           showConnections();
           notify(C("Relationship removed."));
         }
@@ -185,7 +195,7 @@ export function familyHistoryUI({
       const data = Object.fromEntries(new FormData(form));
       if (editing)
         Object.assign(data, { id: editing.id, version: editing.version });
-      await api(endpoint, { method: "POST", data });
+      await api(endpoint(), { method: "POST", data });
       closeModal();
       state.familyHistory = {
         ...state.familyHistory,

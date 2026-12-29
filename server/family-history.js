@@ -106,6 +106,7 @@ export function familyHistoryArchive(store, household, expiration) {
   );
   return {
     name,
+    householdID: household,
     lineage,
     content: biography?.content || [],
     addresses,
@@ -145,6 +146,7 @@ function familyHistoryData(store) {
         people.set(person.key, {
           ...person,
           household: entry.name,
+          householdID: entry.householdID,
           active: entry.live && !person.archived,
         });
   return { entries, people };
@@ -187,14 +189,20 @@ export function familyHistory(store) {
   );
 }
 
-export function familyRelationshipDirectory(store, change) {
+export function familyRelationshipDirectory(store, change, householdID) {
   const { people } = familyHistoryData(store);
-  if (change) updateFamilyConnection(store, people, change);
+  const canEdit = (first, second) =>
+    !householdID ||
+    (people.get(first)?.householdID === householdID &&
+      people.get(second)?.householdID === householdID);
+  if (change) updateFamilyConnection(store, people, change, canEdit);
   return {
     people: [...people.values()]
-      .filter(({ active }) => active)
+      .filter(({ active, key }) => active && canEdit(key, key))
       .map(({ key, name, household }) => ({ key, name, household })),
-    connections: familyConnections(store, people),
+    connections: familyConnections(store, people).filter(({ first, second }) =>
+      canEdit(first, second),
+    ),
     labels: Object.keys(relationshipLabels),
   };
 }

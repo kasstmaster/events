@@ -2493,6 +2493,21 @@ export function createHandler({
       if (path.startsWith("/api/host")) {
         requireRole("host");
         const household = session.household;
+        if (
+          path === "/api/host/family-relationships" &&
+          ["GET", "POST"].includes(method)
+        ) {
+          if (session.role !== "host") fail(403, "Host access is required.");
+          json(
+            res,
+            familyRelationshipDirectory(
+              store,
+              method === "POST" ? await body(req) : null,
+              session.household,
+            ),
+          );
+          return;
+        }
         if (path === "/api/host/family-biography-archive" && method === "GET") {
           if (session.role !== "host") fail(403, "Host access is required.");
           json(res, familyHistory(store));
