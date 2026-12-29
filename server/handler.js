@@ -24,6 +24,7 @@ import { hostFirebaseEnabled, hostFirebaseConfig } from "./firebase-host.js";
 import { weddingImportAPI } from "./wedding-import.js";
 import {
   familyHistory,
+  familyMemberPhoto,
   familyRelationshipDirectory,
   familyMoveDate,
 } from "./family-history.js";
@@ -2382,7 +2383,14 @@ export function createHandler({
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(res, familyHistory(store));
+          json(
+            res,
+            familyHistory(
+              store,
+              session.household,
+              platformAdministrator(store, session),
+            ),
+          );
           return;
         }
         if (
@@ -2494,6 +2502,23 @@ export function createHandler({
         requireRole("host");
         const household = session.household;
         if (
+          path === "/api/host/family-member-photo" &&
+          ["GET", "PUT"].includes(method)
+        ) {
+          if (session.role !== "host") fail(403, "Host access is required.");
+          json(
+            res,
+            familyMemberPhoto(
+              store,
+              url.searchParams.get("member"),
+              platformAdministrator(store, session) ? null : session.household,
+              method === "PUT" ? await body(req) : null,
+              method === "PUT" ? version(req) : undefined,
+            ),
+          );
+          return;
+        }
+        if (
           path === "/api/host/family-relationships" &&
           ["GET", "POST"].includes(method)
         ) {
@@ -2510,7 +2535,14 @@ export function createHandler({
         }
         if (path === "/api/host/family-biography-archive" && method === "GET") {
           if (session.role !== "host") fail(403, "Host access is required.");
-          json(res, familyHistory(store));
+          json(
+            res,
+            familyHistory(
+              store,
+              session.household,
+              platformAdministrator(store, session),
+            ),
+          );
           return;
         }
         if (

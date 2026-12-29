@@ -1,5 +1,5 @@
 import { familyOwner, householdDeletionStarted } from "./store-access.js";
-import { fail, text } from "./model.js";
+import { fail, image, text } from "./model.js";
 import {
   deriveFamilyConnections,
   familyConnections,
@@ -152,7 +152,52 @@ function familyHistoryData(store) {
   return { entries, people };
 }
 
-export function familyHistory(store) {
+export function familyMemberPhoto(store, key, householdID, change, version) {
+  let pair;
+  try {
+    pair = JSON.parse(key || "");
+  } catch {
+    fail(400, "Choose a family member.");
+  }
+  if (
+    !Array.isArray(pair) ||
+    pair.length !== 2 ||
+    pair.some(
+      (value) => typeof value !== "string" || !value || value.length > 200,
+    )
+  )
+    fail(400, "Choose a family member.");
+  const [household] = pair;
+  if (householdID && householdID !== household)
+    fail(403, "You can only edit photos for your own household.");
+  if (
+    !store.household(household) ||
+    householdDeletionStarted(store, household) ||
+    !familyHistoryArchive(store, household, "").lineage.some(
+      (member) => member.key === key,
+    )
+  )
+    fail(404, "Family member unavailable.");
+  const kind = "family-member-photo";
+  const current = store.get(kind, key, household);
+  if (!change)
+    return { source: current?.source || "", version: current?.version || 0 };
+  if ((current?.version || 0) !== version)
+    fail(409, "The member photo changed. Reopen the editor first.");
+  if (typeof change.source !== "string") fail(400, "Choose a profile photo.");
+  // Keep the encoded photo comfortably under the Worker database row limit.
+  if (change.source.length > 1_400_000)
+    fail(400, "Choose a profile photo up to 1 MB.");
+  const source = image(change.source);
+  if (!source) {
+    if (current) store.remove(kind, key, household, current.version);
+    return { source: "", version: 0 };
+  }
+  const saved = store.put(kind, key, household, { source }, current?.version);
+  return { source: saved.source, version: saved.version };
+}
+
+export function familyHistory(store, householdID, administrator = false) {
   const { entries, people } = familyHistoryData(store);
   const links = deriveFamilyConnections(
     people,
@@ -167,11 +212,20 @@ export function familyHistory(store) {
       events = [],
       live,
       lineage,
+      householdID: entryHousehold,
     }) => ({
       name,
       content,
       addresses,
-      members,
+      members:
+        live &&
+        (administrator || (householdID && entryHousehold === householdID))
+          ? (lineage || []).map(({ key, name, relationship }) => ({
+              key,
+              name,
+              relationship,
+            }))
+          : members,
       events,
       live,
       connections: (lineage || []).flatMap((person) =>

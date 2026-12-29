@@ -435,10 +435,18 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
     archived.body,
   );
   const sharedArchive = "/api/host/family-biography-archive";
-  assert.deepEqual(
-    (await f.request(sharedArchive, { cookie: stranger.cookie })).body,
-    archived.body,
-  );
+  const sharedEntries = (
+    await f.request(sharedArchive, { cookie: stranger.cookie })
+  ).body;
+  const sharedDetails = (entries) =>
+    entries.map((entry) => ({
+      ...entry,
+      members: entry.members.map(({ name, relationship }) => ({
+        name,
+        relationship,
+      })),
+    }));
+  assert.deepEqual(sharedDetails(sharedEntries), sharedDetails(archived.body));
   assert.equal((await f.request(sharedArchive)).status, 401);
 });
 
@@ -628,6 +636,19 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
     );
   assert.ok(has(await view(), "Steven", "Parent", "Tyson"));
   assert.equal(
+    (await post("Weston", "Kassandra", "Cousin", "", a.cookie, ownPath)).status,
+    403,
+  );
+  assert.equal((await post("Morgan", "Weston", "Father", "Son")).status, 200);
+  assert.equal((await post("Avery", "Weston", "Mother", "Son")).status, 200);
+  assert.equal(
+    (await post("Weston", "Danielle", "Spouse", "Spouse")).status,
+    200,
+  );
+  const bridge = await post("Weston", "Kassandra", "Cousin", "Cousin");
+  assert.equal(bridge.status, 200);
+  assert.ok(has(await view(), "Drew", "Second cousin", "Tyson"));
+  assert.equal(
     (
       await post(
         "Kassandra",
@@ -640,18 +661,6 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
     ).status,
     200,
   );
-  assert.equal(
-    (await post("Weston", "Kassandra", "Cousin", "", a.cookie, ownPath)).status,
-    403,
-  );
-  assert.equal((await post("Morgan", "Weston", "Father", "Son")).status, 200);
-  assert.equal((await post("Avery", "Weston", "Mother", "Son")).status, 200);
-  assert.equal(
-    (await post("Weston", "Danielle", "Spouse", "Spouse")).status,
-    200,
-  );
-  const bridge = await post("Weston", "Kassandra", "Cousin", "Cousin");
-  assert.equal(bridge.status, 200);
   let links = await view();
   assert.ok(has(links, "Tyson", "Stepson", "Kassandra"));
   assert.ok(has(links, "Morgan", "Uncle", "Kassandra"));
@@ -685,4 +694,36 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
       ({ name, relative }) => name === "Steven" && relative === "Tyson",
     ),
   );
+});
+
+test("Family member profile photos are editable only by their household or a platform administrator", async (t) => {
+  const f = await application(t);
+  const a = await f.host("Alpha");
+  const b = await f.host("Beta");
+  const archive = "/api/host/family-biography-archive";
+  const entries = (await f.request(archive, { cookie: a.cookie })).body;
+  const { key } = entries.find(({ name }) => name === "Alpha").members[0];
+  assert.equal(
+    entries.find(({ name }) => name === "Beta").members[0].key,
+    undefined,
+  );
+  const path =
+    "/api/host/family-member-photo?member=" + encodeURIComponent(key);
+  const write = (cookie, version, source) =>
+    f.request(path, { method: "PUT", cookie, version, data: { source } });
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/V/QAAAAASUVORK5CYII=";
+  assert.equal(
+    (await write(a.cookie, 0, "data:text/html;base64,QQ==")).status,
+    400,
+  );
+  const saved = await write(a.cookie, 0, png);
+  assert.equal(saved.status, 200);
+  assert.equal((await f.request(path, { cookie: a.cookie })).body.source, png);
+  assert.equal((await f.request(path, { cookie: b.cookie })).status, 403);
+  assert.equal((await write(b.cookie, saved.body.version, "")).status, 403);
+  assert.equal((await write(f.admin, 0, "")).status, 409);
+  assert.equal((await write(f.admin, saved.body.version, "")).status, 200);
+  assert.equal((await f.request(path, { cookie: a.cookie })).body.source, "");
+  assert.equal((await write(f.admin, 0, png)).status, 200);
 });

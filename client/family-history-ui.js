@@ -12,8 +12,11 @@ export function familyHistoryUI({
   button,
   select,
   notify,
+  fileData,
 }) {
-  let directory, editing;
+  let directory, editing, photo;
+  const photoEndpoint = (key) =>
+    "/api/host/family-member-photo?member=" + encodeURIComponent(key);
   const endpoint = () =>
     state.session.platformAdmin
       ? "/api/admin/family-relationships"
@@ -60,9 +63,11 @@ export function familyHistoryUI({
           )}
           ${historyGroup(
             "Family members",
-            members.map(({ name, relationship }) => ({
+            members.map(({ key, name, relationship }) => ({
               title: escape(name),
               meta: escape(relationship || ""),
+              action: key ? "family-member-photo" : undefined,
+              id: key ? escape(key) : "",
             })),
           )}
           ${historyGroup(
@@ -165,6 +170,20 @@ export function familyHistoryUI({
         state.familyHistory = { ...state.familyHistory, selected: Number(key) };
         render();
         window.scrollTo(0, 0);
+      } else if (action === "family-member-photo") {
+        const member = state.familyHistory?.entries[
+          state.familyHistory.selected
+        ]?.members.find((entry) => entry.key === key);
+        if (!member) return true;
+        photo = { ...(await api(photoEndpoint(key))), key };
+        modal(
+          C("Profile photo") + " · " + member.name,
+          ui`${photo.source ? ui`<p><img width="128" height="128" style="object-fit: cover" src="${escape(photo.source)}" alt="${escape(member.name)}"></p>` : ""}
+          <label>${C("Upload profile photo · up to 1 MB")}<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" ${photo.source ? "" : "required"}></label>
+          ${photo.source ? ui`<label><input type="checkbox" name="removePhoto">${C("Remove profile photo")}</label>` : ""}`,
+          "family-member-photo",
+          C("Save"),
+        );
       } else if (action === "family-relationship-manage") {
         directory = await api(endpoint());
         showConnections();
@@ -191,6 +210,21 @@ export function familyHistoryUI({
       return true;
     },
     async submit(form) {
+      if (form.dataset.form === "family-member-photo") {
+        const { key, version } = photo;
+        const source = form.elements.removePhoto?.checked
+          ? ""
+          : await fileData(form.elements.photo);
+        if (source !== null)
+          await api(photoEndpoint(key), {
+            method: "PUT",
+            version,
+            data: { source },
+          });
+        closeModal();
+        if (source !== null) notify(C("Profile photo saved."));
+        return true;
+      }
       if (form.dataset.form !== "family-relationship") return false;
       const data = Object.fromEntries(new FormData(form));
       if (editing)
