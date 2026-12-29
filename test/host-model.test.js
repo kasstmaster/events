@@ -343,3 +343,69 @@ test("startup host configuration matches the existing endpoint without changing 
     );
   }
 });
+
+test("Independent contacts can be matched without sharing records or Household IDs", async (t) => {
+  const f = await application(t, mode);
+  const a = await f.host("Alpha");
+  const b = await f.host("Beta");
+  await prepare(f);
+  const guest = await f.guest(a, {
+    first: "Casey",
+    last: "Example",
+    phone: "(555) 123-4567",
+  });
+  const input = { first: "Casey", last: "Example", phone: "+1 555 123 4567" };
+  const matches = await f.request("/api/host/contact-matches", {
+    method: "POST",
+    cookie: b.cookie,
+    data: input,
+  });
+  assert.equal(matches.status, 200);
+  const [match] = matches.body;
+  assert.deepEqual(Object.keys(match).sort(), ["matches", "ticket"]);
+  assert.deepEqual(match.matches, ["last", "phone"]);
+  const saved = await f.request("/api/host/guests", {
+    method: "POST",
+    cookie: b.cookie,
+    data: { ...input, matchTicket: match.ticket },
+  });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.body.matchedContact, true);
+  assert.ok(saved.body.inviteCode);
+  assert.notEqual(saved.body.inviteCode, guest.inviteCode);
+  assert.equal(
+    f.store.get("independent-contact-link", saved.body.id, b.household.id)
+      .target,
+    guest.id,
+  );
+
+  const path = "/api/host/family-relationships";
+  const directory = (await f.request(path, { cookie: b.cookie })).body;
+  const contact = directory.people.find(({ name }) => name === "Casey Example");
+  const owner = directory.people.find(({ name }) => name === "Beta");
+  assert.ok(contact && owner);
+  assert.equal(
+    directory.people.filter(({ name }) => name === "Casey Example").length,
+    1,
+  );
+  const relationship = await f.request(path, {
+    method: "POST",
+    cookie: b.cookie,
+    data: {
+      first: owner.key,
+      second: contact.key,
+      relation: "Sibling",
+      reciprocal: "Sibling",
+    },
+  });
+  assert.equal(relationship.status, 200);
+  const history = "/api/host/family-biography-archive";
+  const recorded = (await f.request(history, { cookie: b.cookie })).body;
+  assert.ok(
+    recorded
+      .find(({ name }) => name === "Beta")
+      .connections.some(({ relative }) => relative === "Casey Example"),
+  );
+  const other = (await f.request(history, { cookie: a.cookie })).body;
+  assert.deepEqual(other.find(({ name }) => name === "Beta").connections, []);
+});

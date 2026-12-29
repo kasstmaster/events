@@ -152,6 +152,31 @@ function familyHistoryData(store) {
   return { entries, people };
 }
 
+function addPrivateContacts(store, householdID, people) {
+  const keys = [];
+  if (!householdID) return keys;
+  const contacts = store
+    .list("guest", householdID)
+    .filter((guest) => !guest.deceased);
+  const keyFor = (id) => JSON.stringify([householdID, "contact:" + id]);
+  for (const guest of contacts) {
+    const key = keyFor(guest.id);
+    keys.push(key);
+    people.set(key, {
+      key,
+      name: [guest.first, guest.parent ? "" : guest.last, guest.suffix]
+        .filter(Boolean)
+        .join(" "),
+      parent: guest.parent ? keyFor(guest.parent) : "",
+      household: store.household(householdID).name + " · Address Book",
+      householdID,
+      active: true,
+      contact: true,
+    });
+  }
+  return keys;
+}
+
 export function familyMemberPhoto(store, key, householdID, change, version) {
   let pair;
   try {
@@ -199,6 +224,7 @@ export function familyMemberPhoto(store, key, householdID, change, version) {
 
 export function familyHistory(store, householdID, administrator = false) {
   const { entries, people } = familyHistoryData(store);
+  const privateContacts = addPrivateContacts(store, householdID, people);
   const links = deriveFamilyConnections(
     people,
     familyConnections(store, people),
@@ -228,7 +254,12 @@ export function familyHistory(store, householdID, administrator = false) {
           : members,
       events,
       live,
-      connections: (lineage || []).flatMap((person) =>
+      connections: [
+        ...(lineage || []),
+        ...(live && householdID && entryHousehold === householdID
+          ? privateContacts.map((key) => people.get(key))
+          : []),
+      ].flatMap((person) =>
         [...(links.get(person.key) || [])].map(([key, relationship]) => {
           const relative = people.get(key);
           return {
@@ -243,12 +274,22 @@ export function familyHistory(store, householdID, administrator = false) {
   );
 }
 
-export function familyRelationshipDirectory(store, change, householdID) {
+export function familyRelationshipDirectory(
+  store,
+  change,
+  householdID,
+  contactHousehold = householdID,
+) {
   const { people } = familyHistoryData(store);
+  addPrivateContacts(store, contactHousehold, people);
   const canEdit = (first, second) =>
-    !householdID ||
-    (people.get(first)?.householdID === householdID &&
-      people.get(second)?.householdID === householdID);
+    (!householdID ||
+      (people.get(first)?.householdID === householdID &&
+        people.get(second)?.householdID === householdID)) &&
+    (![first, second].some((key) => people.get(key)?.contact) ||
+      [first, second].every(
+        (key) => people.get(key)?.householdID === contactHousehold,
+      ));
   if (change) updateFamilyConnection(store, people, change, canEdit);
   return {
     people: [...people.values()]

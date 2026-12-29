@@ -270,7 +270,12 @@ export function deriveFamilyConnections(participants, explicit) {
   }
   const adultsByHousehold = new Map();
   for (const person of participants.values())
-    if (person.active && !person.parent && person.householdID)
+    if (
+      person.active &&
+      !person.contact &&
+      !person.parent &&
+      person.householdID
+    )
       group(adultsByHousehold, person.householdID, person.key);
 
   // Explicit links own the pair. A step or excluded parent cannot supply
@@ -289,7 +294,10 @@ export function deriveFamilyConnections(participants, explicit) {
   };
   for (const person of participants.values()) {
     if (!person.parent) continue;
-    const defaults = person.active && adultsByHousehold.get(person.householdID);
+    const defaults =
+      person.active &&
+      !person.contact &&
+      adultsByHousehold.get(person.householdID);
     for (const parent of new Set([person.parent, ...(defaults || [])]))
       if (
         allows(parent, person.key, "parent") &&

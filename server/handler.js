@@ -128,6 +128,7 @@ import {
   invitationsForIdentity,
   compareName,
   requestGuestLink,
+  linkIndependentGuest,
   claimPermanentCode,
   guestBrandHousehold,
 } from "./guest-identities.js";
@@ -2375,6 +2376,8 @@ export function createHandler({
             familyRelationshipDirectory(
               store,
               method === "POST" ? await body(req) : null,
+              undefined,
+              session.household,
             ),
           );
           return;
@@ -2861,8 +2864,24 @@ export function createHandler({
                 }
                 if (!isolatedAddressBook(store, household))
                   identityFor(store, saved, household);
-                if (input.matchTicket)
-                  requestGuestLink(store, household, saved, input.matchTicket);
+                if (input.matchTicket) {
+                  if (isolatedAddressBook(store, household)) {
+                    if (session.role !== "host" || existing)
+                      fail(403, "Confirm a match while adding a new contact.");
+                    linkIndependentGuest(
+                      store,
+                      household,
+                      saved,
+                      input.matchTicket,
+                    );
+                  } else
+                    requestGuestLink(
+                      store,
+                      household,
+                      saved,
+                      input.matchTicket,
+                    );
+                }
                 const contact = guestContact(
                   store,
                   saved,
