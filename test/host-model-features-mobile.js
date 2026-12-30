@@ -2269,14 +2269,18 @@ try {
   const addHost = adminPage.getByRole("button", { name: "Add a new host" });
   await addHost.waitFor();
   await adminPage
-    .getByRole("button", { name: "Family History", exact: true })
+    .locator('[data-action="host-admin-edit"]')
+    .filter({ hasText: / · admin@example\.test$/ })
     .click();
-  const history = adminPage.locator("#main");
-  await history
-    .getByRole("button", { name: "Synthetic Household", exact: true })
-    .waitFor();
-  await adminPage
-    .locator("#top-navigation")
+  const memberEditor = adminPage.locator("section.panel").filter({
+    has: adminPage.locator('form[data-form="host-admin-identity"]'),
+  });
+  await memberEditor
+    .locator("summary")
+    .filter({ hasText: "Edit" })
+    .first()
+    .click();
+  await memberEditor
     .getByRole("button", { name: "Connect family members", exact: true })
     .click();
   const linkForm = adminPage.locator(
@@ -2292,7 +2296,6 @@ try {
     assert.ok(option, `Expected an adult from ${household}`);
     await control.selectOption({ label: option });
   };
-  await pickPerson("First person", "My Household");
   await pickPerson("Second person", "Synthetic Household");
   await linkForm
     .getByLabel("Relationship to second person", { exact: true })
@@ -2304,6 +2307,19 @@ try {
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
   await adminPage.locator("#editor").waitFor({ state: "hidden" });
+  await adminPage
+    .getByRole("button", { name: "Family History", exact: true })
+    .click();
+  const history = adminPage.locator("#main");
+  await history
+    .getByRole("button", { name: "Synthetic Household", exact: true })
+    .waitFor();
+  assert.equal(
+    await history
+      .getByRole("button", { name: "Connect family members", exact: true })
+      .count(),
+    0,
+  );
   await history
     .getByRole("button", { name: "My Household", exact: true })
     .click();
