@@ -195,18 +195,20 @@ export function familyMemberPhoto(store, key, householdID, change, version) {
   const [household] = pair;
   if (householdID && householdID !== household)
     fail(403, "You can only edit photos for your own household.");
-  if (
-    !store.household(household) ||
-    householdDeletionStarted(store, household) ||
-    !familyHistoryArchive(store, household, "").lineage.some(
-      (member) => member.key === key,
-    )
-  )
+  if (!store.household(household) || householdDeletionStarted(store, household))
     fail(404, "Family member unavailable.");
+  const member = familyHistoryArchive(store, household, "").lineage.find(
+    (person) => person.key === key,
+  );
+  if (!member) fail(404, "Family member unavailable.");
   const kind = "family-member-photo";
   const current = store.get(kind, key, household);
   if (!change)
-    return { source: current?.source || "", version: current?.version || 0 };
+    return {
+      name: member.name,
+      source: current?.source || "",
+      version: current?.version || 0,
+    };
   if ((current?.version || 0) !== version)
     fail(409, "The member photo changed. Reopen the editor first.");
   if (typeof change.source !== "string") fail(400, "Choose a profile photo.");
@@ -222,7 +224,7 @@ export function familyMemberPhoto(store, key, householdID, change, version) {
   return { source: saved.source, version: saved.version };
 }
 
-export function familyHistory(store, householdID, administrator = false) {
+export function familyHistory(store, householdID) {
   const { entries, people } = familyHistoryData(store);
   const privateContacts = addPrivateContacts(store, householdID, people);
   const links = deriveFamilyConnections(
@@ -243,15 +245,7 @@ export function familyHistory(store, householdID, administrator = false) {
       name,
       content,
       addresses,
-      members:
-        live &&
-        (administrator || (householdID && entryHousehold === householdID))
-          ? (lineage || []).map(({ key, name, relationship }) => ({
-              key,
-              name,
-              relationship,
-            }))
-          : members,
+      members,
       events,
       live,
       connections: [

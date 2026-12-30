@@ -2324,7 +2324,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity">${state.hostOnly ? ui`<div id="guest-matches">${guest.matchedContact ? ui`<p>${C("Linked contact")}</p>` : ""}</div>` : ""}</div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}${familyHistory.personOptions(guest, undefined, true)}<div class="inline-identity">${state.hostOnly ? ui`<div id="guest-matches">${guest.matchedContact ? ui`<p>${C("Linked contact")}</p>` : ""}</div>` : ""}</div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -6503,6 +6503,8 @@ const extraPages = eventPagesUI({
   closeModal,
 });
 const recipients = recipientManagementUI({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, undefined, true),
   foodPreferenceFields,
   readFoodPreferences,
   state,
@@ -6528,6 +6530,8 @@ const familyHistory = familyHistoryUI({
   fileData,
 });
 const hostAdmin = hostAdminUI({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, household),
   select,
   state,
   api,
@@ -6582,6 +6586,8 @@ const accounts = accountControls({
   load,
 });
 const personal = personalTools({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, household),
   signInControls: () => family.signInControls(),
   foodPreferenceFields,
   readFoodPreferences,

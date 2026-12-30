@@ -673,6 +673,42 @@ try {
       });
       await sharedAddress.waitFor();
       if (width === 390) {
+        await inlineFamily
+          .getByRole("button", { name: "Connect family members" })
+          .click();
+        const relationship = page.locator(
+          'form[data-form="family-relationship"]',
+        );
+        const relative = JSON.stringify([
+          host.household,
+          "contact:" + guest.id,
+        ]);
+        await relationship.locator('[name="second"]').selectOption(relative);
+        await relationship.locator('[name="relation"]').selectOption("Sibling");
+        await relationship
+          .getByRole("button", { name: "Save relationship" })
+          .click();
+        await relationship.waitFor({ state: "detached" });
+
+        const photoButton = inlineFamily.getByRole("button", {
+          name: "Profile photo",
+        });
+        await photoButton.click();
+        const photo = page.locator('form[data-form="family-member-photo"]');
+        await photo
+          .locator('[name="photo"]')
+          .setInputFiles(
+            new URL("../public/gather-192.png", import.meta.url).pathname,
+          );
+        await photo.getByRole("button", { name: "Save", exact: true }).click();
+        await photo.waitFor({ state: "detached" });
+        await photoButton.click();
+        await photo.locator("img").waitFor();
+        await photo
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+        await photo.waitFor({ state: "detached" });
+
         await sharedAddress.fill("Family Annex");
         await inlineFamily
           .getByRole("button", { name: "Create new address" })

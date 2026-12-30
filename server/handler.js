@@ -2386,14 +2386,7 @@ export function createHandler({
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(
-            res,
-            familyHistory(
-              store,
-              session.household,
-              platformAdministrator(store, session),
-            ),
-          );
+          json(res, familyHistory(store, session.household));
           return;
         }
         if (
@@ -2538,14 +2531,7 @@ export function createHandler({
         }
         if (path === "/api/host/family-biography-archive" && method === "GET") {
           if (session.role !== "host") fail(403, "Host access is required.");
-          json(
-            res,
-            familyHistory(
-              store,
-              session.household,
-              platformAdministrator(store, session),
-            ),
-          );
+          json(res, familyHistory(store, session.household));
           return;
         }
         if (

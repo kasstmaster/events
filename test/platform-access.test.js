@@ -435,18 +435,10 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
     archived.body,
   );
   const sharedArchive = "/api/host/family-biography-archive";
-  const sharedEntries = (
-    await f.request(sharedArchive, { cookie: stranger.cookie })
-  ).body;
-  const sharedDetails = (entries) =>
-    entries.map((entry) => ({
-      ...entry,
-      members: entry.members.map(({ name, relationship }) => ({
-        name,
-        relationship,
-      })),
-    }));
-  assert.deepEqual(sharedDetails(sharedEntries), sharedDetails(archived.body));
+  assert.deepEqual(
+    (await f.request(sharedArchive, { cookie: stranger.cookie })).body,
+    archived.body,
+  );
   assert.equal((await f.request(sharedArchive)).status, 401);
 });
 
@@ -700,12 +692,13 @@ test("Family member profile photos are editable only by their household or a pla
   const f = await application(t);
   const a = await f.host("Alpha");
   const b = await f.host("Beta");
-  const archive = "/api/host/family-biography-archive";
-  const entries = (await f.request(archive, { cookie: a.cookie })).body;
-  const { key } = entries.find(({ name }) => name === "Alpha").members[0];
+  const directory = "/api/host/family-relationships";
+  const entries = (await f.request(directory, { cookie: a.cookie })).body
+    .people;
+  const { key } = entries.find(({ name }) => name === "Alpha");
   assert.equal(
-    entries.find(({ name }) => name === "Beta").members[0].key,
-    undefined,
+    entries.some(({ name }) => name === "Beta"),
+    false,
   );
   const path =
     "/api/host/family-member-photo?member=" + encodeURIComponent(key);

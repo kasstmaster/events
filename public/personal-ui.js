@@ -29,6 +29,7 @@ export function personalTools({
   readFoodPreferences,
   saveFamilyDetails,
   familyAddresses,
+  personOptions,
 }) {
   const current = () => state.data?.personal;
   function addressFields(prefix, address = {}) {
@@ -282,7 +283,7 @@ export function personalTools({
     );
     return ui`${inline ? "" : topbar({ title: C("Family"), back: "page-back" })}<section class="panel">${editorOnly ? "" : ui`<p>${C("Household ID")} · <code>${esc(data.account.householdId || p.publicCode)}</code></p>`}${
       edit
-        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => memberRow(m, p.members, editorOnly && !childBatch)).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`${checkbox(C("Allow Sign-In"), "allowChildSignIn", { checked: membership.allowSignIn })}<p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}${formError}${editorActions("Save", "personal-edit-cancel")}</form>`
+        ? ui`<form data-form="personal-family" data-edit-scope="${childBatch ? "children" : person ? "person" : "details"}">${person ? ui`<input type="hidden" name="profileVersion" value="${p.version}">${editablePeople.map((m) => ui`${memberRow(m, p.members, editorOnly && !childBatch)}${editorOnly && p.members.some((member) => member.id === m.id) ? personOptions(m) : ""}`).join("")}${childBatch ? button("personal-add-another-child", H("Add another child")) : ""}` : familyFields(data, false) + detailsExtra}${person?.parent && membership && state.session.role === "host" ? ui`${checkbox(C("Allow Sign-In"), "allowChildSignIn", { checked: membership.allowSignIn })}<p class="small">Child sign-in requires independently verified delivery and administrator approval. Access is limited to authorized Family Workspace records.</p>` : ""}${formError}${editorActions("Save", "personal-edit-cancel")}</form>`
         : ui`<ul class="browse-rows">${p.members
             .filter((m) => !m.archived)
             .map(
@@ -315,6 +316,11 @@ export function personalTools({
       if (
         !form ||
         target.closest("form") === form ||
+        target
+          .closest("#editor")
+          ?.querySelector(
+            'form[data-form="family-relationship"], form[data-form="family-member-photo"]',
+          ) ||
         action === "personal-save"
       )
         return true;
