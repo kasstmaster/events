@@ -2307,6 +2307,9 @@ try {
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
   await adminPage.locator("#editor").waitFor({ state: "hidden" });
+  await memberEditor
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   await adminPage
     .getByRole("button", { name: "Family History", exact: true })
     .click();
