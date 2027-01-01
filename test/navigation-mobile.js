@@ -402,9 +402,15 @@ try {
   const back = p
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });
-  for (const name of ["Alpha", "Beta"]) {
-    await familyHistory.getByRole("button", { name, exact: true }).waitFor();
-  }
+  await familyHistory
+    .getByRole("button", { name: "Alpha", exact: true })
+    .waitFor();
+  assert.equal(
+    await familyHistory
+      .getByRole("button", { name: "Beta", exact: true })
+      .count(),
+    0,
+  );
   assert.equal(
     await familyHistory
       .getByRole("heading", { name: "Alpha", exact: true })

@@ -14,7 +14,7 @@ export function familyHistoryUI({
   notify,
   fileData,
 }) {
-  let directory, editing, photo, focusedPerson;
+  let directory, editing, photo;
   const photoEndpoint = (key) =>
     "/api/host/family-member-photo?member=" + encodeURIComponent(key);
   const endpoint = () =>
@@ -38,6 +38,26 @@ export function familyHistoryUI({
     return entries.length
       ? ui`<h2 class="browse-category">${C(title)}</h2><ul class="browse-rows">${entries.map((entry) => row(entry)).join("")}</ul>`
       : "";
+  }
+
+  function connectionRows(connections = []) {
+    const people = new Map();
+    for (const {
+      personIndex,
+      name,
+      relationship,
+      relative,
+      household,
+    } of connections) {
+      const key = personIndex ?? name;
+      if (!people.has(key)) people.set(key, [escape(name)]);
+      people
+        .get(key)
+        .push(
+          ui`${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
+        );
+    }
+    return [...people.values()].map((parts) => ({ title: parts.join(" · ") }));
   }
 
   function page() {
@@ -68,14 +88,7 @@ export function familyHistoryUI({
               meta: escape(relationship || ""),
             })),
           )}
-          ${historyGroup(
-            "Family connections",
-            (connections || []).map(
-              ({ name, relationship, relative, household }) => ({
-                title: ui`${escape(name)} · ${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
-              }),
-            ),
-          )}
+          ${historyGroup("Family connections", connectionRows(connections))}
           ${historyGroup(
             "Past events",
             events.map(({ title, date, address }) => ({
@@ -106,30 +119,26 @@ export function familyHistoryUI({
   }
   function showConnections(existing) {
     editing = existing;
-    const first = directory.people.find(
-      ({ key }) => key === (existing?.first || focusedPerson),
-    );
     const people = [
       ["", C("Choose a person")],
-      ...directory.people
-        .filter(({ key }) => key !== first.key)
-        .map(({ key, name, household }) => [key, `${name} · ${household}`]),
+      ...directory.people.map(({ key, name, household }) => [
+        key,
+        `${name} · ${household}`,
+      ]),
     ];
     const labels = directory.labels.map((label) => [label, C(label)]);
     const activePeople = new Set(directory.people.map(({ key }) => key));
     modal(
       C("Connect family members"),
       ui`<p>${C("Choose a relative and describe how the two people are related. Choose No relationship to suppress a suggestion, or choose a different label to correct it.")}</p>
-      <input type="hidden" name="first" value="${escape(first.key)}"><p>${escape(first.name)}</p>
+      <label>${C("Search for first person")}<input type="search" data-family-person-search="first" autocomplete="off"></label>
+      ${select(H("First person"), "first", people, existing?.first || "", "required")}
       ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
+      <label>${C("Search for second person")}<input type="search" data-family-person-search="second" autocomplete="off"></label>
       ${select(H("Second person"), "second", people, existing?.second || "", "required")}
       ${select(H("Second person’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocal || "")}
       <h3>${C("Saved connections")}</h3>
       <ul class="browse-rows">${directory.connections
-        .filter(
-          (link) =>
-            link.first === focusedPerson || link.second === focusedPerson,
-        )
         .map((link) =>
           row({
             title:
@@ -159,14 +168,32 @@ export function familyHistoryUI({
       "family-relationship",
       C("Save relationship"),
     );
+    const form = document.querySelector(
+      '#editor form[data-form="family-relationship"]',
+    );
+    for (const input of form.querySelectorAll("[data-family-person-search]")) {
+      const picker = form.elements[input.dataset.familyPersonSearch];
+      const options = [...picker.options];
+      const filter = () => {
+        const query = input.value.trim().toLocaleLowerCase();
+        const selected = picker.value;
+        picker.replaceChildren(
+          ...options.filter(
+            (option) =>
+              !option.value ||
+              option.value === selected ||
+              option.textContent.toLocaleLowerCase().includes(query),
+          ),
+        );
+        picker.value = selected;
+      };
+      input.addEventListener("input", filter);
+      picker.addEventListener("change", filter);
+    }
   }
   return {
     page,
-    personOptions(
-      person,
-      household = state.data.household?.id,
-      contact = false,
-    ) {
+    photoOption(person, household = state.data.household?.id) {
       if (
         state.session.role !== "host" ||
         !person.id ||
@@ -178,14 +205,16 @@ export function familyHistoryUI({
       const key = escape(
         JSON.stringify([
           household,
-          contact
-            ? "contact:" + person.id
-            : person.relationshipKey ||
-              person.rsvpID ||
-              (person.owner ? "family-" + person.id : person.id),
+          person.relationshipKey ||
+            person.rsvpID ||
+            (person.owner ? "family-" + person.id : person.id),
         ]),
       );
-      return ui`<div class="row">${button("family-relationship-manage", H("Connect family members"), `data-id="${key}"`)}${contact ? "" : button("family-member-photo", H("Profile photo"), `data-id="${key}"`)}</div>`;
+      return button(
+        "family-member-photo",
+        H("Profile photo"),
+        `data-id="${key}"`,
+      );
     },
     async action(action, key) {
       if (action === "family-history-open") await showHistory();
@@ -210,9 +239,6 @@ export function familyHistoryUI({
         );
       } else if (action === "family-relationship-manage") {
         directory = await api(endpoint());
-        if (!directory.people.some((person) => person.key === key))
-          throw new Error(C("Family member unavailable."));
-        focusedPerson = key;
         showConnections();
       } else if (action === "family-relationship-edit") {
         const link = directory?.connections.find((row) => row.id === key);
