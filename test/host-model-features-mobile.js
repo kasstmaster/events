@@ -2287,6 +2287,7 @@ try {
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
   await adminPage.locator("#editor").waitFor({ state: "hidden" });
+  await clickNavigation(adminPage, "Home");
   await clickNavigation(adminPage, "Hosts");
   const addHost = adminPage.getByRole("button", { name: "Add a new host" });
   await addHost.waitFor();
