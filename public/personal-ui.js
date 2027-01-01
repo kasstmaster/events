@@ -35,45 +35,9 @@ export function personalTools({
   function addressFields(prefix, address = {}) {
     return ui`<div class="form-grid">${field(H("Street / PO Box"), prefix + "Street", address.street || "", "text", 'autocomplete="street-address" maxlength="500"')}${field(H("City"), prefix + "City", address.city || "", "text", 'autocomplete="address-level2" maxlength="100"')}${field(H("State"), prefix + "State", address.state || "", "text", 'autocomplete="address-level1" maxlength="80"')}${field(H("Zip Code"), prefix + "Zip", address.zip || "", "text", 'autocomplete="postal-code" maxlength="30"')}</div>`;
   }
-  function relationships(member) {
-    if (state.session.role !== "host") return "";
-    const labels = [
-      "Father",
-      "Mother",
-      "Stepfather",
-      "Stepmother",
-      "Adoptive father",
-      "Adoptive mother",
-      "Foster father",
-      "Foster mother",
-      "Son",
-      "Daughter",
-      "Stepson",
-      "Stepdaughter",
-      "Adopted son",
-      "Adopted daughter",
-      "Foster son",
-      "Foster daughter",
-      "Child",
-      "Parent",
-      "Spouse",
-      "Partner",
-      "Sibling",
-      "Grandparent",
-      "Grandchild",
-      "Guardian",
-      "Other",
-    ];
-    return select(
-      H("Family relationship"),
-      "profileRelationship",
-      [["", C("Unspecified")], ...labels.map((label) => [label, C(label)])],
-      member.relationship || "",
-    );
-  }
   function memberRow(member, members = [], useAddressPicker = false) {
     if (state.hostOnly)
-      return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${contactIdentityFields(field, member, { prefix: "profile" })}${relationships(member)}${
+      return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${contactIdentityFields(field, member, { prefix: "profile" })}${
         member.owner || member.parent
           ? ui`<input type="hidden" name="profileParent" value="${esc(member.parent || "")}">`
           : select(
@@ -123,7 +87,7 @@ export function personalTools({
           (m.parent ? "" : m.last || "").trim().toLowerCase() ===
             (member.parent ? "" : member.last || "").trim().toLowerCase(),
       ).length > 1;
-    return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${field(H("First name"), "profileFirst", member.first || "", "text", 'required maxlength="80"')}${relationships(member)}<div data-personal-last ${member.parent ? "hidden" : ""}>${field(H("Last name"), "profileLast", member.last || "", "text", 'maxlength="80"')}</div>${duplicate ? field(H("Suffix"), "profileSuffix", member.suffix || "", "text", 'maxlength="30"') : ui`<input type="hidden" name="profileSuffix" value="${esc(member.suffix || "")}">`}<div data-personal-phone ${member.parent ? "hidden" : ""}>${field(H("Phone number"), "profilePhone", member.phone || "", "tel", 'maxlength="30" autocomplete="tel"')}</div>${select(H("Designated adult"), "profileParent", [["", C("Adult")], ...members.filter((m) => !m.parent && !m.archived && m.id !== member.id).map((m) => [m.id, [m.first, m.last].filter(Boolean).join(" ")])], member.parent || "")}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
+    return ui`<fieldset data-personal-member="${esc(member.id || "")}"><legend>${member.parent ? C("Child") : C("Adult")}</legend>${field(H("First name"), "profileFirst", member.first || "", "text", 'required maxlength="80"')}<div data-personal-last ${member.parent ? "hidden" : ""}>${field(H("Last name"), "profileLast", member.last || "", "text", 'maxlength="80"')}</div>${duplicate ? field(H("Suffix"), "profileSuffix", member.suffix || "", "text", 'maxlength="30"') : ui`<input type="hidden" name="profileSuffix" value="${esc(member.suffix || "")}">`}<div data-personal-phone ${member.parent ? "hidden" : ""}>${field(H("Phone number"), "profilePhone", member.phone || "", "tel", 'maxlength="30" autocomplete="tel"')}</div>${select(H("Designated adult"), "profileParent", [["", C("Adult")], ...members.filter((m) => !m.parent && !m.archived && m.id !== member.id).map((m) => [m.id, [m.first, m.last].filter(Boolean).join(" ")])], member.parent || "")}${button("personal-remove-member", H("Remove family entry"))}</fieldset>`;
   }
   function familyFields(data = current(), includeMembers = true) {
     if (!data) return "";
@@ -174,8 +138,6 @@ export function personalTools({
           first: row.querySelector('[name="profileFirst"]').value,
           last: row.querySelector('[name="profileLast"]').value,
           suffix: row.querySelector('[name="profileSuffix"]').value,
-          relationship: row.querySelector('[name="profileRelationship"]')
-            ?.value,
           phone: row.querySelector('[name="profilePhone"]').value,
           parent: row.querySelector('[name="profileParent"]').value,
           sharedAddress:
@@ -208,7 +170,6 @@ export function personalTools({
         first: row.querySelector('[name="profileFirst"]').value,
         last: row.querySelector('[name="profileLast"]').value,
         suffix: row.querySelector('[name="profileSuffix"]').value,
-        relationship: row.querySelector('[name="profileRelationship"]')?.value,
         phone: row.querySelector('[name="profilePhone"]').value,
         parent: row.querySelector('[name="profileParent"]').value,
       };
@@ -239,8 +200,6 @@ export function personalTools({
               first: row.querySelector('[name="profileFirst"]').value,
               last: row.querySelector('[name="profileLast"]').value,
               suffix: row.querySelector('[name="profileSuffix"]').value,
-              relationship: row.querySelector('[name="profileRelationship"]')
-                ?.value,
               phone: row.querySelector('[name="profilePhone"]').value,
               parent: row.querySelector('[name="profileParent"]').value,
             })),
