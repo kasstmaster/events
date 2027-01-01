@@ -407,5 +407,8 @@ test("Independent contacts can be matched without sharing records or Household I
       .connections.some(({ relative }) => relative === "Casey Example"),
   );
   const other = (await f.request(history, { cookie: a.cookie })).body;
-  assert.deepEqual(other.find(({ name }) => name === "Beta").connections, []);
+  assert.equal(
+    other.some(({ name }) => name === "Beta"),
+    false,
+  );
 });

@@ -774,9 +774,12 @@ try {
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
         await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
-        await childForm
-          .getByLabel("Family relationship", { exact: true })
-          .selectOption("Adopted daughter");
+        assert.equal(
+          await childForm
+            .getByLabel("Family relationship", { exact: true })
+            .count(),
+          0,
+        );
         assert.equal(
           await childForm.getByLabel("Last name", { exact: true }).isVisible(),
           false,
@@ -816,7 +819,6 @@ try {
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
           .members.find((member) => member.first === "Jamie");
-        assert.equal(savedChild.relationship, "Adopted daughter");
         assert.deepEqual(savedChild.foodPreferences, {
           allergens: ["citrus"],
           allergic: [],
