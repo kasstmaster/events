@@ -2275,6 +2275,19 @@ try {
     assert.ok(option, `Expected an adult from ${household}`);
     await control.selectOption({ label: option });
   };
+  await linkForm
+    .getByLabel("Search for first person", { exact: true })
+    .fill("my household");
+  assert.ok(
+    (
+      await linkForm
+        .getByLabel("First person", { exact: true })
+        .locator("option")
+        .allTextContents()
+    ).every(
+      (name) => name === "Choose a person" || name.endsWith(" · My Household"),
+    ),
+  );
   await pickPerson("First person", "My Household");
   await pickPerson("Second person", "Synthetic Household");
   await linkForm

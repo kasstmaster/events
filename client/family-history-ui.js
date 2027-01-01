@@ -131,8 +131,10 @@ export function familyHistoryUI({
     modal(
       C("Connect family members"),
       ui`<p>${C("Choose a relative and describe how the two people are related. Choose No relationship to suppress a suggestion, or choose a different label to correct it.")}</p>
+      <label>${C("Search for first person")}<input type="search" data-family-person-search="first" autocomplete="off"></label>
       ${select(H("First person"), "first", people, existing?.first || "", "required")}
       ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
+      <label>${C("Search for second person")}<input type="search" data-family-person-search="second" autocomplete="off"></label>
       ${select(H("Second person"), "second", people, existing?.second || "", "required")}
       ${select(H("Second person’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocal || "")}
       <h3>${C("Saved connections")}</h3>
@@ -166,6 +168,28 @@ export function familyHistoryUI({
       "family-relationship",
       C("Save relationship"),
     );
+    const form = document.querySelector(
+      '#editor form[data-form="family-relationship"]',
+    );
+    for (const input of form.querySelectorAll("[data-family-person-search]")) {
+      const picker = form.elements[input.dataset.familyPersonSearch];
+      const options = [...picker.options];
+      const filter = () => {
+        const query = input.value.trim().toLocaleLowerCase();
+        const selected = picker.value;
+        picker.replaceChildren(
+          ...options.filter(
+            (option) =>
+              !option.value ||
+              option.value === selected ||
+              option.textContent.toLocaleLowerCase().includes(query),
+          ),
+        );
+        picker.value = selected;
+      };
+      input.addEventListener("input", filter);
+      picker.addEventListener("change", filter);
+    }
   }
   return {
     page,
