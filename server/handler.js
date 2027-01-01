@@ -2386,7 +2386,7 @@ export function createHandler({
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(res, familyHistory(store, session.household));
+          json(res, familyHistory(store, session.household, true));
           return;
         }
         if (

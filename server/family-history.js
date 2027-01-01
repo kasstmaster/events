@@ -224,48 +224,84 @@ export function familyMemberPhoto(store, key, householdID, change, version) {
   return { source: saved.source, version: saved.version };
 }
 
-export function familyHistory(store, householdID) {
+export function familyHistory(store, householdID, includeUnconnected = false) {
   const { entries, people } = familyHistoryData(store);
   const privateContacts = addPrivateContacts(store, householdID, people);
   const links = deriveFamilyConnections(
     people,
     familyConnections(store, people),
   );
-  return entries.map(
-    ({
-      name,
-      content = [],
-      addresses = [],
-      members = [],
-      events = [],
-      live,
-      lineage,
-      householdID: entryHousehold,
-    }) => ({
-      name,
-      content,
-      addresses,
-      members,
-      events,
-      live,
-      connections: [
-        ...(lineage || []),
-        ...(live && householdID && entryHousehold === householdID
-          ? privateContacts.map((key) => people.get(key))
-          : []),
-      ].flatMap((person) =>
-        [...(links.get(person.key) || [])].map(([key, relationship]) => {
-          const relative = people.get(key);
-          return {
-            name: person.name,
-            relationship,
-            relative: relative.name,
-            household: relative.household,
-          };
-        }),
-      ),
-    }),
+  const entryByPerson = new Map();
+  for (const entry of entries)
+    for (const person of entry.lineage || [])
+      entryByPerson.set(person.key, entry);
+  const visibleEntries = new Set(
+    entries.filter((entry) => entry.householdID === householdID),
   );
+  for (const [person, relatives] of links) {
+    const entry = entryByPerson.get(person);
+    if (
+      entry &&
+      [...relatives.keys()].some((key) => {
+        const other = entryByPerson.get(key);
+        return other && other !== entry;
+      })
+    )
+      visibleEntries.add(entry);
+  }
+
+  const linkedPeople = new Set(entryByPerson.keys());
+  const pending = [...linkedPeople];
+  while (pending.length) {
+    const person = pending.pop();
+    for (const relative of links.get(person)?.keys() || []) {
+      if (linkedPeople.has(relative)) continue;
+      linkedPeople.add(relative);
+      pending.push(relative);
+    }
+  }
+  return entries
+    .filter((entry) => includeUnconnected || visibleEntries.has(entry))
+    .map(
+      ({
+        name,
+        content = [],
+        addresses = [],
+        members = [],
+        events = [],
+        live,
+        lineage,
+        householdID: entryHousehold,
+      }) => ({
+        name,
+        content,
+        addresses,
+        members,
+        events,
+        live,
+        connections: [
+          ...(lineage || []),
+          ...(live && householdID && entryHousehold === householdID
+            ? privateContacts
+                .filter((key) => linkedPeople.has(key))
+                .map((key) => people.get(key))
+            : []),
+        ].flatMap((person, personIndex) =>
+          [...(links.get(person.key) || [])]
+            .filter(([key]) => linkedPeople.has(key))
+            .map(([key, relationship]) => {
+              const relative = people.get(key);
+              return {
+                name: person.name,
+                personIndex,
+                relationship,
+                relative: relative.name,
+                household: relative.household,
+              };
+            }),
+        ),
+      }),
+    );
 }
 
 export function familyRelationshipDirectory(

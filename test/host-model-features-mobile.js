@@ -673,22 +673,12 @@ try {
       });
       await sharedAddress.waitFor();
       if (width === 390) {
-        await inlineFamily
-          .getByRole("button", { name: "Connect family members" })
-          .click();
-        const relationship = page.locator(
-          'form[data-form="family-relationship"]',
+        assert.equal(
+          await inlineFamily
+            .getByRole("button", { name: "Connect family members" })
+            .count(),
+          0,
         );
-        const relative = JSON.stringify([
-          host.household,
-          "contact:" + guest.id,
-        ]);
-        await relationship.locator('[name="second"]').selectOption(relative);
-        await relationship.locator('[name="relation"]').selectOption("Sibling");
-        await relationship
-          .getByRole("button", { name: "Save relationship" })
-          .click();
-        await relationship.waitFor({ state: "detached" });
 
         const photoButton = inlineFamily.getByRole("button", {
           name: "Profile photo",
@@ -784,9 +774,12 @@ try {
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
         await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
-        await childForm
-          .getByLabel("Family relationship", { exact: true })
-          .selectOption("Adopted daughter");
+        assert.equal(
+          await childForm
+            .getByLabel("Family relationship", { exact: true })
+            .count(),
+          0,
+        );
         assert.equal(
           await childForm.getByLabel("Last name", { exact: true }).isVisible(),
           false,
@@ -826,7 +819,6 @@ try {
         const savedChild = store
           .get("host-family-roster", "family:" + host.household, host.household)
           .members.find((member) => member.first === "Jamie");
-        assert.equal(savedChild.relationship, "Adopted daughter");
         assert.deepEqual(savedChild.foodPreferences, {
           allergens: ["citrus"],
           allergic: [],
@@ -2265,22 +2257,9 @@ try {
   await adminPage.locator('[name="email"]').fill("admin@example.test");
   await adminPage.locator('[name="password"]').fill(password);
   await adminPage.getByRole("button", { name: "Sign in", exact: true }).click();
-  await clickNavigation(adminPage, "Hosts");
-  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
-  await addHost.waitFor();
+  await clickNavigation(adminPage, "Address Book");
   await adminPage
-    .locator('[data-action="host-admin-edit"]')
-    .filter({ hasText: / · admin@example\.test$/ })
-    .click();
-  const memberEditor = adminPage.locator("section.panel").filter({
-    has: adminPage.locator('form[data-form="host-admin-identity"]'),
-  });
-  await memberEditor
-    .locator("summary")
-    .filter({ hasText: "Edit" })
-    .first()
-    .click();
-  await memberEditor
+    .locator(".address-book-panel")
     .getByRole("button", { name: "Connect family members", exact: true })
     .click();
   const linkForm = adminPage.locator(
@@ -2296,6 +2275,20 @@ try {
     assert.ok(option, `Expected an adult from ${household}`);
     await control.selectOption({ label: option });
   };
+  await linkForm
+    .getByLabel("Search for first person", { exact: true })
+    .fill("my household");
+  assert.ok(
+    (
+      await linkForm
+        .getByLabel("First person", { exact: true })
+        .locator("option")
+        .allTextContents()
+    ).every(
+      (name) => name === "Choose a person" || name.endsWith(" · My Household"),
+    ),
+  );
+  await pickPerson("First person", "My Household");
   await pickPerson("Second person", "Synthetic Household");
   await linkForm
     .getByLabel("Relationship to second person", { exact: true })
@@ -2307,9 +2300,10 @@ try {
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
   await adminPage.locator("#editor").waitFor({ state: "hidden" });
-  await memberEditor
-    .getByRole("button", { name: "Cancel", exact: true })
-    .click();
+  await clickNavigation(adminPage, "Home");
+  await clickNavigation(adminPage, "Hosts");
+  const addHost = adminPage.getByRole("button", { name: "Add a new host" });
+  await addHost.waitFor();
   await adminPage
     .getByRole("button", { name: "Family History", exact: true })
     .click();

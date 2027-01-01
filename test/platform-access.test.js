@@ -435,14 +435,15 @@ test("a predecessor can revoke a successor during overlap and retirement preserv
     archived.body,
   );
   const sharedArchive = "/api/host/family-biography-archive";
+  const shared = await f.request(sharedArchive, { cookie: stranger.cookie });
   assert.deepEqual(
-    (await f.request(sharedArchive, { cookie: stranger.cookie })).body,
-    archived.body,
+    shared.body.map(({ name }) => name),
+    ["Other"],
   );
   assert.equal((await f.request(sharedArchive)).status, 401);
 });
 
-test("Family History shows active households immediately and derives cousins from explicitly connected adults", async (t) => {
+test("Family History lists connected households and derives cousins from explicitly connected adults", async (t) => {
   const f = await application(t);
   const a = await f.host("Alpha"),
     b = await f.host("Beta"),
@@ -452,7 +453,10 @@ test("Family History shows active households immediately and derives cousins fro
   const view = () => f.request(historyPath, { cookie: viewer.cookie });
   const fresh = await view();
   assert.equal(fresh.status, 200);
-  assert.ok(fresh.body.some(({ name, live }) => name === "Beta" && live));
+  assert.deepEqual(
+    fresh.body.map(({ name }) => name),
+    ["Viewer"],
+  );
   for (const [host, first, child, relation, address] of [
     [a, "Alex", "Avery", "Father", "123 Main Street"],
     [b, "Jordan", "Blake", "Mother", "456 Oak Street"],
@@ -566,10 +570,8 @@ test("Family History shows active households immediately and derives cousins fro
   const [{ id, version }] = saved.body.connections;
   assert.equal((await post({ id, version, remove: true })).status, 200);
   assert.deepEqual(
-    (await view()).body
-      .find(({ name }) => name === "Alpha")
-      .connections.filter(({ household }) => household !== "Alpha"),
-    [],
+    (await view()).body.map(({ name }) => name),
+    ["Viewer"],
   );
 });
 

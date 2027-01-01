@@ -12,7 +12,6 @@ export function recipientManagementUI({
   notify,
   foodPreferenceFields,
   readFoodPreferences,
-  personOptions,
 }) {
   let person = null,
     security = null,
@@ -22,7 +21,7 @@ export function recipientManagementUI({
     ...(state.data.deceasedContacts || []),
   ];
   const childRow = (child = {}) =>
-    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${checkbox(C("Deceased"), "childDeceased", { checked: child.deceased })}${foodPreferenceFields(child.foodPreferences)}${personOptions(child)}</fieldset>`;
+    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${checkbox(C("Deceased"), "childDeceased", { checked: child.deceased })}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
   return {
     page() {
       if (state.view === "recipient-security")
