@@ -40,6 +40,26 @@ export function familyHistoryUI({
       : "";
   }
 
+  function connectionRows(connections = []) {
+    const people = new Map();
+    for (const {
+      personIndex,
+      name,
+      relationship,
+      relative,
+      household,
+    } of connections) {
+      const key = personIndex ?? name;
+      if (!people.has(key)) people.set(key, [escape(name)]);
+      people
+        .get(key)
+        .push(
+          ui`${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
+        );
+    }
+    return [...people.values()].map((parts) => ({ title: parts.join(" · ") }));
+  }
+
   function page() {
     const { entries, selected } = state.familyHistory;
     const household = selected === null ? null : entries[selected];
@@ -68,14 +88,7 @@ export function familyHistoryUI({
               meta: escape(relationship || ""),
             })),
           )}
-          ${historyGroup(
-            "Family connections",
-            (connections || []).map(
-              ({ name, relationship, relative, household }) => ({
-                title: ui`${escape(name)} · ${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
-              }),
-            ),
-          )}
+          ${historyGroup("Family connections", connectionRows(connections))}
           ${historyGroup(
             "Past events",
             events.map(({ title, date, address }) => ({

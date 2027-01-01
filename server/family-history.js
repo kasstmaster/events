@@ -253,11 +253,12 @@ export function familyHistory(store, householdID) {
         ...(live && householdID && entryHousehold === householdID
           ? privateContacts.map((key) => people.get(key))
           : []),
-      ].flatMap((person) =>
+      ].flatMap((person, personIndex) =>
         [...(links.get(person.key) || [])].map(([key, relationship]) => {
           const relative = people.get(key);
           return {
             name: person.name,
+            personIndex,
             relationship,
             relative: relative.name,
             household: relative.household,
