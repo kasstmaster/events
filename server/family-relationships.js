@@ -42,8 +42,6 @@ export const relationshipLabels = {
   Granddaughter: "grandchild",
   Partner: "partner",
   Spouse: "spouse",
-  Husband: "spouse",
-  Wife: "spouse",
 };
 
 const inverse = {

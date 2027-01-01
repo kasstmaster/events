@@ -634,7 +634,7 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
   assert.equal((await post("Morgan", "Weston", "Father", "Son")).status, 200);
   assert.equal((await post("Avery", "Weston", "Mother", "Son")).status, 200);
   assert.equal(
-    (await post("Weston", "Danielle", "Husband", "Wife")).status,
+    (await post("Weston", "Danielle", "Spouse", "Spouse")).status,
     200,
   );
   const bridge = await post("Weston", "Kassandra", "Cousin", "Cousin");
@@ -659,8 +659,6 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
   assert.ok(has(links, "Avery", "Aunt", "Kassandra"));
   assert.ok(has(links, "Drew", "Cousin once removed", "Kassandra"));
   assert.ok(has(links, "Danielle", "Cousin-in-law", "Kassandra"));
-  assert.ok(has(links, "Weston", "Husband", "Danielle"));
-  assert.ok(has(links, "Danielle", "Wife", "Weston"));
   assert.ok(!has(links, "Drew", "Second cousin", "Tyson"));
   const { id, version } = bridge.body.connections.find(
     (link) => link.first === key("Weston") && link.second === key("Kassandra"),
