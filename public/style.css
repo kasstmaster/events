@@ -2792,7 +2792,7 @@ body #app .toolbar .contacts-select-event {
 }
 .contacts-invite-tools {
   position: static;
-  padding: 0;
+  padding: 0 16px;
   background: transparent;
   border: 0;
 }

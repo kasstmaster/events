@@ -572,3 +572,151 @@ test("Family History shows active households immediately and derives cousins fro
     [],
   );
 });
+
+test("Family History recomputes household defaults, reverse cousin links, and host corrections", async (t) => {
+  const f = await application(t);
+  const a = await f.host("Meyer");
+  const b = await f.host("Dubois");
+  const c = await f.host("Older");
+  for (const [host, adults, children] of [
+    [a, ["Kassandra", "Steven"], ["Tyson"]],
+    [b, ["Weston", "Danielle"], ["Drew"]],
+    [c, ["Morgan", "Avery"], []],
+  ]) {
+    const household = host.household.id;
+    f.store.put("host-family-roster", "family:" + household, household, {
+      members: [
+        ...adults.map((first, index) => ({
+          id: index === 0 ? host.user : first,
+          first,
+          owner: index === 0,
+        })),
+        ...children.map((first) => ({ id: first, first, parent: host.user })),
+      ],
+    });
+  }
+  const adminPath = "/api/admin/family-relationships";
+  const ownPath = "/api/host/family-relationships";
+  const directory = (await f.request(adminPath, { cookie: f.admin })).body;
+  const key = (name) =>
+    directory.people.find((person) => person.name === name).key;
+  const post = (
+    first,
+    second,
+    relation,
+    reciprocal,
+    cookie = f.admin,
+    path = adminPath,
+  ) =>
+    f.request(path, {
+      method: "POST",
+      cookie,
+      data: { first: key(first), second: key(second), relation, reciprocal },
+    });
+  const view = async () =>
+    (
+      await f.request("/api/host/family-biography-archive", {
+        cookie: a.cookie,
+      })
+    ).body.flatMap((item) => item.connections);
+  const has = (links, name, relationship, relative) =>
+    links.some(
+      (link) =>
+        link.name === name &&
+        link.relationship === relationship &&
+        link.relative === relative,
+    );
+  assert.ok(has(await view(), "Steven", "Parent", "Tyson"));
+  assert.equal(
+    (await post("Weston", "Kassandra", "Cousin", "", a.cookie, ownPath)).status,
+    403,
+  );
+  assert.equal((await post("Morgan", "Weston", "Father", "Son")).status, 200);
+  assert.equal((await post("Avery", "Weston", "Mother", "Son")).status, 200);
+  assert.equal(
+    (await post("Weston", "Danielle", "Spouse", "Spouse")).status,
+    200,
+  );
+  const bridge = await post("Weston", "Kassandra", "Cousin", "Cousin");
+  assert.equal(bridge.status, 200);
+  assert.ok(has(await view(), "Drew", "Second cousin", "Tyson"));
+  assert.equal(
+    (
+      await post(
+        "Kassandra",
+        "Tyson",
+        "Stepmother",
+        "Stepson",
+        a.cookie,
+        ownPath,
+      )
+    ).status,
+    200,
+  );
+  let links = await view();
+  assert.ok(has(links, "Tyson", "Stepson", "Kassandra"));
+  assert.ok(has(links, "Morgan", "Uncle", "Kassandra"));
+  assert.ok(has(links, "Avery", "Aunt", "Kassandra"));
+  assert.ok(has(links, "Drew", "Cousin once removed", "Kassandra"));
+  assert.ok(has(links, "Danielle", "Cousin-in-law", "Kassandra"));
+  assert.ok(!has(links, "Drew", "Second cousin", "Tyson"));
+  const { id, version } = bridge.body.connections.find(
+    (link) => link.first === key("Weston") && link.second === key("Kassandra"),
+  );
+  assert.equal(
+    (
+      await f.request(adminPath, {
+        method: "POST",
+        cookie: f.admin,
+        data: { id, version, remove: true },
+      })
+    ).status,
+    200,
+  );
+  links = await view();
+  assert.ok(!has(links, "Morgan", "Uncle", "Kassandra"));
+  assert.ok(!has(links, "Danielle", "Cousin-in-law", "Kassandra"));
+  assert.equal(
+    (await post("Steven", "Tyson", "No relationship", "", a.cookie, ownPath))
+      .status,
+    200,
+  );
+  assert.ok(
+    !(await view()).some(
+      ({ name, relative }) => name === "Steven" && relative === "Tyson",
+    ),
+  );
+});
+
+test("Family member profile photos are editable only by their household or a platform administrator", async (t) => {
+  const f = await application(t);
+  const a = await f.host("Alpha");
+  const b = await f.host("Beta");
+  const directory = "/api/host/family-relationships";
+  const entries = (await f.request(directory, { cookie: a.cookie })).body
+    .people;
+  const { key } = entries.find(({ name }) => name === "Alpha");
+  assert.equal(
+    entries.some(({ name }) => name === "Beta"),
+    false,
+  );
+  const path =
+    "/api/host/family-member-photo?member=" + encodeURIComponent(key);
+  const write = (cookie, version, source) =>
+    f.request(path, { method: "PUT", cookie, version, data: { source } });
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/V/QAAAAASUVORK5CYII=";
+  assert.equal(
+    (await write(a.cookie, 0, "data:text/html;base64,QQ==")).status,
+    400,
+  );
+  const saved = await write(a.cookie, 0, png);
+  assert.equal(saved.status, 200);
+  assert.equal((await f.request(path, { cookie: a.cookie })).body.source, png);
+  assert.equal((await f.request(path, { cookie: b.cookie })).status, 403);
+  assert.equal((await write(b.cookie, saved.body.version, "")).status, 403);
+  assert.equal((await write(f.admin, 0, "")).status, 409);
+  assert.equal((await write(f.admin, saved.body.version, "")).status, 200);
+  assert.equal((await f.request(path, { cookie: a.cookie })).body.source, "");
+  assert.equal((await write(f.admin, 0, png)).status, 200);
+});

@@ -2242,9 +2242,16 @@ const guestMatchInput = (form) => ({
   address: form.elements.address.value,
   addressLines: form.elements.addressLines?.value,
   existingId: state.editingGuest?.id,
+  ...(state.hostOnly
+    ? {
+        phone: form.elements.phone.value,
+        parent: form.elements.parent.value,
+        addressDraft: guestAddresses.value(form),
+      }
+    : {}),
 });
 async function findGuestMatches(form, force = false) {
-  if (state.hostOnly) return true;
+  if (state.hostOnly && state.editingGuest?.id) return true;
   clearTimeout(guestMatchTimer);
   const input = guestMatchInput(form),
     fingerprint = JSON.stringify(input),
@@ -2254,10 +2261,13 @@ async function findGuestMatches(form, force = false) {
   const sequence = ++guestMatchSequence;
   form.dataset.matchReviewed = "false";
   form.dataset.matchTicket = "";
-  const matches = await api("/api/host/guest-matches", {
-    method: "POST",
-    data: input,
-  });
+  const matches = await api(
+    state.hostOnly ? "/api/host/contact-matches" : "/api/host/guest-matches",
+    {
+      method: "POST",
+      data: input,
+    },
+  );
   if (
     !form.isConnected ||
     sequence !== guestMatchSequence ||
@@ -2266,13 +2276,23 @@ async function findGuestMatches(form, force = false) {
     return false;
   form.dataset.matchFingerprint = fingerprint;
   form.dataset.matchReviewed = matches.length ? "false" : "true";
+  if (state.hostOnly) {
+    box.innerHTML = matches.length
+      ? ui`<p>${C("Another host has a contact with matching details. Is this the same person?")}</p><p>${matches[0].matches.map((field) => C({ last: "Last name", phone: "Phone number", address: "Address" }[field])).join(" · ")}</p>${button("guest-use-existing", H("Yes, link contact"), `data-id="${matches[0].ticket}"`)}${button("guest-create-separate", H("Keep separate"))}`
+      : "";
+    return !matches.length;
+  }
   box.innerHTML = ui`${matches.map((m) => ui`<p>Is this the same ${escape(m.name)} in ${escape(m.household)}’s guest book?</p>${button("guest-use-existing", H("Use Existing Guest"), `data-id="${m.ticket}"`)}`).join("") || ""}${matches.length ? button("guest-create-separate", H("Create Separate Guest")) : ""}`;
   return !matches.length;
 }
 function queueGuestMatches(form, delay = 600) {
   if (state.hostOnly) {
     clearTimeout(guestMatchTimer);
-    form.dataset.matchReviewed = "true";
+    form.dataset.matchReviewed = "false";
+    form.dataset.matchFingerprint = "";
+    form.dataset.matchTicket = "";
+    if (!state.editingGuest?.id)
+      form.querySelector("#guest-matches")?.replaceChildren();
     return;
   }
   clearTimeout(guestMatchTimer);
@@ -2304,7 +2324,7 @@ function guestEditor(guest = {}) {
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
   );
-  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}<div class="inline-identity"></div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
+  host.innerHTML = ui`<form data-form="guest" data-guest="${guest.id || "new"}"><h3>${guest.id ? C("Edit guest") : C("Add guest")}</h3>${markup}${state.session.role === "host" ? ui`${checkbox(C("Deceased"), "deceased", { checked: guest.deceased })}` : ""}${foodPreferenceFields(guest.foodPreferences)}${familyHistory.personOptions(guest, undefined, true)}<div class="inline-identity">${state.hostOnly ? ui`<div id="guest-matches">${guest.matchedContact ? ui`<p>${C("Linked contact")}</p>` : ""}</div>` : ""}</div>${formError}${editorActions("Save", "guest-cancel")}</form>`;
   if (!state.hostOnly)
     document
       .querySelector(".inline-identity")
@@ -3891,7 +3911,9 @@ async function submit(form) {
       !(await findGuestMatches(form))
     )
       throw new Error(
-        "Choose Use Existing Guest or Create Separate Guest before saving. Existing shared links are corrected with the separate confirmation action.",
+        state.hostOnly
+          ? "Choose whether to link the matching contact, then save."
+          : "Choose Use Existing Guest or Create Separate Guest before saving. Existing shared links are corrected with the separate confirmation action.",
       );
     const record = kind === "guest" ? state.editingGuest : state.editingAddress,
       collection = kind === "guest" ? "guests" : "addresses";
@@ -4219,7 +4241,9 @@ document.addEventListener("input", (event) => {
   const form = event.target.closest("form[data-form=guest]");
   if (
     form &&
-    ["first", "last", "suffix", "address", "parent"].includes(event.target.name)
+    ["first", "last", "suffix", "phone", "address", "parent"].includes(
+      event.target.name,
+    )
   )
     queueGuestMatches(form);
 });
@@ -5338,7 +5362,9 @@ async function runAction(target) {
       notify(
         C(
           action === "guest-use-existing"
-            ? "Save the guest to request their approval."
+            ? state.hostOnly
+              ? "Save to link this contact."
+              : "Save the guest to request their approval."
             : "This guest will keep a separate identity.",
         ),
       );
@@ -6477,6 +6503,8 @@ const extraPages = eventPagesUI({
   closeModal,
 });
 const recipients = recipientManagementUI({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, undefined, true),
   foodPreferenceFields,
   readFoodPreferences,
   state,
@@ -6499,8 +6527,11 @@ const familyHistory = familyHistoryUI({
   button,
   select,
   notify,
+  fileData,
 });
 const hostAdmin = hostAdminUI({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, household),
   select,
   state,
   api,
@@ -6555,6 +6586,8 @@ const accounts = accountControls({
   load,
 });
 const personal = personalTools({
+  personOptions: (person, household) =>
+    familyHistory.personOptions(person, household),
   signInControls: () => family.signInControls(),
   foodPreferenceFields,
   readFoodPreferences,
