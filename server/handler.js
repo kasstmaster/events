@@ -24,6 +24,7 @@ import { hostFirebaseEnabled, hostFirebaseConfig } from "./firebase-host.js";
 import { weddingImportAPI } from "./wedding-import.js";
 import {
   familyHistory,
+  familyMemberPhoto,
   familyRelationshipDirectory,
   familyMoveDate,
 } from "./family-history.js";
@@ -127,6 +128,7 @@ import {
   invitationsForIdentity,
   compareName,
   requestGuestLink,
+  linkIndependentGuest,
   claimPermanentCode,
   guestBrandHousehold,
 } from "./guest-identities.js";
@@ -2374,6 +2376,8 @@ export function createHandler({
             familyRelationshipDirectory(
               store,
               method === "POST" ? await body(req) : null,
+              undefined,
+              session.household,
             ),
           );
           return;
@@ -2382,7 +2386,7 @@ export function createHandler({
           path === "/api/admin/family-biography-archive" &&
           method === "GET"
         ) {
-          json(res, familyHistory(store));
+          json(res, familyHistory(store, session.household));
           return;
         }
         if (
@@ -2493,9 +2497,41 @@ export function createHandler({
       if (path.startsWith("/api/host")) {
         requireRole("host");
         const household = session.household;
+        if (
+          path === "/api/host/family-member-photo" &&
+          ["GET", "PUT"].includes(method)
+        ) {
+          if (session.role !== "host") fail(403, "Host access is required.");
+          json(
+            res,
+            familyMemberPhoto(
+              store,
+              url.searchParams.get("member"),
+              platformAdministrator(store, session) ? null : session.household,
+              method === "PUT" ? await body(req) : null,
+              method === "PUT" ? version(req) : undefined,
+            ),
+          );
+          return;
+        }
+        if (
+          path === "/api/host/family-relationships" &&
+          ["GET", "POST"].includes(method)
+        ) {
+          if (session.role !== "host") fail(403, "Host access is required.");
+          json(
+            res,
+            familyRelationshipDirectory(
+              store,
+              method === "POST" ? await body(req) : null,
+              session.household,
+            ),
+          );
+          return;
+        }
         if (path === "/api/host/family-biography-archive" && method === "GET") {
           if (session.role !== "host") fail(403, "Host access is required.");
-          json(res, familyHistory(store));
+          json(res, familyHistory(store, session.household));
           return;
         }
         if (
@@ -2814,8 +2850,24 @@ export function createHandler({
                 }
                 if (!isolatedAddressBook(store, household))
                   identityFor(store, saved, household);
-                if (input.matchTicket)
-                  requestGuestLink(store, household, saved, input.matchTicket);
+                if (input.matchTicket) {
+                  if (isolatedAddressBook(store, household)) {
+                    if (session.role !== "host" || existing)
+                      fail(403, "Confirm a match while adding a new contact.");
+                    linkIndependentGuest(
+                      store,
+                      household,
+                      saved,
+                      input.matchTicket,
+                    );
+                  } else
+                    requestGuestLink(
+                      store,
+                      household,
+                      saved,
+                      input.matchTicket,
+                    );
+                }
                 const contact = guestContact(
                   store,
                   saved,

@@ -4,6 +4,7 @@ const kind = "family-relationship";
 const platform = "platform";
 
 export const relationshipLabels = {
+  "No relationship": "none",
   Parent: "parent",
   Mother: "parent",
   Father: "parent",
@@ -25,6 +26,7 @@ export const relationshipLabels = {
   Sister: "sibling",
   Cousin: "cousin",
   "Second cousin": "secondCousin",
+  "Cousin-in-law": "cousinInLaw",
   "Cousin once removed": "cousinOnceRemoved",
   Aunt: "auntOrUncle",
   Uncle: "auntOrUncle",
@@ -60,6 +62,7 @@ const defaultLabel = {
   sibling: "Sibling",
   cousin: "Cousin",
   secondCousin: "Second cousin",
+  cousinInLaw: "Cousin-in-law",
   cousinOnceRemoved: "Cousin once removed",
   auntOrUncle: "Parent’s sibling",
   nieceOrNephew: "Sibling’s child",
@@ -139,11 +142,13 @@ function isAncestor(candidate, descendant, participants, connections) {
   return false;
 }
 
-export function updateFamilyConnection(store, participants, input) {
+export function updateFamilyConnection(store, participants, input, canEdit) {
   return store.transaction(() => {
     const current = input.id ? store.get(kind, input.id, platform) : null;
     if (input.id && (!current || current.version !== input.version))
       fail(409, "This relationship changed. Reload Family History.");
+    if (current && !canEdit(current.first, current.second))
+      fail(403, "This relationship belongs to another household.");
     if (input.remove === true) {
       if (!current) fail(404, "Relationship unavailable.");
       store.remove(kind, current.id, platform, current.version);
@@ -153,6 +158,8 @@ export function updateFamilyConnection(store, participants, input) {
       second = participants.get(input.second);
     if (!first?.active || !second?.active || first.key === second.key)
       fail(400, "Choose two different people from active households.");
+    if (!canEdit(first.key, second.key))
+      fail(403, "This relationship belongs to another household.");
     const relation = input.relation,
       reciprocal = input.reciprocal || "";
     const type =
@@ -197,6 +204,9 @@ export function updateFamilyConnection(store, participants, input) {
 export function deriveFamilyConnections(participants, explicit) {
   const links = new Map();
   const children = new Map();
+  const parents = new Map();
+  const spouses = new Map();
+  const pairTypes = new Map();
   const siblings = new Map();
   const auntsAndUncles = new Map();
   const cousins = new Map();
@@ -216,13 +226,23 @@ export function deriveFamilyConnections(participants, explicit) {
     if (!groups.has(first)) groups.set(first, new Set());
     groups.get(first).add(second);
   };
+  const pairKey = (first, second) => JSON.stringify([first, second]);
+  for (const { first, second, relation } of explicit) {
+    const type = relationshipLabels[relation];
+    pairTypes.set(pairKey(first, second), type);
+    pairTypes.set(pairKey(second, first), inverse[type] || type);
+  }
+  const allows = (first, second, type) =>
+    first !== second &&
+    participants.has(first) &&
+    participants.has(second) &&
+    (pairTypes.get(pairKey(first, second)) ?? type) === type;
+  const linkParent = (parent, child) => {
+    group(children, parent, child);
+    group(parents, child, parent);
+  };
   const relate = (first, second, type, label, reciprocal) => {
-    if (
-      first === second ||
-      !participants.has(first) ||
-      !participants.has(second)
-    )
-      return;
+    if (type === "none" || !allows(first, second, type)) return;
     const otherType = inverse[type] || type;
     const record = (key, other, relationship) => {
       if (!links.has(key)) links.set(key, new Map());
@@ -237,27 +257,116 @@ export function deriveFamilyConnections(participants, explicit) {
     if (!type || !participants.has(first) || !participants.has(second))
       continue;
     relate(first, second, type, relation, reciprocal);
-    if (type === "parent") group(children, first, second);
-    if (type === "child") group(children, second, first);
+    if (type === "parent") linkParent(first, second);
+    if (type === "child") linkParent(second, first);
+    if (type === "spouse" || type === "partner") {
+      group(spouses, first, second);
+      group(spouses, second, first);
+    }
     if (type === "sibling") group(siblings, first, second);
     if (type === "auntOrUncle") group(auntsAndUncles, first, second);
     if (type === "nieceOrNephew") group(auntsAndUncles, second, first);
     if (type === "cousin") group(cousins, first, second);
   }
+  const adultsByHousehold = new Map();
   for (const person of participants.values())
-    if (person.parent && participants.has(person.parent))
-      group(children, person.parent, person.key);
+    if (
+      person.active &&
+      !person.contact &&
+      !person.parent &&
+      person.householdID
+    )
+      group(adultsByHousehold, person.householdID, person.key);
+
+  // Explicit links own the pair. A step or excluded parent cannot supply
+  // downstream ancestry. Skip defaults that would create an ancestry cycle.
+  const hasAncestor = (ancestor, child) => {
+    const pending = [child],
+      seen = new Set();
+    while (pending.length) {
+      const key = pending.pop();
+      if (key === ancestor) return true;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pending.push(...(parents.get(key) || []));
+    }
+    return false;
+  };
+  for (const person of participants.values()) {
+    if (!person.parent) continue;
+    const defaults =
+      person.active &&
+      !person.contact &&
+      adultsByHousehold.get(person.householdID);
+    for (const parent of new Set([person.parent, ...(defaults || [])]))
+      if (
+        allows(parent, person.key, "parent") &&
+        !hasAncestor(person.key, parent)
+      )
+        linkParent(parent, person.key);
+  }
+
+  // Work back from explicitly linked cousins using the recorded parents.
+  // Only infer a sibling bridge when both parental branches are unambiguous.
+  for (const [first, relatives] of cousins)
+    for (const second of relatives) {
+      const firstParents = [...(parents.get(first) || [])];
+      const secondParents = [...(parents.get(second) || [])];
+      for (const parent of firstParents)
+        if (allows(parent, second, "auntOrUncle"))
+          group(auntsAndUncles, parent, second);
+      for (const parent of secondParents)
+        if (allows(parent, first, "auntOrUncle"))
+          group(auntsAndUncles, parent, first);
+      if (
+        firstParents.length === 1 &&
+        secondParents.length === 1 &&
+        allows(firstParents[0], secondParents[0], "sibling")
+      )
+        group(siblings, firstParents[0], secondParents[0]);
+    }
+  for (const [relative, younger] of auntsAndUncles)
+    for (const person of younger) {
+      const known = [...(parents.get(person) || [])].filter(
+        (key) => key !== relative,
+      );
+      if (known.length === 1 && allows(relative, known[0], "sibling"))
+        group(siblings, relative, known[0]);
+    }
+  // A chain of sibling bridges connects the households on either side.
+  // Shared-parent siblings are added below so half-sibling chains do not
+  // automatically turn every attached family into siblings.
+  const siblingBridges = new Map();
+  for (const [first, relatives] of siblings)
+    for (const second of relatives)
+      if (allows(first, second, "sibling")) {
+        group(siblingBridges, first, second);
+        group(siblingBridges, second, first);
+      }
+  for (const first of siblingBridges.keys()) {
+    const seen = new Set([first]);
+    const pending = [...siblingBridges.get(first)];
+    while (pending.length) {
+      const second = pending.pop();
+      if (seen.has(second)) continue;
+      seen.add(second);
+      if (!allows(first, second, "sibling")) continue;
+      group(siblings, first, second);
+      pending.push(...siblingBridges.get(second));
+    }
+  }
   for (const [parent, descendants] of children) {
     for (const child of descendants) {
       relate(parent, child, "parent");
       for (const sibling of descendants)
-        if (child !== sibling) group(siblings, child, sibling);
+        if (allows(child, sibling, "sibling")) group(siblings, child, sibling);
       for (const grandchild of children.get(child) || [])
         relate(parent, grandchild, "grandparent");
     }
   }
   for (const [first, relatives] of siblings)
     for (const second of relatives) {
+      if (!allows(first, second, "sibling")) continue;
       relate(first, second, "sibling");
       const firstChildren = children.get(first) || [],
         secondChildren = children.get(second) || [];
@@ -268,11 +377,20 @@ export function deriveFamilyConnections(participants, explicit) {
     }
   for (const [relative, niecesAndNephews] of auntsAndUncles)
     for (const nieceOrNephew of niecesAndNephews)
-      for (const child of children.get(relative) || [])
-        group(cousins, child, nieceOrNephew);
+      if (allows(relative, nieceOrNephew, "auntOrUncle")) {
+        relate(relative, nieceOrNephew, "auntOrUncle");
+        for (const child of children.get(relative) || [])
+          if (allows(child, nieceOrNephew, "cousin"))
+            group(cousins, child, nieceOrNephew);
+      }
   for (const [first, relatives] of cousins)
     for (const second of relatives) {
+      if (!allows(first, second, "cousin")) continue;
       relate(first, second, "cousin");
+      for (const spouse of spouses.get(first) || [])
+        relate(spouse, second, "cousinInLaw");
+      for (const spouse of spouses.get(second) || [])
+        relate(first, spouse, "cousinInLaw");
       const firstChildren = children.get(first) || [],
         secondChildren = children.get(second) || [];
       for (const child of firstChildren) {

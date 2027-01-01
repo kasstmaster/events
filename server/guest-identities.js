@@ -5,6 +5,7 @@ import { registeredMethod, recipientBlocked } from "./personal-accounts.js";
 import { addressEvent } from "./address-rsvp.js";
 import { accessFor, accessCandidates } from "./guest-access.js";
 import { fail, id, text, normalizeName } from "./model.js";
+import { addressInput } from "./addresses.js";
 import { effectiveUI } from "./features.js";
 export const compareName = (value) =>
   normalizeName(
@@ -83,6 +84,9 @@ export function guestContact(
         ? credential.shortCode || ""
         : credential.code,
       linked: false,
+      ...(store.get("independent-contact-link", guest.id, household)
+        ? { matchedContact: true }
+        : {}),
     };
   }
   identityFor(store, guest, household);
@@ -273,6 +277,94 @@ function distance(a, b, limit = 2) {
   }
   return previous[b.length];
 }
+function localMatchFields(store, household, input) {
+  const address =
+    input.address && store.get("address", input.address, household);
+  const phone = text(input.phone || "", 100)
+    .replace(/\D/g, "")
+    .replace(/^1(?=\d{10}$)/, "");
+  return {
+    first: compareName(text(input.first || "", 80)),
+    last: compareName(text(input.last || "", 80)),
+    suffix: compareName(text(input.suffix || "", 30)),
+    phone: phone.length >= 7 ? phone : "",
+    address: addressKey(
+      input.addressDraft
+        ? addressInput(input.addressDraft, address || {}).lines
+        : address?.lines,
+    ),
+  };
+}
+
+function independentGuestMatch(store, household, input) {
+  const own = localMatchFields(store, household, input);
+  if (!own.first && !own.last && !own.phone && !own.address) return [];
+  let best = null;
+  let tied = false;
+  for (const row of store.all(
+    "SELECT id,household FROM records WHERE kind='guest' AND household<>?",
+    household,
+  )) {
+    if (
+      !isolatedAddressBook(store, row.household) ||
+      householdDeletionStarted(store, row.household)
+    )
+      continue;
+    const guest = store.get("guest", row.id, row.household);
+    if (!guest || guest.deceased || !!guest.parent !== !!input.parent) continue;
+    const candidate = localMatchFields(store, row.household, guest);
+    const matches = ["last", "phone", "address"].filter(
+      (field) => own[field] && own[field] === candidate[field],
+    );
+    if (!matches.length) continue;
+    const score =
+      matches.length * 4 +
+      (own.first === candidate.first ? 2 : 0) +
+      (own.suffix === candidate.suffix ? 1 : 0);
+    if (!best || score > best.score) {
+      best = { guest: row.id, household: row.household, score, matches };
+      tied = false;
+    } else if (score === best.score) tied = true;
+  }
+  if (!best || tied) return [];
+  const ticket = id();
+  store.put("guest-match", ticket, household, {
+    target: best.guest,
+    targetHousehold: best.household,
+    fields: own,
+    expires: Date.now() + 900000,
+  });
+  return [{ ticket, matches: best.matches }];
+}
+
+export function linkIndependentGuest(store, household, guest, ticket) {
+  const match = store.get("guest-match", ticket, household);
+  const target =
+    match?.target && store.get("guest", match.target, match.targetHousehold);
+  const fields = localMatchFields(store, household, guest);
+  if (
+    !match ||
+    !target ||
+    target.deceased ||
+    match.expires < Date.now() ||
+    householdDeletionStarted(store, match.targetHousehold) ||
+    JSON.stringify(fields) !== JSON.stringify(match.fields)
+  )
+    fail(409, "Review the contact match again.");
+  const other = localMatchFields(store, match.targetHousehold, target);
+  if (
+    !["last", "phone", "address"].some(
+      (field) => fields[field] && fields[field] === other[field],
+    )
+  )
+    fail(409, "Review the contact match again.");
+  store.put("independent-contact-link", guest.id, household, {
+    target: target.id,
+    targetHousehold: match.targetHousehold,
+  });
+  store.remove("guest-match", match.id, household, match.version);
+}
+
 export function matchingGuests(store, household, input) {
   if (isolatedAddressBook(store, household)) return [];
   const first = compareName(text(input.first, 80, true)),
@@ -418,10 +510,29 @@ export async function identityAPI(ctx) {
     requireRole,
     version,
   } = ctx;
-  if (path === "/api/host/guest-matches" && method === "POST") {
+  if (
+    ["/api/host/guest-matches", "/api/host/contact-matches"].includes(path) &&
+    method === "POST"
+  ) {
     requireRole("host");
     store.limit("guest-match:" + session.household, 60);
-    json(res, matchingGuests(store, session.household, await body(req)));
+    const input = await body(req);
+    const independent = isolatedAddressBook(store, session.household);
+    if (path === "/api/host/guest-matches") {
+      json(res, matchingGuests(store, session.household, input));
+      return true;
+    }
+    if (!independent) fail(409, "Prepare the independent Address Book first.");
+    if (session.role !== "host") fail(403, "Host access is required.");
+    for (const expired of store.list("guest-match", session.household))
+      if (expired.expires < Date.now())
+        store.remove(
+          "guest-match",
+          expired.id,
+          session.household,
+          expired.version,
+        );
+    json(res, independentGuestMatch(store, session.household, input));
     return true;
   }
   const unlink = path.match(/^\/api\/host\/guests\/([\w-]+)\/unlink$/);

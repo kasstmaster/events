@@ -43,14 +43,17 @@ export async function hostManagementAPI(ctx) {
           }),
           members: roster.members
             .filter((m) => !m.archived)
-            .map(({ id, first, last, suffix, parent, phone }) => ({
-              id,
-              first,
-              last,
-              suffix,
-              child: !!parent,
-              phone: parent ? "" : phone,
-            })),
+            .map(
+              ({ id, rsvpID, owner, first, last, suffix, parent, phone }) => ({
+                id,
+                relationshipKey: rsvpID || (owner ? "family-" + id : id),
+                first,
+                last,
+                suffix,
+                child: !!parent,
+                phone: parent ? "" : phone,
+              }),
+            ),
           events: store
             .list("event", user.household)
             .map(({ id, title, version }) => ({ id, title, version })),

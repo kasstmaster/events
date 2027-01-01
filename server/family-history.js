@@ -1,5 +1,5 @@
 import { familyOwner, householdDeletionStarted } from "./store-access.js";
-import { fail, text } from "./model.js";
+import { fail, image, text } from "./model.js";
 import {
   deriveFamilyConnections,
   familyConnections,
@@ -106,6 +106,7 @@ export function familyHistoryArchive(store, household, expiration) {
   );
   return {
     name,
+    householdID: household,
     lineage,
     content: biography?.content || [],
     addresses,
@@ -145,13 +146,87 @@ function familyHistoryData(store) {
         people.set(person.key, {
           ...person,
           household: entry.name,
+          householdID: entry.householdID,
           active: entry.live && !person.archived,
         });
   return { entries, people };
 }
 
-export function familyHistory(store) {
+function addPrivateContacts(store, householdID, people) {
+  const keys = [];
+  if (!householdID) return keys;
+  const contacts = store
+    .list("guest", householdID)
+    .filter((guest) => !guest.deceased);
+  const keyFor = (id) => JSON.stringify([householdID, "contact:" + id]);
+  for (const guest of contacts) {
+    const key = keyFor(guest.id);
+    keys.push(key);
+    people.set(key, {
+      key,
+      name: [guest.first, guest.parent ? "" : guest.last, guest.suffix]
+        .filter(Boolean)
+        .join(" "),
+      parent: guest.parent ? keyFor(guest.parent) : "",
+      household: store.household(householdID).name + " · Address Book",
+      householdID,
+      active: true,
+      contact: true,
+    });
+  }
+  return keys;
+}
+
+export function familyMemberPhoto(store, key, householdID, change, version) {
+  let pair;
+  try {
+    pair = JSON.parse(key || "");
+  } catch {
+    fail(400, "Choose a family member.");
+  }
+  if (
+    !Array.isArray(pair) ||
+    pair.length !== 2 ||
+    pair.some(
+      (value) => typeof value !== "string" || !value || value.length > 200,
+    )
+  )
+    fail(400, "Choose a family member.");
+  const [household] = pair;
+  if (householdID && householdID !== household)
+    fail(403, "You can only edit photos for your own household.");
+  if (!store.household(household) || householdDeletionStarted(store, household))
+    fail(404, "Family member unavailable.");
+  const member = familyHistoryArchive(store, household, "").lineage.find(
+    (person) => person.key === key,
+  );
+  if (!member) fail(404, "Family member unavailable.");
+  const kind = "family-member-photo";
+  const current = store.get(kind, key, household);
+  if (!change)
+    return {
+      name: member.name,
+      source: current?.source || "",
+      version: current?.version || 0,
+    };
+  if ((current?.version || 0) !== version)
+    fail(409, "The member photo changed. Reopen the editor first.");
+  if (typeof change.source !== "string") fail(400, "Choose a profile photo.");
+  // Keep the encoded photo comfortably under the Worker database row limit.
+  if (change.source.length > 1_400_000)
+    fail(400, "Choose a profile photo up to 1 MB.");
+  const source = image(change.source);
+  if (!source) {
+    if (current) store.remove(kind, key, household, current.version);
+    return { source: "", version: 0 };
+  }
+  const saved = store.put(kind, key, household, { source }, current?.version);
+  return { source: saved.source, version: saved.version };
+}
+
+export function familyHistory(store, householdID) {
   const { entries, people } = familyHistoryData(store);
+  const privateContacts = addPrivateContacts(store, householdID, people);
   const links = deriveFamilyConnections(
     people,
     familyConnections(store, people),
@@ -165,6 +240,7 @@ export function familyHistory(store) {
       events = [],
       live,
       lineage,
+      householdID: entryHousehold,
     }) => ({
       name,
       content,
@@ -172,7 +248,12 @@ export function familyHistory(store) {
       members,
       events,
       live,
-      connections: (lineage || []).flatMap((person) =>
+      connections: [
+        ...(lineage || []),
+        ...(live && householdID && entryHousehold === householdID
+          ? privateContacts.map((key) => people.get(key))
+          : []),
+      ].flatMap((person) =>
         [...(links.get(person.key) || [])].map(([key, relationship]) => {
           const relative = people.get(key);
           return {
@@ -187,14 +268,30 @@ export function familyHistory(store) {
   );
 }
 
-export function familyRelationshipDirectory(store, change) {
+export function familyRelationshipDirectory(
+  store,
+  change,
+  householdID,
+  contactHousehold = householdID,
+) {
   const { people } = familyHistoryData(store);
-  if (change) updateFamilyConnection(store, people, change);
+  addPrivateContacts(store, contactHousehold, people);
+  const canEdit = (first, second) =>
+    (!householdID ||
+      (people.get(first)?.householdID === householdID &&
+        people.get(second)?.householdID === householdID)) &&
+    (![first, second].some((key) => people.get(key)?.contact) ||
+      [first, second].every(
+        (key) => people.get(key)?.householdID === contactHousehold,
+      ));
+  if (change) updateFamilyConnection(store, people, change, canEdit);
   return {
     people: [...people.values()]
-      .filter(({ active }) => active)
+      .filter(({ active, key }) => active && canEdit(key, key))
       .map(({ key, name, household }) => ({ key, name, household })),
-    connections: familyConnections(store, people),
+    connections: familyConnections(store, people).filter(({ first, second }) =>
+      canEdit(first, second),
+    ),
     labels: Object.keys(relationshipLabels),
   };
 }
