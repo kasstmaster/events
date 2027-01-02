@@ -4,6 +4,8 @@ import {
   deriveFamilyConnections,
   familyConnections,
   relationshipLabels,
+  editableRelationshipLabel,
+  editableRelationshipLabels,
   updateFamilyConnection,
 } from "./family-relationships.js";
 
@@ -95,11 +97,16 @@ export function familyHistoryArchive(store, household, expiration) {
         ]),
       ]),
   );
+  const surname = members.find((member) => member.owner)?.last || name;
   const lineage = members.map(
-    ({ id, first, last, suffix, parent, relationship, archived }) => ({
+    ({ id, first, last, suffix, parent, relationship, archived, sex }) => ({
       key: keys.get(id),
       name: [first, parent ? "" : last, suffix].filter(Boolean).join(" "),
       parent: parent ? keys.get(parent) || "unknown" : "",
+      sex,
+      historyName: [first, parent ? surname : last, suffix]
+        .filter(Boolean)
+        .join(" "),
       relationship: relationship || (parent ? "Child" : ""),
       archived: !!archived,
     }),
@@ -107,6 +114,7 @@ export function familyHistoryArchive(store, household, expiration) {
   return {
     name,
     householdID: household,
+    surname,
     lineage,
     content: biography?.content || [],
     addresses,
@@ -159,6 +167,7 @@ function addPrivateContacts(store, householdID, people) {
     .list("guest", householdID)
     .filter((guest) => !guest.deceased);
   const keyFor = (id) => JSON.stringify([householdID, "contact:" + id]);
+  const byID = new Map(contacts.map((contact) => [contact.id, contact]));
   for (const guest of contacts) {
     const key = keyFor(guest.id);
     keys.push(key);
@@ -168,10 +177,19 @@ function addPrivateContacts(store, householdID, people) {
         .filter(Boolean)
         .join(" "),
       parent: guest.parent ? keyFor(guest.parent) : "",
+      historyName: [
+        guest.first,
+        guest.parent ? byID.get(guest.parent)?.last : guest.last,
+        guest.suffix,
+      ]
+        .filter(Boolean)
+        .join(" "),
       household: store.household(householdID).name + " · Address Book",
       householdID,
       active: true,
       contact: true,
+      contactID: guest.id,
+      sex: store.get("family-contact-sex", guest.id, householdID)?.sex,
     });
   }
   return keys;
@@ -260,48 +278,63 @@ export function familyHistory(store, householdID, includeUnconnected = false) {
       pending.push(relative);
     }
   }
-  return entries
-    .filter((entry) => includeUnconnected || visibleEntries.has(entry))
-    .map(
-      ({
-        name,
-        content = [],
-        addresses = [],
-        members = [],
-        events = [],
-        live,
-        lineage,
-        householdID: entryHousehold,
-      }) => ({
-        name,
-        content,
-        addresses,
-        members,
-        events,
-        live,
-        connections: [
-          ...(lineage || []),
-          ...(live && householdID && entryHousehold === householdID
-            ? privateContacts
-                .filter((key) => linkedPeople.has(key))
-                .map((key) => people.get(key))
-            : []),
-        ].flatMap((person, personIndex) =>
-          [...(links.get(person.key) || [])]
-            .filter(([key]) => linkedPeople.has(key))
-            .map(([key, relationship]) => {
-              const relative = people.get(key);
-              return {
-                name: person.name,
-                personIndex,
-                relationship,
-                relative: relative.name,
-                household: relative.household,
-              };
-            }),
-        ),
-      }),
-    );
+  const visible = entries.filter(
+    (entry) => includeUnconnected || visibleEntries.has(entry),
+  );
+  const historyIDs = new Map(
+    [...people.keys()].map((key, index) => [key, index]),
+  );
+  let legacyPersonID = historyIDs.size;
+  return visible.map(
+    ({
+      name,
+      content = [],
+      surname = name,
+      addresses = [],
+      members = [],
+      events = [],
+      live,
+      lineage,
+      householdID: entryHousehold,
+    }) => ({
+      name,
+      content,
+      surname,
+      addresses,
+      members: members.map((member, index) => ({
+        ...member,
+        personID: historyIDs.get(lineage?.[index]?.key) ?? legacyPersonID++,
+        historyName: lineage?.[index]?.historyName || member.name,
+      })),
+      events,
+      live,
+      connections: [
+        ...(lineage || []),
+        ...(live && householdID && entryHousehold === householdID
+          ? privateContacts
+              .filter((key) => linkedPeople.has(key))
+              .map((key) => people.get(key))
+          : []),
+      ].flatMap((person, personIndex) =>
+        [...(links.get(person.key) || [])]
+          .filter(([key]) => linkedPeople.has(key))
+          .map(([key, relationship]) => {
+            const relative = people.get(key);
+            return {
+              name: person.name,
+              personIndex,
+              personID: historyIDs.get(person.key),
+              relativeID: historyIDs.get(key),
+              relativeName: relative.historyName || relative.name,
+              relationship,
+              relationshipType: relationshipLabels[relationship],
+              relative: relative.name,
+              household: relative.household,
+            };
+          }),
+      ),
+    }),
+  );
 }
 
 export function familyRelationshipDirectory(
@@ -324,10 +357,19 @@ export function familyRelationshipDirectory(
   return {
     people: [...people.values()]
       .filter(({ active, key }) => active && canEdit(key, key))
-      .map(({ key, name, household }) => ({ key, name, household })),
-    connections: familyConnections(store, people).filter(({ first, second }) =>
-      canEdit(first, second),
-    ),
-    labels: Object.keys(relationshipLabels),
+      .map(({ key, name, household, contact, sex }) => ({
+        key,
+        name,
+        household,
+        needsSex: !!contact && !sex,
+      })),
+    connections: familyConnections(store, people)
+      .filter(({ first, second }) => canEdit(first, second))
+      .map((connection) => ({
+        ...connection,
+        relationOption: editableRelationshipLabel(connection.relation),
+        reciprocalOption: editableRelationshipLabel(connection.reciprocal),
+      })),
+    labels: editableRelationshipLabels,
   };
 }

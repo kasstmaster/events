@@ -535,8 +535,8 @@ test("new host membership needs explicit adult invitation and verified email, ne
       ...roster,
       members: [
         ...roster.members,
-        { first: "Approved adult", last: "", parent: "" },
-        { first: "Child", parent: owner.id },
+        { first: "Approved adult", sex: "female", last: "", parent: "" },
+        { first: "Child", sex: "male", parent: owner.id },
       ],
     },
   });

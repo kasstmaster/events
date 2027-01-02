@@ -1043,7 +1043,10 @@ function rememberPage() {
       p.extraPage?.member?.id,
       p.rolePreview?.page?.id,
       p.view === "family" ? [p.family.selected, p.family.section] : null,
+      p.familyHistory?.group,
       p.familyHistory?.selected,
+      p.familyHistory?.person,
+      p.familyHistory?.tree,
       p.hostRSVPList?.data.event.id,
       p.view === "cards-page" ? p.actionEvent : null,
     ]);

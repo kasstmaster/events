@@ -421,6 +421,13 @@ try {
     .getByRole("button", { name: "Alpha", exact: true })
     .click();
   await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
+  await familyHistory
+    .getByRole("button", { name: "Alpha", exact: true })
+    .click();
+  await familyHistory
+    .getByRole("heading", { name: "Biography", exact: true })
+    .waitFor();
+  await back.click();
   assert.equal(
     await familyHistory.getByText("Registered host household").count(),
     0,

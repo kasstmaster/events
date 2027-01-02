@@ -593,7 +593,12 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
           first,
           owner: index === 0,
         })),
-        ...children.map((first) => ({ id: first, first, parent: host.user })),
+        ...children.map((first) => ({
+          id: first,
+          first,
+          parent: host.user,
+          sex: "male",
+        })),
       ],
     });
   }
@@ -628,7 +633,14 @@ test("Family History recomputes household defaults, reverse cousin links, and ho
         link.relationship === relationship &&
         link.relative === relative,
     );
-  assert.ok(has(await view(), "Steven", "Parent", "Tyson"));
+  const parentLinks = await view();
+  assert.ok(has(parentLinks, "Steven", "Parent", "Tyson"));
+  assert.ok(has(parentLinks, "Tyson", "Son", "Steven"));
+  const direct = parentLinks.find(
+    ({ name, relative }) => name === "Tyson" && relative === "Steven",
+  );
+  assert.equal(direct.relationshipType, "child");
+  assert.notEqual(direct.personID, direct.relativeID);
   assert.equal(
     (await post("Weston", "Kassandra", "Cousin", "", a.cookie, ownPath)).status,
     403,

@@ -8,6 +8,7 @@ export const relationshipLabels = {
   Parent: "parent",
   Mother: "parent",
   Father: "parent",
+  "Adoptive parent": "parent",
   "Adoptive mother": "parent",
   "Adoptive father": "parent",
   Stepparent: "stepParent",
@@ -16,6 +17,7 @@ export const relationshipLabels = {
   Child: "child",
   Son: "child",
   Daughter: "child",
+  "Adoptive child": "child",
   "Adoptive son": "child",
   "Adoptive daughter": "child",
   Stepchild: "stepChild",
@@ -42,6 +44,8 @@ export const relationshipLabels = {
   Granddaughter: "grandchild",
   Partner: "partner",
   Spouse: "spouse",
+  Husband: "spouse",
+  Wife: "spouse",
 };
 
 const inverse = {
@@ -71,7 +75,35 @@ const defaultLabel = {
   partner: "Partner",
   spouse: "Spouse",
 };
+export const editableRelationshipLabel = (label) => {
+  const type = relationshipLabels[label];
+  return label?.startsWith("Adoptive ")
+    ? type === "parent"
+      ? "Adoptive parent"
+      : "Adoptive child"
+    : type === "none"
+      ? "No relationship"
+      : defaultLabel[type] || "";
+};
+export const editableRelationshipLabels = [
+  "No relationship",
+  ...Object.values(defaultLabel),
+  "Adoptive parent",
+  "Adoptive child",
+];
+export function familySex(value, required = false) {
+  if (
+    (!value && !required && (value === "" || value === undefined)) ||
+    value === "male" ||
+    value === "female"
+  )
+    return value || "";
+  fail(400, "Choose Male or Female.");
+}
+const sexIndex = (sex) =>
+  sex === "female" ? 0 : sex === "male" ? 1 : undefined;
 const genderedLabels = {
+  spouse: ["Wife", "Husband"],
   parent: ["Mother", "Father"],
   child: ["Daughter", "Son"],
   stepParent: ["Stepmother", "Stepfather"],
@@ -100,7 +132,9 @@ const genderOf = (label = "") => {
 };
 const labelFor = (type, person) =>
   (person &&
-    genderedLabels[type]?.[person.gender ?? genderOf(person.relationship)]) ||
+    genderedLabels[type]?.[
+      sexIndex(person.sex) ?? person.gender ?? genderOf(person.relationship)
+    ]) ||
   defaultLabel[type];
 
 export function familyConnections(store, participants) {
@@ -160,8 +194,17 @@ export function updateFamilyConnection(store, participants, input, canEdit) {
       fail(400, "Choose two different people from active households.");
     if (!canEdit(first.key, second.key))
       fail(403, "This relationship belongs to another household.");
-    const relation = input.relation,
-      reciprocal = input.reciprocal || "";
+    const samePair =
+      current?.first === first.key && current?.second === second.key;
+    const relation =
+      samePair && editableRelationshipLabel(current.relation) === input.relation
+        ? current.relation
+        : input.relation;
+    const reciprocal =
+      samePair &&
+      editableRelationshipLabel(current.reciprocal) === input.reciprocal
+        ? current.reciprocal
+        : input.reciprocal || "";
     const type =
       Object.hasOwn(relationshipLabels, relation) &&
       relationshipLabels[relation];
@@ -191,6 +234,18 @@ export function updateFamilyConnection(store, participants, input, canEdit) {
         isAncestor(first.key, second.key, participants, connections))
     )
       fail(400, "A relative cannot be their own ancestor.");
+    for (const [person, value] of [
+      [first, input.firstSex],
+      [second, input.secondSex],
+    ]) {
+      if (!person.contact || type === "none") continue;
+      const sex = familySex(person.sex || value, true);
+      if (person.sex) continue;
+      store.put("family-contact-sex", person.contactID, person.householdID, {
+        sex,
+      });
+      person.sex = sex;
+    }
     store.put(
       kind,
       current?.id || id(),
@@ -248,8 +303,26 @@ export function deriveFamilyConnections(participants, explicit) {
       if (!links.has(key)) links.set(key, new Map());
       if (!links.get(key).has(other)) links.get(key).set(other, relationship);
     };
-    record(first, second, label || describe(first, type));
-    record(second, first, reciprocal || describe(second, otherType));
+    const named = (key, relationType, explicitLabel) => {
+      const sex = sexIndex(participants.get(key)?.sex);
+      const adoptive = [label, reciprocal].some((value) =>
+        value?.startsWith("Adoptive "),
+      );
+      if (adoptive && ["parent", "child"].includes(relationType)) {
+        if (
+          sex === undefined &&
+          explicitLabel &&
+          !["Adoptive parent", "Adoptive child"].includes(explicitLabel)
+        )
+          return explicitLabel;
+        return "Adoptive " + describe(key, relationType).toLowerCase();
+      }
+      return sex === undefined && explicitLabel
+        ? explicitLabel
+        : describe(key, relationType);
+    };
+    record(first, second, named(first, type, label));
+    record(second, first, named(second, otherType, reciprocal));
   };
   for (const connection of explicit) {
     const { first, second, relation, reciprocal } = connection;
