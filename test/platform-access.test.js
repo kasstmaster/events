@@ -752,7 +752,13 @@ test("cousins by marriage connect through siblings and across both descendant li
   const people = new Map(
     names.map((key) => [
       key,
-      { key, name: key, sex: key === "Danielle" ? "female" : "male" },
+      {
+        key,
+        name: key,
+        sex: ["Danielle", "Melissa", "Tracie"].includes(key)
+          ? "female"
+          : "male",
+      },
     ]),
   );
   const explicit = [
@@ -767,6 +773,11 @@ test("cousins by marriage connect through siblings and across both descendant li
   ].map(([first, second, relation]) => ({ first, second, relation }));
   const links = deriveFamilyConnections(people, explicit);
   assert.equal(links.get("Ben").get("Danielle"), "Cousin-in-law");
+  assert.equal(links.get("Tracie").get("Danielle"), "Mother-in-law");
+  assert.equal(links.get("Danielle").get("Tracie"), "Daughter-in-law");
+  assert.equal(links.get("Melissa").get("Ben grandchild"), "Great-grandmother");
+  assert.equal(links.get("Melissa").get("Weston child"), "Great-aunt");
+
   assert.equal(
     links.get("Danielle").get("Ben child"),
     "Cousin-in-law once removed",
