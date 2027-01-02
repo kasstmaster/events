@@ -34,12 +34,6 @@ export function familyHistoryUI({
     render();
     window.scrollTo(0, 0);
   }
-  function historyGroup(title, entries) {
-    return entries.length
-      ? ui`<h2 class="browse-category">${C(title)}</h2><ul class="browse-rows">${entries.map((entry) => row(entry)).join("")}</ul>`
-      : "";
-  }
-
   const directGroups = [
     ["Parents", ["child", "stepChild"]],
     ["Spouse or partner", ["spouse", "partner"]],
@@ -95,27 +89,60 @@ export function familyHistoryUI({
     "toggle",
     (event) => {
       const branch = event.target;
-      if (!branch.matches?.("details[data-family-tree-path][open]")) return;
-      const content = branch.querySelector("[data-family-tree-branches]");
-      if (content.dataset.loaded) return;
-      content.dataset.loaded = "true";
-      content.innerHTML =
-        treeBranches(JSON.parse(branch.dataset.familyTreePath)) ||
-        ui`<p>${C("No direct family connections recorded.")}</p>`;
+      if (branch.matches?.("details[data-family-history-member][open]")) {
+        const content = branch.querySelector("[data-family-member-details]");
+        if (content.dataset.loaded) return;
+        const personID = Number(branch.dataset.familyHistoryMember);
+        content.dataset.loaded = "true";
+        content.innerHTML = ui`${personSummary(personID, branch.querySelector("summary").textContent)}
+          <details data-family-tree-path="${escape(JSON.stringify([personID]))}">
+            <summary>${C("View family tree")}</summary>
+            <div data-family-tree-branches></div>
+            ${extendedRelatives(personID)}
+          </details>`;
+      } else if (branch.matches?.("details[data-family-tree-path][open]")) {
+        const content = branch.querySelector("[data-family-tree-branches]");
+        if (content.dataset.loaded) return;
+        content.dataset.loaded = "true";
+        content.innerHTML =
+          treeBranches(JSON.parse(branch.dataset.familyTreePath)) ||
+          ui`<p>${C("No direct family connections recorded.")}</p>`;
+      }
     },
     true,
   );
 
+  function personSummary(id, name) {
+    const direct = directRelatives(id);
+    const relatives = [...directGroups]
+      .reverse()
+      .flatMap(([, types]) =>
+        direct.filter(({ relationshipType }) =>
+          types.includes(relationshipType),
+        ),
+      );
+    return relatives.length
+      ? ui`<p><strong>${escape(name)}</strong> · ${relatives
+          .map(
+            ({ relationship, relativeID, relativeName }) =>
+              ui`${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}`,
+          )
+          .join(" · ")}</p>`
+      : ui`<p>${C("No direct family connections recorded.")}</p>`;
+  }
+
   function householdDetails({ members, content, live }, showBiography = false) {
     return ui`${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
-      ${historyGroup(
-        "Family members",
-        members.map(({ name, historyName, personID }) => ({
-          title: escape(historyName || name),
-          action: personID === undefined ? undefined : "family-history-person",
-          id: String(personID),
-        })),
-      )}
+      <h3 class="browse-category">${C("Family members")}</h3>
+      <ul class="browse-rows">${members
+        .map(
+          ({ name, historyName, personID }) =>
+            ui`<li class="browse-list-intro"><details data-family-history-member="${personID}">
+          <summary>${escape(historyName || name)}</summary>
+          <div data-family-member-details></div>
+        </details></li>`,
+        )
+        .join("")}</ul>
       <details class="browse-list-intro" ${showBiography ? "open" : ""}>
         <summary>${C("Family biography")}</summary>
         <div class="event-additional-content">${renderInformation(content) || ui`<p>${C("No biography recorded.")}</p>`}</div>
@@ -137,13 +164,6 @@ export function familyHistoryUI({
         .find(({ relativeID }) => relativeID === person);
       const name = member?.historyName || link?.relativeName;
       if (name) {
-        const relatives = [...directGroups]
-          .reverse()
-          .flatMap(([, types]) =>
-            directRelatives(person).filter(({ relationshipType }) =>
-              types.includes(relationshipType),
-            ),
-          );
         return browseInformationPage(
           escape(name),
           ui`
@@ -152,9 +172,7 @@ export function familyHistoryUI({
             tree
               ? treeBranches([person]) ||
                 ui`<p>${C("No direct family connections recorded.")}</p>`
-              : relatives.length
-                ? ui`<p><strong>${escape(name)}</strong> · ${relatives.map(({ relationship, relativeID, relativeName }) => ui`${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}`).join(" · ")}</p>`
-                : ui`<p>${C("No direct family connections recorded.")}</p>`
+              : personSummary(person, name)
           }</div>
           ${tree ? extendedRelatives(person) : ""}
           ${family ? ui`<div class="browse-list-intro">${button("family-history-household", H("Family biography"), `data-id="${entries.indexOf(family)}"`)}</div>` : ""}

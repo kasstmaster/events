@@ -1,4 +1,5 @@
 import { familyOwner, householdDeletionStarted } from "./store-access.js";
+import { householdGroups } from "../public/address-system.js";
 import { fail, image, text } from "./model.js";
 import {
   deriveFamilyConnections,
@@ -281,6 +282,41 @@ export function familyHistory(store, householdID, includeUnconnected = false) {
   const visible = entries.filter(
     (entry) => includeUnconnected || visibleEntries.has(entry),
   );
+  if (privateContacts.length) {
+    const contacts = store.list("guest", householdID);
+    const byID = new Map(contacts.map((contact) => [contact.id, contact]));
+    const contactKey = (id) => JSON.stringify([householdID, "contact:" + id]);
+    const groups = householdGroups(
+      contacts
+        .filter((contact) => !contact.deceased)
+        .map((contact) => {
+          const adult = byID.get(contact.parent) || contact;
+          return {
+            ...contact,
+            address: adult.address
+              ? "address:" + adult.address
+              : "adult:" + adult.id,
+          };
+        }),
+    );
+    for (const { people: group } of groups) {
+      const lineage = group.map(({ id }) => people.get(contactKey(id)));
+      if (!lineage.some(({ key }) => linkedPeople.has(key))) continue;
+      const adult =
+        group.find((person) => !person.parent) ||
+        byID.get(group[0].parent) ||
+        group[0];
+      const name =
+        people.get(contactKey(adult.id))?.historyName || lineage[0].historyName;
+      visible.push({
+        name,
+        surname: adult.last || name,
+        live: true,
+        lineage,
+        members: lineage.map(({ name }) => ({ name })),
+      });
+    }
+  }
   const historyIDs = new Map(
     [...people.keys()].map((key, index) => [key, index]),
   );
@@ -295,7 +331,6 @@ export function familyHistory(store, householdID, includeUnconnected = false) {
       events = [],
       live,
       lineage,
-      householdID: entryHousehold,
     }) => ({
       name,
       content,
@@ -308,14 +343,7 @@ export function familyHistory(store, householdID, includeUnconnected = false) {
       })),
       events,
       live,
-      connections: [
-        ...(lineage || []),
-        ...(live && householdID && entryHousehold === householdID
-          ? privateContacts
-              .filter((key) => linkedPeople.has(key))
-              .map((key) => people.get(key))
-          : []),
-      ].flatMap((person, personIndex) =>
+      connections: (lineage || []).flatMap((person, personIndex) =>
         [...(links.get(person.key) || [])]
           .filter(([key]) => linkedPeople.has(key))
           .map(([key, relationship]) => {

@@ -2333,30 +2333,27 @@ try {
   await history
     .getByRole("button", { name: "My Household", exact: true })
     .click();
-  await history
-    .getByRole("button", { name: "My Household", exact: true })
-    .click();
-  await history.getByText(/Spouse of/).waitFor();
-  await adminPage
-    .getByRole("button", { name: "View family tree", exact: true })
-    .click();
-  await history
+  const member = history.locator("details[data-family-history-member]").first();
+  await member.locator("summary").click();
+  await member.getByText(/Spouse of/).waitFor();
+  const tree = member.locator("details[data-family-tree-path]").first();
+  await tree.locator("summary").click();
+  await tree
     .getByRole("heading", { name: "Spouse or partner", exact: true })
     .waitFor();
-  await history
-    .locator("details[data-family-tree-path] summary")
+  await tree
+    .locator("details[data-family-tree-path] > summary")
     .first()
     .click();
-  await history
+  await tree
     .locator(
       "details[data-family-tree-path][open] [data-family-tree-branches][data-loaded]",
     )
+    .last()
     .waitFor();
   const historyBack = adminPage
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });
-  await historyBack.click();
-  await historyBack.click();
   await historyBack.click();
   await history
     .getByRole("button", { name: "My Household", exact: true })
