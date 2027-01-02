@@ -2336,21 +2336,33 @@ try {
   const member = history.locator("details[data-family-history-member]").first();
   await member.locator("summary").click();
   await member.getByText(/Spouse of/).waitFor();
-  const tree = member.locator("details[data-family-tree-path]").first();
-  await tree.locator("summary").click();
+  const tree = member.locator("details[data-family-tree-root]");
+  await tree.locator("summary").first().click();
   await tree
     .getByRole("heading", { name: "Spouse or partner", exact: true })
     .waitFor();
+  const original = await tree.locator(".pedigree-focus").textContent();
+  const partner = tree.locator(".pedigree-partners .pedigree-card").first();
+  const partnerName = await partner.textContent();
+  await partner.click();
+  assert.equal(
+    await tree.locator(".pedigree-focus").textContent(),
+    partnerName,
+  );
+  const childCard = tree
+    .locator(".pedigree-children .pedigree-card")
+    .filter({ hasText: "Jamie" });
+  await childCard.waitFor();
+  const centerBox = await tree.locator(".pedigree-focus").boundingBox();
+  const childBox = await childCard.boundingBox();
+  assert.ok(childBox.y > centerBox.y + centerBox.height);
   await tree
-    .locator("details[data-family-tree-path] > summary")
-    .first()
+    .locator(".pedigree-scroll")
+    .screenshot({ path: "test-results/family-tree-390.png" });
+  await tree
+    .getByRole("button", { name: "Previous person", exact: true })
     .click();
-  await tree
-    .locator(
-      "details[data-family-tree-path][open] [data-family-tree-branches][data-loaded]",
-    )
-    .last()
-    .waitFor();
+  assert.equal(await tree.locator(".pedigree-focus").textContent(), original);
   const historyBack = adminPage
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });

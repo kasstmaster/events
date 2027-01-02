@@ -63,28 +63,75 @@ export function familyHistoryUI({
   function personLink(id, name) {
     return ui`<a href="#family-person-${id}" data-action="family-history-person" data-id="${id}">${escape(name)}</a>`;
   }
-  function treeBranches(path) {
-    const links = directRelatives(path.at(-1));
-    return directGroups
-      .map(([group, types]) => {
-        const branches = links.filter((link) =>
-          types.includes(link.relationshipType),
-        );
-        return branches.length
-          ? ui`<h3>${C(group)}</h3><ul class="browse-rows">${branches
-              .map(({ relativeID, relativeName }) => {
-                const name = personLink(relativeID, relativeName);
-                return ui`<li class="browse-list-intro">${
-                  path.includes(relativeID)
-                    ? name
-                    : ui`<details data-family-tree-path="${escape(JSON.stringify([...path, relativeID]))}"><summary>${escape(relativeName)}</summary>${name}<div data-family-tree-branches></div></details>`
-                }</li>`;
-              })
-              .join("")}</ul>`
-          : "";
-      })
-      .join("");
+  function pedigree(path) {
+    const person = path.at(-1);
+    const links = directRelatives(person);
+    const name = personName(person);
+    const [parents, partners, children] = directGroups.map(([, types]) =>
+      links.filter(({ relationshipType }) => types.includes(relationshipType)),
+    );
+    const card = ({ relativeID, relativeName }) =>
+      ui`<button type="button" class="pedigree-card" data-pedigree-person="${relativeID}">${escape(relativeName)}</button>`;
+    const generation = (label, relatives, position) =>
+      relatives.length
+        ? ui`<section class="pedigree-generation pedigree-${position}">
+          <h3>${C(label)}</h3>
+          <ul>${relatives.map((relative) => ui`<li>${card(relative)}</li>`).join("")}</ul>
+        </section>`
+        : "";
+    return ui`<div class="family-pedigree" data-pedigree-path="${escape(JSON.stringify(path))}">
+      ${path.length > 1 ? ui`<button class="quiet" type="button" data-pedigree-back>${C("Previous person")}</button>` : ""}
+      <div class="pedigree-scroll" role="region" aria-label="${H("Family tree")}" tabindex="0">
+        <div class="pedigree-diagram">
+          ${generation("Parents", parents, "parents")}
+          <div class="pedigree-center">
+            <div class="pedigree-card pedigree-focus" tabindex="-1">${escape(name)}</div>
+            ${
+              partners.length
+                ? ui`<section class="pedigree-partners" aria-label="${H("Spouse or partner")}">
+              <h3>${C("Spouse or partner")}</h3>
+              ${partners.map(card).join("")}
+            </section>`
+                : ""
+            }
+          </div>
+          ${generation("Children", children, "children")}
+        </div>
+      </div>
+      ${links.length ? "" : ui`<p>${C("No direct family connections recorded.")}</p>`}
+      ${extendedRelatives(person)}
+    </div>`;
   }
+  function personName(id) {
+    const { entries } = state.familyHistory;
+    for (const { members, connections } of entries) {
+      const member = members.find(({ personID }) => personID === id);
+      if (member) return member.historyName || member.name;
+      const link = connections?.find(({ relativeID }) => relativeID === id);
+      if (link) return link.relativeName;
+    }
+    return "";
+  }
+  document.addEventListener("click", (event) => {
+    const control = event.target.closest?.(
+      "[data-pedigree-person], [data-pedigree-back]",
+    );
+    const tree = control?.closest(".family-pedigree");
+    if (!tree) return;
+    const path = JSON.parse(tree.dataset.pedigreePath);
+    if (control.hasAttribute("data-pedigree-back")) path.pop();
+    else {
+      const person = Number(control.dataset.pedigreePerson);
+      const previous = path.indexOf(person);
+      if (previous >= 0) path.length = previous + 1;
+      else path.push(person);
+    }
+    const template = document.createElement("template");
+    template.innerHTML = pedigree(path);
+    const next = template.content.firstElementChild;
+    tree.replaceWith(next);
+    next.querySelector(".pedigree-focus").focus({ preventScroll: true });
+  });
   document.addEventListener(
     "toggle",
     (event) => {
@@ -95,18 +142,15 @@ export function familyHistoryUI({
         const personID = Number(branch.dataset.familyHistoryMember);
         content.dataset.loaded = "true";
         content.innerHTML = ui`${personSummary(personID, branch.querySelector("summary").textContent)}
-          <details data-family-tree-path="${escape(JSON.stringify([personID]))}">
+          <details data-family-tree-root="${personID}">
             <summary>${C("View family tree")}</summary>
             <div data-family-tree-branches></div>
-            ${extendedRelatives(personID)}
           </details>`;
-      } else if (branch.matches?.("details[data-family-tree-path][open]")) {
+      } else if (branch.matches?.("details[data-family-tree-root][open]")) {
         const content = branch.querySelector("[data-family-tree-branches]");
         if (content.dataset.loaded) return;
         content.dataset.loaded = "true";
-        content.innerHTML =
-          treeBranches(JSON.parse(branch.dataset.familyTreePath)) ||
-          ui`<p>${C("No direct family connections recorded.")}</p>`;
+        content.innerHTML = pedigree([Number(branch.dataset.familyTreeRoot)]);
       }
     },
     true,
@@ -169,12 +213,8 @@ export function familyHistoryUI({
           ui`
           <section class="family-history-details">
           <div class="browse-list-intro">${
-            tree
-              ? treeBranches([person]) ||
-                ui`<p>${C("No direct family connections recorded.")}</p>`
-              : personSummary(person, name)
+            tree ? pedigree([person]) : personSummary(person, name)
           }</div>
-          ${tree ? extendedRelatives(person) : ""}
           ${family ? ui`<div class="browse-list-intro">${button("family-history-household", H("Family biography"), `data-id="${entries.indexOf(family)}"`)}</div>` : ""}
           </section>`,
           button(
