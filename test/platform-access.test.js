@@ -734,3 +734,51 @@ test("Family member profile photos are editable only by their household or a pla
   assert.equal((await f.request(path, { cookie: a.cookie })).body.source, "");
   assert.equal((await write(f.admin, 0, png)).status, 200);
 });
+
+test("cousins by marriage connect through siblings and across both descendant lines", async (t) => {
+  const { deriveFamilyConnections } =
+    await import("../server/family-relationships.js");
+  const names = [
+    "Melissa",
+    "Tracie",
+    "Weston",
+    "Ben",
+    "Danielle",
+    "Ben child",
+    "Weston child",
+    "Ben grandchild",
+    "Weston grandchild",
+  ];
+  const people = new Map(
+    names.map((key) => [
+      key,
+      { key, name: key, sex: key === "Danielle" ? "female" : "male" },
+    ]),
+  );
+  const explicit = [
+    ["Melissa", "Tracie", "Sibling"],
+    ["Weston", "Tracie", "Child"],
+    ["Ben", "Melissa", "Child"],
+    ["Danielle", "Weston", "Spouse"],
+    ["Ben", "Ben child", "Parent"],
+    ["Weston", "Weston child", "Parent"],
+    ["Ben child", "Ben grandchild", "Parent"],
+    ["Weston child", "Weston grandchild", "Parent"],
+  ].map(([first, second, relation]) => ({ first, second, relation }));
+  const links = deriveFamilyConnections(people, explicit);
+  assert.equal(links.get("Ben").get("Danielle"), "Cousin-in-law");
+  assert.equal(
+    links.get("Danielle").get("Ben child"),
+    "Cousin-in-law once removed",
+  );
+  assert.equal(links.get("Ben child").get("Weston child"), "Second cousin");
+  assert.equal(
+    links.get("Ben grandchild").get("Weston grandchild"),
+    "3rd cousin",
+  );
+  const corrected = deriveFamilyConnections(people, [
+    ...explicit,
+    { first: "Danielle", second: "Ben", relation: "No relationship" },
+  ]);
+  assert.equal(corrected.get("Danielle").has("Ben"), false);
+});

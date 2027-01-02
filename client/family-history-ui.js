@@ -45,16 +45,26 @@ export function familyHistoryUI({
     ["Spouse or partner", ["spouse", "partner"]],
     ["Children", ["parent", "stepParent"]],
   ];
-  function directRelatives(personID) {
+  const isDirect = (link) =>
+    directGroups.some(([, types]) => types.includes(link.relationshipType));
+  function relativesOf(personID) {
     return state.familyHistory.entries.flatMap(({ connections }) =>
-      (connections || []).filter(
-        (link) =>
-          link.personID === personID &&
-          directGroups.some(([, types]) =>
-            types.includes(link.relationshipType),
-          ),
-      ),
+      (connections || []).filter((link) => link.personID === personID),
     );
+  }
+  function directRelatives(personID) {
+    return relativesOf(personID).filter(isDirect);
+  }
+  function extendedRelatives(personID) {
+    const relatives = relativesOf(personID).filter((link) => !isDirect(link));
+    return relatives.length
+      ? ui`<details class="browse-list-intro"><summary>${C("Extended family")}</summary><ul class="browse-rows">${relatives
+          .map(
+            ({ relationship, relativeID, relativeName }) =>
+              ui`<li class="browse-list-intro">${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}</li>`,
+          )
+          .join("")}</ul></details>`
+      : "";
   }
   function personLink(id, name) {
     return ui`<a href="#family-person-${id}" data-action="family-history-person" data-id="${id}">${escape(name)}</a>`;
@@ -130,6 +140,7 @@ export function familyHistoryUI({
                 ? ui`<p><strong>${escape(name)}</strong> · ${relatives.map(({ relationship, relativeID, relativeName }) => ui`${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}`).join(" · ")}</p>`
                 : ui`<p>${C("No direct family connections recorded.")}</p>`
           }</div>
+          ${tree ? extendedRelatives(person) : ""}
           ${family ? ui`<div class="browse-list-intro">${button("family-history-household", H("Family biography"), `data-id="${entries.indexOf(family)}"`)}</div>` : ""}
           </section>`,
           button(
