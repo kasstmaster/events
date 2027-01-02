@@ -2356,6 +2356,13 @@ try {
   const centerBox = await tree.locator(".pedigree-focus").boundingBox();
   const childBox = await childCard.boundingBox();
   assert.ok(childBox.y > centerBox.y + centerBox.height);
+  const graph = await tree.locator(".pedigree-scroll").boundingBox();
+  const partnerBox = await tree
+    .locator(".pedigree-partners .pedigree-card")
+    .first()
+    .boundingBox();
+  assert.ok(partnerBox.x + partnerBox.width <= graph.x + graph.width);
+
   await tree
     .locator(".pedigree-scroll")
     .screenshot({ path: "test-results/family-tree-390.png" });

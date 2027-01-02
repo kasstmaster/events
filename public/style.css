@@ -4120,7 +4120,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 
 .family-pedigree {
   --pedigree-line: color-mix(in srgb, var(--ink) 46%, transparent);
-  --pedigree-card-width: 7.75rem;
+  --pedigree-card-width: clamp(4.75rem, 22vw, 7.75rem);
   --pedigree-gap: 0.85rem;
   margin-block: 0.65rem;
 }
@@ -4138,7 +4138,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   justify-items: center;
   min-width: 100%;
   width: max-content;
-  padding: 0.85rem;
+  padding: 1.2rem 0.85rem 0.85rem;
   margin-inline: auto;
 }
 
@@ -4153,7 +4153,7 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 .pedigree-center {
   display: grid;
   grid-template-columns: 1fr var(--pedigree-card-width) 1fr;
-  align-items: center;
+  align-items: stretch;
   position: relative;
 }
 
@@ -4169,6 +4169,13 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   padding-inline-start: var(--pedigree-gap);
 }
 
+.pedigree-partners h3 {
+  position: absolute;
+  inset-inline: var(--pedigree-gap) 0;
+  bottom: 100%;
+  margin-bottom: 0.2rem;
+  font-size: 0.7rem;
+}
 .pedigree-center:has(.pedigree-partners) {
   min-width: calc(3 * var(--pedigree-card-width) + 2 * var(--pedigree-gap));
 }
