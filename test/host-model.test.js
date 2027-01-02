@@ -155,6 +155,16 @@ test("local family roster uses no guest accounts, batch children and stable RSVP
   const before = await f.request("/api/personal", { cookie: h.cookie });
   const profile = before.body.profile,
     parent = profile.members.find((m) => m.owner);
+  const missingSex = await f.request("/api/personal/family", {
+    method: "PUT",
+    cookie: h.cookie,
+    version: profile.version,
+    data: {
+      ...profile,
+      members: [...profile.members, { first: "Riley", parent: parent.id }],
+    },
+  });
+  assert.equal(missingSex.status, 400);
   const saved = await f.request("/api/personal/family", {
     method: "PUT",
     cookie: h.cookie,
@@ -165,13 +175,19 @@ test("local family roster uses no guest accounts, batch children and stable RSVP
         ...profile.members,
         {
           first: "Riley",
+          sex: "female",
           last: "Discard",
           phone: "+15005550123",
           parent: parent.id,
           suffix: "Jr",
           sharedAddress: "physical",
         },
-        { first: "Sam", parent: parent.id, sharedAddress: "physical" },
+        {
+          first: "Sam",
+          sex: "male",
+          parent: parent.id,
+          sharedAddress: "physical",
+        },
       ],
     },
   });
@@ -388,6 +404,12 @@ test("Independent contacts can be matched without sharing records or Household I
     directory.people.filter(({ name }) => name === "Casey Example").length,
     1,
   );
+  const missingSex = await f.request(path, {
+    method: "POST",
+    cookie: b.cookie,
+    data: { first: owner.key, second: contact.key, relation: "Sibling" },
+  });
+  assert.equal(missingSex.status, 400);
   const relationship = await f.request(path, {
     method: "POST",
     cookie: b.cookie,
@@ -396,6 +418,7 @@ test("Independent contacts can be matched without sharing records or Household I
       second: contact.key,
       relation: "Sibling",
       reciprocal: "Sibling",
+      secondSex: "male",
     },
   });
   assert.equal(relationship.status, 200);

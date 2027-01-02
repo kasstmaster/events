@@ -420,7 +420,25 @@ try {
   await familyHistory
     .getByRole("button", { name: "Alpha", exact: true })
     .click();
-  await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
+  await p
+    .getByRole("heading", { name: "Alpha", exact: true, level: 1 })
+    .waitFor();
+  const familyGroup = familyHistory.locator(".family-history-details");
+  await familyGroup
+    .getByRole("heading", { name: "Alpha", exact: true })
+    .waitFor();
+  await familyGroup
+    .locator('[data-action="family-history-person"]')
+    .first()
+    .waitFor();
+  const biography = familyGroup
+    .locator("details")
+    .filter({ hasText: "Family biography" });
+  assert.equal(await biography.evaluate((details) => details.open), false);
+  await biography.locator("summary").click();
+  assert.equal(await biography.evaluate((details) => details.open), true);
+  await biography.locator("summary").click();
+  assert.equal(await biography.evaluate((details) => details.open), false);
   assert.equal(
     await familyHistory.getByText("Registered host household").count(),
     0,

@@ -774,6 +774,9 @@ try {
           .click();
         const childForm = family.locator('form[data-form="personal-family"]');
         await childForm.getByLabel("First name", { exact: true }).fill("Jamie");
+        await childForm
+          .getByLabel("Sex", { exact: true })
+          .selectOption("female");
         assert.equal(
           await childForm
             .getByLabel("Family relationship", { exact: true })
@@ -2288,14 +2291,24 @@ try {
       (name) => name === "Choose a person" || name.endsWith(" · My Household"),
     ),
   );
-  await pickPerson("First person", "My Household");
+  await linkForm
+    .locator('[data-family-search-results="first"]')
+    .getByRole("button", {
+      name: / · My Household$/,
+    })
+    .first()
+    .click();
+  assert.notEqual(
+    await linkForm.getByLabel("First person", { exact: true }).inputValue(),
+    "",
+  );
   await pickPerson("Second person", "Synthetic Household");
   await linkForm
     .getByLabel("Relationship to second person", { exact: true })
-    .selectOption("Sister");
+    .selectOption("Spouse");
   await linkForm
     .getByLabel("Second person’s relationship to first · optional")
-    .selectOption("Brother");
+    .selectOption("Spouse");
   await linkForm
     .getByRole("button", { name: "Save relationship", exact: true })
     .click();
@@ -2320,10 +2333,30 @@ try {
   await history
     .getByRole("button", { name: "My Household", exact: true })
     .click();
-  await history.getByText(/Sister of/).waitFor();
+  await history
+    .getByRole("button", { name: "My Household", exact: true })
+    .click();
+  await history.getByText(/Spouse of/).waitFor();
+  await adminPage
+    .getByRole("button", { name: "View family tree", exact: true })
+    .click();
+  await history
+    .getByRole("heading", { name: "Spouse or partner", exact: true })
+    .waitFor();
+  await history
+    .locator("details[data-family-tree-path] summary")
+    .first()
+    .click();
+  await history
+    .locator(
+      "details[data-family-tree-path][open] [data-family-tree-branches][data-loaded]",
+    )
+    .waitFor();
   const historyBack = adminPage
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });
+  await historyBack.click();
+  await historyBack.click();
   await historyBack.click();
   await history
     .getByRole("button", { name: "My Household", exact: true })

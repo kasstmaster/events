@@ -1,3 +1,4 @@
+import { familySex } from "./family-relationships.js";
 import { householdDeletionStarted } from "./store-access.js";
 import { sha256Hex } from "./digests.js";
 import { trackFamilyAddress } from "./family-history.js";
@@ -811,6 +812,7 @@ export function savePersonalProfile(store, session, input, expected) {
           session.role === "host"
             ? text(p.relationship ?? old?.relationship ?? "", 40)
             : old?.relationship || "",
+        sex: session.role === "host" ? familySex(p.sex ?? old?.sex) : old?.sex,
         phone: p.parent ? "" : addressBookPhone(p.phone || ""),
         parent: text(p.parent || "", 100),
       };

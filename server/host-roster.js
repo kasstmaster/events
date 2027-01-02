@@ -1,3 +1,4 @@
+import { familySex } from "./family-relationships.js";
 import { familyOwner } from "./store-access.js";
 import { trackFamilyAddress } from "./family-history.js";
 import { id, text, fail } from "./model.js";
@@ -39,6 +40,7 @@ export function ensureHostRoster(store, household) {
       archived: !!m.archived,
       sharedAddress: "physical",
       relationship: m.relationship || "",
+      sex: m.sex || "",
       owner: m.identity === link?.identity,
     };
   });
@@ -141,6 +143,7 @@ export function saveHostRoster(store, session, input, version) {
         last: parent ? "" : text(value.last || "", 80),
         suffix: text(value.suffix || "", 30),
         relationship: text(value.relationship ?? old?.relationship ?? "", 40),
+        sex: familySex(value.sex ?? old?.sex, !old),
         phone: parent ? "" : addressBookPhone(value.phone || ""),
         parent,
         sharedAddress,
