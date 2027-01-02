@@ -429,6 +429,16 @@ test("Independent contacts can be matched without sharing records or Household I
       .find(({ name }) => name === "Beta")
       .connections.some(({ relative }) => relative === "Casey Example"),
   );
+  const contactHousehold = recorded.find(
+    ({ surname }) => surname === "Example",
+  );
+  assert.ok(
+    contactHousehold.members.some(({ name }) => name === "Casey Example"),
+  );
+  const unlinked = await f.guest(b, { first: "Unrelated", last: "Neighbor" });
+  assert.ok(unlinked.id);
+  const withUnlinked = (await f.request(history, { cookie: b.cookie })).body;
+  assert.ok(!withUnlinked.some(({ surname }) => surname === "Neighbor"));
   const other = (await f.request(history, { cookie: a.cookie })).body;
   assert.equal(
     other.some(({ name }) => name === "Beta"),
