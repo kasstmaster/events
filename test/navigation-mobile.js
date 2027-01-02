@@ -423,15 +423,15 @@ try {
   await p
     .getByRole("heading", { name: "Alpha", exact: true, level: 1 })
     .waitFor();
-  const household = familyHistory.locator(".family-history-details");
-  await household
+  const familyGroup = familyHistory.locator(".family-history-details");
+  await familyGroup
     .getByRole("heading", { name: "Alpha", exact: true })
     .waitFor();
-  await household
+  await familyGroup
     .locator('[data-action="family-history-person"]')
     .first()
     .waitFor();
-  const biography = household
+  const biography = familyGroup
     .locator("details")
     .filter({ hasText: "Family biography" });
   assert.equal(await biography.evaluate((details) => details.open), false);
