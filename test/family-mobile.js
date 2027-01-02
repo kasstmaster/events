@@ -151,6 +151,7 @@ try {
   await click(owner.page, "Add child");
   const rosterForm = owner.page.locator('form[data-form="personal-family"]');
   await rosterForm.locator('[name="profileFirst"]').last().fill("Child");
+  await rosterForm.locator('[name="profileSex"]').last().selectOption("female");
   await rosterForm.getByRole("button", { name: "Save", exact: true }).click();
   await owner.page
     .getByText("Household information saved.", { exact: true })

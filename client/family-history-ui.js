@@ -40,76 +40,172 @@ export function familyHistoryUI({
       : "";
   }
 
-  function connectionRows(connections = []) {
-    const people = new Map();
-    for (const {
-      personIndex,
-      name,
-      relationship,
-      relative,
-      household,
-    } of connections) {
-      const key = personIndex ?? name;
-      if (!people.has(key)) people.set(key, [escape(name)]);
-      people
-        .get(key)
-        .push(
-          ui`${escape(relationship)} ${C("of")} ${escape(relative)} (${escape(household)})`,
+  const directGroups = [
+    ["Parents", ["child", "stepChild"]],
+    ["Spouse or partner", ["spouse", "partner"]],
+    ["Children", ["parent", "stepParent"]],
+  ];
+  const isDirect = (link) =>
+    directGroups.some(([, types]) => types.includes(link.relationshipType));
+  function relativesOf(personID) {
+    return state.familyHistory.entries.flatMap(({ connections }) =>
+      (connections || []).filter((link) => link.personID === personID),
+    );
+  }
+  function directRelatives(personID) {
+    return relativesOf(personID).filter(isDirect);
+  }
+  function extendedRelatives(personID) {
+    const relatives = relativesOf(personID).filter((link) => !isDirect(link));
+    return relatives.length
+      ? ui`<details class="browse-list-intro"><summary>${C("Extended family")}</summary><ul class="browse-rows">${relatives
+          .map(
+            ({ relationship, relativeID, relativeName }) =>
+              ui`<li class="browse-list-intro">${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}</li>`,
+          )
+          .join("")}</ul></details>`
+      : "";
+  }
+  function personLink(id, name) {
+    return ui`<a href="#family-person-${id}" data-action="family-history-person" data-id="${id}">${escape(name)}</a>`;
+  }
+  function treeBranches(path) {
+    const links = directRelatives(path.at(-1));
+    return directGroups
+      .map(([group, types]) => {
+        const branches = links.filter((link) =>
+          types.includes(link.relationshipType),
         );
-    }
-    return [...people.values()].map((parts) => ({ title: parts.join(" · ") }));
+        return branches.length
+          ? ui`<h3>${C(group)}</h3><ul class="browse-rows">${branches
+              .map(({ relativeID, relativeName }) => {
+                const name = personLink(relativeID, relativeName);
+                return ui`<li class="browse-list-intro">${
+                  path.includes(relativeID)
+                    ? name
+                    : ui`<details data-family-tree-path="${escape(JSON.stringify([...path, relativeID]))}"><summary>${escape(relativeName)}</summary>${name}<div data-family-tree-branches></div></details>`
+                }</li>`;
+              })
+              .join("")}</ul>`
+          : "";
+      })
+      .join("");
+  }
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      const branch = event.target;
+      if (!branch.matches?.("details[data-family-tree-path][open]")) return;
+      const content = branch.querySelector("[data-family-tree-branches]");
+      if (content.dataset.loaded) return;
+      content.dataset.loaded = "true";
+      content.innerHTML =
+        treeBranches(JSON.parse(branch.dataset.familyTreePath)) ||
+        ui`<p>${C("No direct family connections recorded.")}</p>`;
+    },
+    true,
+  );
+
+  function householdDetails({ members, content, live }, showBiography = false) {
+    return ui`${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
+      ${historyGroup(
+        "Family members",
+        members.map(({ name, historyName, personID }) => ({
+          title: escape(historyName || name),
+          action: personID === undefined ? undefined : "family-history-person",
+          id: String(personID),
+        })),
+      )}
+      <details class="browse-list-intro" ${showBiography ? "open" : ""}>
+        <summary>${C("Family biography")}</summary>
+        <div class="event-additional-content">${renderInformation(content) || ui`<p>${C("No biography recorded.")}</p>`}</div>
+      </details>`;
   }
 
   function page() {
-    const { entries, selected } = state.familyHistory;
-    const household = selected === null ? null : entries[selected];
-    if (household) {
-      const { name, live, content, addresses, members, events, connections } =
-        household;
-      return browseInformationPage(
-        escape(name),
-        ui`
-          <section class="family-history-details">
-          <div class="browse-list-intro">
-            ${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
-            <div class="event-additional-content">${renderInformation(content)}</div>
-          </div>
-          ${historyGroup(
-            "Address history",
-            addresses.map(({ address, movedIn }) => ({
-              title: escape(address),
-              meta: escape(movedIn || ""),
-            })),
-          )}
-          ${historyGroup(
-            "Family members",
-            members.map(({ name, relationship }) => ({
-              title: escape(name),
-              meta: escape(relationship || ""),
-            })),
-          )}
-          ${historyGroup("Family connections", connectionRows(connections))}
-          ${historyGroup(
-            "Past events",
-            events.map(({ title, date, address }) => ({
-              title: escape(title),
-              meta: [date, address].filter(Boolean).map(escape).join(" · "),
-            })),
-          )}
-          </section>
-      `,
+    const { entries, group, selected, person, tree } = state.familyHistory;
+    const household = entries[selected];
+    if (person != null) {
+      const family = entries.find(({ members }) =>
+        members.some((member) => member.personID === person),
       );
+      const member = family?.members.find(
+        ({ personID }) => personID === person,
+      );
+      const link = entries
+        .flatMap(({ connections }) => connections || [])
+        .find(({ relativeID }) => relativeID === person);
+      const name = member?.historyName || link?.relativeName;
+      if (name) {
+        const relatives = [...directGroups]
+          .reverse()
+          .flatMap(([, types]) =>
+            directRelatives(person).filter(({ relationshipType }) =>
+              types.includes(relationshipType),
+            ),
+          );
+        return browseInformationPage(
+          escape(name),
+          ui`
+          <section class="family-history-details">
+          <div class="browse-list-intro">${
+            tree
+              ? treeBranches([person]) ||
+                ui`<p>${C("No direct family connections recorded.")}</p>`
+              : relatives.length
+                ? ui`<p><strong>${escape(name)}</strong> · ${relatives.map(({ relationship, relativeID, relativeName }) => ui`${escape(relationship)} ${C("of")} ${personLink(relativeID, relativeName)}`).join(" · ")}</p>`
+                : ui`<p>${C("No direct family connections recorded.")}</p>`
+          }</div>
+          ${tree ? extendedRelatives(person) : ""}
+          ${family ? ui`<div class="browse-list-intro">${button("family-history-household", H("Family biography"), `data-id="${entries.indexOf(family)}"`)}</div>` : ""}
+          </section>`,
+          button(
+            "family-history-tree",
+            H(tree ? "Show list" : "View family tree"),
+          ),
+        );
+      }
+    }
+    if (household) {
+      return browseInformationPage(
+        escape(household.name),
+        ui`
+        <section class="family-history-details">${householdDetails(household, true)}</section>`,
+      );
+    }
+    const surnameOf = (entry) => entry.surname || entry.name;
+    if (group) {
+      return browseInformationPage(
+        escape(group),
+        entries
+          .filter(
+            (entry) => surnameOf(entry).toLowerCase() === group.toLowerCase(),
+          )
+          .map(
+            (entry) => ui`<section class="family-history-details">
+            <h2 class="browse-category">${escape(entry.name)}</h2>
+            ${householdDetails(entry)}
+          </section>`,
+          )
+          .join(""),
+      );
+    }
+    const surnames = new Map();
+    for (const entry of entries) {
+      const surname = surnameOf(entry);
+      if (!surnames.has(surname.toLowerCase()))
+        surnames.set(surname.toLowerCase(), surname);
     }
     return browseInformationPage(
       C("Family History"),
-      entries.length
-        ? ui`<ul class="browse-rows">${entries
-            .map(({ name, live }, index) =>
+      surnames.size
+        ? ui`<ul class="browse-rows">${[...surnames.values()]
+            .sort((a, b) => a.localeCompare(b))
+            .map((name) =>
               row({
                 title: escape(name),
-                meta: live ? "" : C("Archived household"),
-                action: "family-history-household",
-                id: String(index),
+                action: "family-history-group",
+                id: escape(name),
                 symbol: "home",
               }),
             )
@@ -117,6 +213,17 @@ export function familyHistoryUI({
         : ui`<p class="connection">${C("No households have been registered yet.")}</p>`,
     );
   }
+  const sexPicker = (person, label) =>
+    select(
+      H(label),
+      person + "Sex",
+      [
+        ["", C("Choose sex")],
+        ["male", C("Male")],
+        ["female", C("Female")],
+      ],
+      "",
+    );
   function showConnections(existing) {
     editing = existing;
     const people = [
@@ -132,11 +239,15 @@ export function familyHistoryUI({
       C("Connect family members"),
       ui`<p>${C("Choose a relative and describe how the two people are related. Choose No relationship to suppress a suggestion, or choose a different label to correct it.")}</p>
       <label>${C("Search for first person")}<input type="search" data-family-person-search="first" autocomplete="off"></label>
+      <div data-family-search-results="first" aria-live="polite" hidden></div>
       ${select(H("First person"), "first", people, existing?.first || "", "required")}
-      ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relation || "", "required")}
+      <div data-family-sex="first" hidden>${sexPicker("first", "Sex of first person")}</div>
+      ${select(H("Relationship to second person"), "relation", [["", C("Choose a relationship")], ...labels], existing?.relationOption || "", "required")}
       <label>${C("Search for second person")}<input type="search" data-family-person-search="second" autocomplete="off"></label>
+      <div data-family-search-results="second" aria-live="polite" hidden></div>
       ${select(H("Second person"), "second", people, existing?.second || "", "required")}
-      ${select(H("Second person’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocal || "")}
+      <div data-family-sex="second" hidden>${sexPicker("second", "Sex of second person")}</div>
+      ${select(H("Second person’s relationship to first · optional"), "reciprocal", [["", C("Choose automatically")], ...labels], existing?.reciprocalOption || "")}
       <h3>${C("Saved connections")}</h3>
       <ul class="browse-rows">${directory.connections
         .map((link) =>
@@ -174,21 +285,73 @@ export function familyHistoryUI({
     for (const input of form.querySelectorAll("[data-family-person-search]")) {
       const picker = form.elements[input.dataset.familyPersonSearch];
       const options = [...picker.options];
+      const results = form.querySelector(
+        `[data-family-search-results="${picker.name}"]`,
+      );
       const filter = () => {
         const query = input.value.trim().toLocaleLowerCase();
         const selected = picker.value;
+        const matches = options.filter(
+          (option) =>
+            option.value &&
+            option.textContent.toLocaleLowerCase().includes(query),
+        );
+        const visible = new Set(matches);
         picker.replaceChildren(
           ...options.filter(
             (option) =>
-              !option.value ||
-              option.value === selected ||
-              option.textContent.toLocaleLowerCase().includes(query),
+              !option.value || option.value === selected || visible.has(option),
           ),
         );
         picker.value = selected;
+        results.hidden = !query;
+        results.replaceChildren();
+        if (!query) return;
+        if (!matches.length) {
+          results.textContent = C("No matching people.");
+          return;
+        }
+        const list = document.createElement("ul");
+        list.className = "browse-rows";
+        for (const option of matches.slice(0, 10)) {
+          const item = document.createElement("li");
+          item.className = "browse-list-intro";
+          const result = document.createElement("button");
+          result.type = "button";
+          result.className = "quiet";
+          result.textContent = option.textContent;
+          result.addEventListener("click", () => {
+            picker.value = option.value;
+            input.value = "";
+            picker.focus();
+            filter();
+            picker.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          item.append(result);
+          list.append(item);
+        }
+        results.append(list);
       };
       input.addEventListener("input", filter);
       picker.addEventListener("change", filter);
+      const section = form.querySelector(`[data-family-sex="${picker.name}"]`);
+      const sex = section.querySelector("select");
+      const updateSex = () => {
+        const required =
+          form.elements.relation.value !== "No relationship" &&
+          directory.people.some(
+            ({ key, needsSex }) => key === picker.value && needsSex,
+          );
+        section.hidden = !required;
+        sex.disabled = !required;
+        sex.required = required;
+      };
+      picker.addEventListener("change", () => {
+        sex.value = "";
+        updateSex();
+      });
+      form.elements.relation.addEventListener("change", updateSex);
+      updateSex();
     }
   }
   return {
@@ -218,13 +381,33 @@ export function familyHistoryUI({
     },
     async action(action, key) {
       if (action === "family-history-open") await showHistory();
-      else if (action === "family-history-household") {
-        if (
-          state.view !== "family-history" ||
-          !state.familyHistory?.entries[key]
-        )
+      else if (
+        [
+          "family-history-group",
+          "family-history-household",
+          "family-history-person",
+          "family-history-tree",
+        ].includes(action)
+      ) {
+        if (state.view !== "family-history" || !state.familyHistory)
           return true;
-        state.familyHistory = { ...state.familyHistory, selected: Number(key) };
+        const current = state.familyHistory;
+        const changes = {
+          "family-history-group": {
+            group: key,
+            selected: null,
+            person: null,
+            tree: false,
+          },
+          "family-history-household": {
+            selected: Number(key),
+            person: null,
+            tree: false,
+          },
+          "family-history-person": { person: Number(key), tree: false },
+          "family-history-tree": { tree: !current.tree },
+        };
+        state.familyHistory = { ...current, ...changes[action] };
         render();
         window.scrollTo(0, 0);
       } else if (action === "family-member-photo") {
