@@ -313,34 +313,35 @@ export function deriveFamilyConnections(participants, explicit) {
     group(children, parent, child);
     group(parents, child, parent);
   };
+  const record = (key, other, relationship) => {
+    if (!links.has(key)) links.set(key, new Map());
+    if (!links.get(key).has(other)) links.get(key).set(other, relationship);
+  };
+  const connectionLabel = (key, type, label, adoptive) => {
+    const hasRecordedSex = sexIndex(participants.get(key)?.sex) !== undefined;
+    if (adoptive && (type === "parent" || type === "child")) {
+      if (
+        !hasRecordedSex &&
+        label &&
+        label !== "Adoptive parent" &&
+        label !== "Adoptive child"
+      )
+        return label;
+      return "Adoptive " + describe(key, type).toLowerCase();
+    }
+    if (label && (!hasRecordedSex || !genderedLabels[type])) return label;
+    return describe(key, type);
+  };
   const relate = (first, second, type, label, reciprocal) => {
     if (type === "none" || !allows(first, second, type)) return;
-    const otherType = inverse[type] || type;
-    const record = (key, other, relationship) => {
-      if (!links.has(key)) links.set(key, new Map());
-      if (!links.get(key).has(other)) links.get(key).set(other, relationship);
-    };
-    const named = (key, relationType, explicitLabel) => {
-      const sex = sexIndex(participants.get(key)?.sex);
-      const adoptive = [label, reciprocal].some((value) =>
-        value?.startsWith("Adoptive "),
-      );
-      if (adoptive && ["parent", "child"].includes(relationType)) {
-        if (
-          sex === undefined &&
-          explicitLabel &&
-          !["Adoptive parent", "Adoptive child"].includes(explicitLabel)
-        )
-          return explicitLabel;
-        return "Adoptive " + describe(key, relationType).toLowerCase();
-      }
-      return (sex === undefined || !genderedLabels[relationType]) &&
-        explicitLabel
-        ? explicitLabel
-        : describe(key, relationType);
-    };
-    record(first, second, named(first, type, label));
-    record(second, first, named(second, otherType, reciprocal));
+    const adoptive =
+      label?.startsWith("Adoptive ") || reciprocal?.startsWith("Adoptive ");
+    record(first, second, connectionLabel(first, type, label, adoptive));
+    record(
+      second,
+      first,
+      connectionLabel(second, inverse[type] || type, reciprocal, adoptive),
+    );
   };
   for (const connection of explicit) {
     const { first, second, relation, reciprocal } = connection;
@@ -451,10 +452,43 @@ export function deriveFamilyConnections(participants, explicit) {
       relate(parent, child, "parent");
       for (const sibling of descendants)
         if (allows(child, sibling, "sibling")) group(siblings, child, sibling);
-      for (const grandchild of children.get(child) || [])
-        relate(parent, grandchild, "grandparent");
     }
   }
+  const lines = new Map();
+  function descendantLine(root) {
+    if (lines.has(root)) return lines.get(root);
+    const distances = new Map([[root, 0]]);
+    const queue = [root];
+    for (const person of queue)
+      for (const child of children.get(person) || []) {
+        if (distances.has(child)) continue;
+        distances.set(child, distances.get(person) + 1);
+        queue.push(child);
+      }
+    lines.set(root, distances);
+    return distances;
+  }
+  const great = (generations) => {
+    if (generations === 1) return "Great-";
+    if (generations === 2) return "Great-great-";
+    return `${generations}× great-`;
+  };
+  for (const ancestor of children.keys())
+    for (const [descendant, distance] of descendantLine(ancestor)) {
+      if (distance < 2) continue;
+      if (distance === 2) {
+        relate(ancestor, descendant, "grandparent");
+        continue;
+      }
+      const prefix = great(distance - 2);
+      relate(
+        ancestor,
+        descendant,
+        "extendedAncestor",
+        prefix + describe(ancestor, "grandparent").toLowerCase(),
+        prefix + describe(descendant, "grandchild").toLowerCase(),
+      );
+    }
   for (const [first, relatives] of siblings)
     for (const second of relatives) {
       if (!allows(first, second, "sibling")) continue;
@@ -474,40 +508,6 @@ export function deriveFamilyConnections(participants, explicit) {
           if (allows(child, nieceOrNephew, "cousin"))
             group(cousins, child, nieceOrNephew);
       }
-  const lines = new Map();
-  function descendantLine(root) {
-    if (lines.has(root)) return lines.get(root);
-    const distances = new Map([[root, 0]]);
-    const queue = [root];
-    for (const person of queue)
-      for (const child of children.get(person) || []) {
-        if (distances.has(child)) continue;
-        distances.set(child, distances.get(person) + 1);
-        queue.push(child);
-      }
-    lines.set(root, distances);
-    return distances;
-  }
-  const great = (distance) =>
-    distance <= 2
-      ? ""
-      : distance === 3
-        ? "Great-"
-        : distance === 4
-          ? "Great-great-"
-          : `${distance - 2}× great-`;
-  for (const ancestor of children.keys())
-    for (const [descendant, distance] of descendantLine(ancestor))
-      if (distance > 2) {
-        const prefix = great(distance);
-        relate(
-          ancestor,
-          descendant,
-          "extendedAncestor",
-          prefix + describe(ancestor, "grandparent").toLowerCase(),
-          prefix + describe(descendant, "grandchild").toLowerCase(),
-        );
-      }
   for (const [person, partners] of spouses)
     for (const partner of partners) {
       for (const parent of parents.get(partner) || [])
@@ -521,7 +521,7 @@ export function deriveFamilyConnections(participants, explicit) {
       if (!allows(person, sibling, "sibling")) continue;
       for (const [descendant, distance] of descendantLine(sibling)) {
         if (distance < 2) continue;
-        const prefix = great(distance + 1);
+        const prefix = great(distance - 1);
         relate(
           person,
           descendant,
@@ -532,30 +532,41 @@ export function deriveFamilyConnections(participants, explicit) {
       }
     }
   const inferredCousins = new Map();
-  function cousinPair(first, second, degree, removed, inLaw = false) {
+  const unorderedKey = (first, second) =>
+    first < second ? pairKey(first, second) : pairKey(second, first);
+  const rank = ({ degree, removed, inLaw }) =>
+    (degree + removed) * 2 + Number(inLaw);
+  function cousinPair(first, second, degree, removed, inLaw) {
     if (first === second) return;
-    const key = pairKey(...[first, second].sort());
+    const key = unorderedKey(first, second);
     const next = { first, second, degree, removed, inLaw };
     const old = inferredCousins.get(key);
-    const rank = ({ degree, removed, inLaw }) =>
-      (degree + removed) * 2 + Number(inLaw);
     if (!old || rank(next) < rank(old)) inferredCousins.set(key, next);
   }
+
+  // Walk each recorded cousin bridge once. Descendant distances determine
+  // the cousin degree and separation, while spouse links add in-law pairs.
+  const bridges = new Set();
   for (const [first, relatives] of cousins)
     for (const second of relatives) {
-      if (!allows(first, second, "cousin")) continue;
+      const bridge = unorderedKey(first, second);
+      if (bridges.has(bridge) || !allows(first, second, "cousin")) continue;
+      bridges.add(bridge);
       for (const [relativeA, depthA] of descendantLine(first))
         for (const [relativeB, depthB] of descendantLine(second)) {
           const degree = Math.min(depthA, depthB) + 1;
           const removed = Math.abs(depthA - depthB);
-          cousinPair(relativeA, relativeB, degree, removed);
-          for (const spouse of spouses.get(relativeA) || []) {
-            cousinPair(spouse, relativeB, degree, removed, true);
-            for (const otherSpouse of spouses.get(relativeB) || [])
-              cousinPair(spouse, otherSpouse, degree, removed, true);
-          }
-          for (const spouse of spouses.get(relativeB) || [])
-            cousinPair(relativeA, spouse, degree, removed, true);
+          const branchA = [relativeA, ...(spouses.get(relativeA) || [])];
+          const branchB = [relativeB, ...(spouses.get(relativeB) || [])];
+          for (const personA of branchA)
+            for (const personB of branchB)
+              cousinPair(
+                personA,
+                personB,
+                degree,
+                removed,
+                personA !== relativeA || personB !== relativeB,
+              );
         }
     }
   const ordinal = (n) =>
