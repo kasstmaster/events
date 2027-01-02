@@ -2336,9 +2336,6 @@ try {
   await history
     .getByRole("button", { name: "My Household", exact: true })
     .click();
-  await history
-    .getByRole("button", { name: "My Household", exact: true })
-    .click();
   await history.getByText(/Spouse of/).waitFor();
   await adminPage
     .getByRole("button", { name: "View family tree", exact: true })
@@ -2358,7 +2355,6 @@ try {
   const historyBack = adminPage
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });
-  await historyBack.click();
   await historyBack.click();
   await historyBack.click();
   await historyBack.click();

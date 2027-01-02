@@ -106,6 +106,22 @@ export function familyHistoryUI({
     true,
   );
 
+  function householdDetails({ members, content, live }, showBiography = false) {
+    return ui`${live ? "" : ui`<p class="small muted">${C("Archived household")}</p>`}
+      ${historyGroup(
+        "Family members",
+        members.map(({ name, historyName, personID }) => ({
+          title: escape(historyName || name),
+          action: personID === undefined ? undefined : "family-history-person",
+          id: String(personID),
+        })),
+      )}
+      <details class="browse-list-intro" ${showBiography ? "open" : ""}>
+        <summary>${C("Family biography")}</summary>
+        <div class="event-additional-content">${renderInformation(content) || ui`<p>${C("No biography recorded.")}</p>`}</div>
+      </details>`;
+  }
+
   function page() {
     const { entries, group, selected, person, tree } = state.familyHistory;
     const household = entries[selected];
@@ -151,42 +167,27 @@ export function familyHistoryUI({
       }
     }
     if (household) {
-      const { name, content, members } = household;
       return browseInformationPage(
-        escape(name),
+        escape(household.name),
         ui`
-        <section class="family-history-details">
-          <h2 class="browse-category">${C("Biography")}</h2>
-          <div class="browse-list-intro event-additional-content">${renderInformation(content) || ui`<p>${C("No biography recorded.")}</p>`}</div>
-          ${historyGroup(
-            "Family members",
-            members.map(({ name, historyName, personID }) => ({
-              title: escape(historyName || name),
-              action:
-                personID === undefined ? undefined : "family-history-person",
-              id: String(personID),
-            })),
-          )}
-        </section>`,
+        <section class="family-history-details">${householdDetails(household, true)}</section>`,
       );
     }
     const surnameOf = (entry) => entry.surname || entry.name;
     if (group) {
       return browseInformationPage(
         escape(group),
-        ui`<ul class="browse-rows">${entries
-          .map((entry, index) =>
-            surnameOf(entry).toLowerCase() === group.toLowerCase()
-              ? row({
-                  title: escape(entry.name),
-                  meta: entry.live ? "" : C("Archived household"),
-                  action: "family-history-household",
-                  id: String(index),
-                  symbol: "home",
-                })
-              : "",
+        entries
+          .filter(
+            (entry) => surnameOf(entry).toLowerCase() === group.toLowerCase(),
           )
-          .join("")}</ul>`,
+          .map(
+            (entry) => ui`<section class="family-history-details">
+            <h2 class="browse-category">${escape(entry.name)}</h2>
+            ${householdDetails(entry)}
+          </section>`,
+          )
+          .join(""),
       );
     }
     const surnames = new Map();

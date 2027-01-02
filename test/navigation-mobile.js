@@ -421,13 +421,19 @@ try {
     .getByRole("button", { name: "Alpha", exact: true })
     .click();
   await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
-  await familyHistory
-    .getByRole("button", { name: "Alpha", exact: true })
-    .click();
-  await familyHistory
-    .getByRole("heading", { name: "Biography", exact: true })
+  const household = familyHistory.locator(".family-history-details");
+  await household
+    .getByRole("heading", { name: "Alpha", exact: true })
     .waitFor();
-  await back.click();
+  await household.getByRole("button", { name: "Alpha", exact: true }).waitFor();
+  const biography = household
+    .locator("details")
+    .filter({ hasText: "Family biography" });
+  assert.equal(await biography.evaluate((details) => details.open), false);
+  await biography.locator("summary").click();
+  assert.equal(await biography.evaluate((details) => details.open), true);
+  await biography.locator("summary").click();
+  assert.equal(await biography.evaluate((details) => details.open), false);
   assert.equal(
     await familyHistory.getByText("Registered host household").count(),
     0,
