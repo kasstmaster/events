@@ -427,12 +427,16 @@ try {
   await familyGroup
     .getByRole("heading", { name: "Alpha", exact: true })
     .waitFor();
-  await familyGroup
-    .locator('[data-action="family-history-person"]')
-    .first()
-    .waitFor();
+  const member = familyGroup
+    .locator("details[data-family-history-member]")
+    .first();
+  await member.locator("summary").click();
+  await member.locator("[data-family-member-details][data-loaded]").waitFor();
+  assert.equal(await member.evaluate((details) => details.open), true);
+  await member.locator("summary").first().click();
+  assert.equal(await member.evaluate((details) => details.open), false);
   const biography = familyGroup
-    .locator("details")
+    .locator(":scope > details")
     .filter({ hasText: "Family biography" });
   assert.equal(await biography.evaluate((details) => details.open), false);
   await biography.locator("summary").click();
