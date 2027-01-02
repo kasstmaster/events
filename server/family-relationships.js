@@ -114,6 +114,22 @@ export function familySex(value, required = false) {
     return value || "";
   fail(400, "Choose Male or Female.");
 }
+const contactSexKind = "family-contact-sex";
+
+export const contactSex = (store, household, contact) =>
+  store.get(contactSexKind, contact, household)?.sex || "";
+
+export function saveContactSex(store, household, contact, value) {
+  if (value === undefined) return contactSex(store, household, contact);
+  const sex = familySex(value);
+  const record = store.get(contactSexKind, contact, household);
+  if (sex && sex !== record?.sex)
+    store.put(contactSexKind, contact, household, { sex }, record?.version);
+  else if (!sex && record)
+    store.remove(contactSexKind, contact, household, record.version);
+  return sex;
+}
+
 const sexIndex = (sex) =>
   sex === "female" ? 0 : sex === "male" ? 1 : undefined;
 const genderedLabels = {
@@ -258,9 +274,7 @@ export function updateFamilyConnection(store, participants, input, canEdit) {
       if (!person.contact || type === "none") continue;
       const sex = familySex(person.sex || value, true);
       if (person.sex) continue;
-      store.put("family-contact-sex", person.contactID, person.householdID, {
-        sex,
-      });
+      saveContactSex(store, person.householdID, person.contactID, sex);
       person.sex = sex;
     }
     store.put(

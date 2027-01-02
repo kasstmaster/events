@@ -1,5 +1,5 @@
 import { ui, C, H, formError, checkbox } from "./ui-runtime.js";
-import { topbar, editorActions } from "./browse-ui.js";
+import { topbar, editorActions, sexField } from "./browse-ui.js";
 export function recipientManagementUI({
   state,
   api,
@@ -21,7 +21,7 @@ export function recipientManagementUI({
     ...(state.data.deceasedContacts || []),
   ];
   const childRow = (child = {}) =>
-    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${checkbox(C("Deceased"), "childDeceased", { checked: child.deceased })}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
+    ui`<fieldset data-contact-child="${escape(child.id || "")}" data-version="${child.version || 0}"><legend>Child</legend>${field(H("Name"), "childFirst", child.first || "", "text", 'required maxlength="80"')}${field(H("Suffix"), "childSuffix", child.suffix || "", "text", 'maxlength="30"')}${state.session.role === "host" ? sexField(select, "childSex", child.sex) : ""}${checkbox(C("Deceased"), "childDeceased", { checked: child.deceased })}${foodPreferenceFields(child.foodPreferences)}</fieldset>`;
   return {
     page() {
       if (state.view === "recipient-security")
@@ -86,14 +86,21 @@ export function recipientManagementUI({
         render();
       } else {
         const children = [...form.querySelectorAll("[data-contact-child]")].map(
-          (row) => ({
-            id: row.dataset.contactChild || undefined,
-            version: Number(row.dataset.version),
-            first: row.querySelector('[name="childFirst"]').value,
-            suffix: row.querySelector('[name="childSuffix"]').value,
-            foodPreferences: readFoodPreferences(row),
-            deceased: row.querySelector('[name="childDeceased"]').checked,
-          }),
+          (row) => {
+            const sex = row.querySelector('[name="childSex"]');
+            const initialSex =
+              [...(sex?.options || [])].find((option) => option.defaultSelected)
+                ?.value || "";
+            return {
+              id: row.dataset.contactChild || undefined,
+              version: Number(row.dataset.version),
+              first: row.querySelector('[name="childFirst"]').value,
+              suffix: row.querySelector('[name="childSuffix"]').value,
+              sex: sex && sex.value !== initialSex ? sex.value : undefined,
+              foodPreferences: readFoodPreferences(row),
+              deceased: row.querySelector('[name="childDeceased"]').checked,
+            };
+          },
         );
         await api("/api/host/contact-children", {
           method: "POST",

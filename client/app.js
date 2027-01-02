@@ -66,6 +66,7 @@ import {
   temporaryActions,
   editorToolbar,
   contactIdentityFields,
+  sexField,
   row,
   searchBox,
   ordered,
@@ -2322,7 +2323,7 @@ function guestEditor(guest = {}) {
     return;
   }
   state.editingGuest = guest;
-  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`${checkbox(C("+1 guest"), "plusOne", { checked: guest.plusOne })}` : ""}`;
+  const markup = ui`${contactIdentityFields(field, guest, { requireLast: !(state.hostOnly && guest.plusOne) })}${state.session.role === "host" ? sexField(select, "sex", guest.sex) : ""}${select(H("Adult or child"), "parent", [["", C("Adult")], ...state.data.guests.filter((g) => !g.parent && g.id !== guest.id).map((g) => [g.id, (state.hostOnly ? "Shared address · " : "") + fullName(g)])], guest.parent || "")}${guestAddresses.markup(guest)}${state.hostOnly ? ui`${checkbox(C("+1 guest"), "plusOne", { checked: guest.plusOne })}` : ""}`;
   render();
   const host = document.querySelector(
     `[data-contact-editor="${guest.id || "new"}"]`,
@@ -3927,6 +3928,10 @@ async function submit(form) {
         kind === "guest"
           ? {
               ...value,
+              sex:
+                form.elements.sex && (record.sex || "") !== value.sex
+                  ? value.sex
+                  : undefined,
               addressDraft,
               foodPreferences: readFoodPreferences(form),
               ...(form.elements.deceased

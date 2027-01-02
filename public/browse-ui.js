@@ -46,6 +46,24 @@ export function sorting(prefix, mode = "manual") {
     },
   ];
 }
+export function sexField(
+  select,
+  name,
+  value = "",
+  { label = "Sex", required = false } = {},
+) {
+  return select(
+    H(label),
+    name,
+    [
+      ["", C("Choose sex")],
+      ["male", C("Male")],
+      ["female", C("Female")],
+    ],
+    value,
+    required ? "required" : "",
+  );
+}
 export function contactIdentityFields(
   field,
   person,

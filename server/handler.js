@@ -1,3 +1,4 @@
+import { contactSex, saveContactSex } from "./family-relationships.js";
 import { deployment } from "./deployment-settings.js";
 import {
   householdHostname as hostnameForLabel,
@@ -1299,6 +1300,13 @@ export function createHandler({
           })),
         ];
       };
+      const withContactSex = (contact) =>
+        session.role === "host"
+          ? {
+              ...contact,
+              sex: contactSex(store, session.household, contact.id),
+            }
+          : contact;
       const hostWorkspace = (household, compact = false) => ({
         personal:
           session.role === "host"
@@ -1310,13 +1318,16 @@ export function createHandler({
           .list("guest", household)
           .filter((g) => !g.deceased)
           .map((g) =>
-            guestContact(store, g, household, undefined, replacement),
+            withContactSex(
+              guestContact(store, g, household, undefined, replacement),
+            ),
           ),
         ...(session.role === "host"
           ? {
               deceasedContacts: store
                 .list("guest", household)
-                .filter((guest) => guest.deceased),
+                .filter((guest) => guest.deceased)
+                .map(withContactSex),
             }
           : {}),
         hostFamily: hostFamilyMembers(store, household),
@@ -2829,6 +2840,11 @@ export function createHandler({
                 key ? version(req) : undefined,
               );
               if (kind === "guest") {
+                if (input.sex !== undefined) {
+                  if (session.role !== "host")
+                    fail(403, "Only the host can edit this field.");
+                  saveContactSex(store, household, saved.id, input.sex);
+                }
                 if (saved.deceased) {
                   store.run(
                     "DELETE FROM sessions WHERE household=? AND guest=?",
@@ -2886,7 +2902,11 @@ export function createHandler({
               }
               return saved;
             });
-            json(res, saved, key ? 200 : 201);
+            json(
+              res,
+              kind === "guest" ? withContactSex(saved) : saved,
+              key ? 200 : 201,
+            );
             return;
           }
           if (method === "DELETE" && key && !match[3]) {
@@ -2916,6 +2936,7 @@ export function createHandler({
               )
                 fail(409, "Unassign this address from guests first.");
               store.remove(kind, key, household, version(req));
+              if (kind === "guest") saveContactSex(store, household, key, "");
               if (kind === "guest")
                 store.run(
                   "DELETE FROM guest_access_links WHERE household=? AND guest=?",

@@ -498,7 +498,10 @@ test("recipient ID rotation revokes prior access and children batch changes are 
     cookie: f.a.cookie,
     data: {
       address: adult.address,
-      children: [{ first: "Riley", suffix: "Jr" }, { first: "Sam" }],
+      children: [
+        { first: "Riley", suffix: "Jr", sex: "female" },
+        { first: "Sam" },
+      ],
     },
   });
   assert.equal(saved.status, 200);
@@ -509,6 +512,11 @@ test("recipient ID rotation revokes prior access and children batch changes are 
     ),
   );
   const child = saved.body.children[0];
+  assert.equal(child.sex, "female");
+  const contacts = (await f.request("/api/host", { cookie: f.a.cookie })).body
+    .guests;
+  assert.equal(contacts.find(({ id }) => id === child.id).sex, "female");
+  assert.equal(f.store.get("guest", child.id, f.a.household.id).sex, undefined);
   const failed = await f.request("/api/host/contact-children", {
     method: "POST",
     cookie: f.a.cookie,
