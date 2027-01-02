@@ -1,5 +1,5 @@
 import { C, H, ui } from "/ui-runtime.js";
-import { browseInformationPage, row, tool } from "/browse-ui.js";
+import { browseInformationPage, row, sexField, tool } from "/browse-ui.js";
 import { renderInformation } from "/event-information.js";
 
 export function familyHistoryUI({
@@ -272,16 +272,7 @@ export function familyHistoryUI({
     );
   }
   const sexPicker = (person, label) =>
-    select(
-      H(label),
-      person + "Sex",
-      [
-        ["", C("Choose sex")],
-        ["male", C("Male")],
-        ["female", C("Female")],
-      ],
-      "",
-    );
+    sexField(select, person + "Sex", "", { label });
   function showConnections(existing) {
     editing = existing;
     const people = [

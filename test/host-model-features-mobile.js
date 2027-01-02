@@ -2159,12 +2159,17 @@ try {
       .locator('[data-action="edit-guest"][data-id="' + guest.id + '"]')
       .first()
       .click();
+    await page
+      .locator('form[data-form="guest"]')
+      .getByLabel("Sex", { exact: true })
+      .waitFor();
     await page.locator('[data-action="recipient-children"]').click();
     await page
       .locator('[name="childFirst"]')
       .first()
       .fill("Riley " + width);
     await page.locator('[name="childSuffix"]').first().fill("Jr.");
+    await page.locator('[name="childSex"]').first().selectOption("female");
     assert.equal(
       await page
         .locator('form[data-form="contact-children"] [name="last"]')

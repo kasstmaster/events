@@ -12,6 +12,7 @@ import {
   browseInformationPage,
   editorActions,
   contactIdentityFields,
+  sexField,
   addressBookHome,
   addressBookDescription,
 } from "./browse-ui.js";
@@ -37,17 +38,9 @@ export function personalTools({
   }
   const memberSex = (member, members) =>
     state.session.role === "host"
-      ? select(
-          H("Sex"),
-          "profileSex",
-          [
-            ["", C("Choose sex")],
-            ["male", C("Male")],
-            ["female", C("Female")],
-          ],
-          member.sex || "",
-          members.some(({ id }) => id === member.id) ? "" : "required",
-        )
+      ? sexField(select, "profileSex", member.sex, {
+          required: !members.some(({ id }) => id === member.id),
+        })
       : "";
   function memberRow(member, members = [], useAddressPicker = false) {
     if (state.hostOnly)
