@@ -420,7 +420,9 @@ try {
   await familyHistory
     .getByRole("button", { name: "Alpha", exact: true })
     .click();
-  await p.getByRole("heading", { name: "Alpha", exact: true }).waitFor();
+  await p
+    .getByRole("heading", { name: "Alpha", exact: true, level: 1 })
+    .waitFor();
   const household = familyHistory.locator(".family-history-details");
   await household
     .getByRole("heading", { name: "Alpha", exact: true })
