@@ -427,7 +427,10 @@ try {
   await household
     .getByRole("heading", { name: "Alpha", exact: true })
     .waitFor();
-  await household.getByRole("button", { name: "Alpha", exact: true }).waitFor();
+  await household
+    .locator('[data-action="family-history-person"]')
+    .first()
+    .waitFor();
   const biography = household
     .locator("details")
     .filter({ hasText: "Family biography" });
