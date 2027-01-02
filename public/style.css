@@ -4169,13 +4169,14 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
   padding-inline-start: var(--pedigree-gap);
 }
 
-.pedigree-partners h3 {
+body #app .pedigree-partners h3 {
   position: absolute;
   inset-inline: var(--pedigree-gap) 0;
   bottom: 100%;
   margin-bottom: 0.2rem;
   font-size: 0.65rem;
   white-space: nowrap;
+  font-family: system-ui, sans-serif;
 }
 .pedigree-center:has(.pedigree-partners) {
   min-width: calc(3 * var(--pedigree-card-width) + 2 * var(--pedigree-gap));
