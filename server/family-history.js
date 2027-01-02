@@ -2,6 +2,7 @@ import { familyOwner, householdDeletionStarted } from "./store-access.js";
 import { householdGroups } from "../public/address-system.js";
 import { fail, image, text } from "./model.js";
 import {
+  contactSex,
   deriveFamilyConnections,
   familyConnections,
   relationshipLabels,
@@ -190,7 +191,7 @@ function addPrivateContacts(store, householdID, people) {
       active: true,
       contact: true,
       contactID: guest.id,
-      sex: store.get("family-contact-sex", guest.id, householdID)?.sex,
+      sex: contactSex(store, householdID, guest.id),
     });
   }
   return keys;

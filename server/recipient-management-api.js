@@ -1,3 +1,4 @@
+import { saveContactSex } from "./family-relationships.js";
 import { sha256Hex } from "./digests.js";
 import { hostOnlyMode } from "./host-model.js";
 import { randomBytes } from "node:crypto";
@@ -162,13 +163,22 @@ export async function recipientManagementAPI(ctx) {
         household,
         existing,
       );
-      return store.put(
+      const saved = store.put(
         "guest",
         existing?.id || id(),
         household,
         next,
         existing ? value.version : undefined,
       );
+      if (session.role !== "host") {
+        if (value.sex !== undefined)
+          fail(403, "Only the host can edit this field.");
+        return saved;
+      }
+      return {
+        ...saved,
+        sex: saveContactSex(store, household, saved.id, value.sex),
+      };
     });
   });
   json(res, { children: result });

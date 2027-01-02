@@ -2159,12 +2159,17 @@ try {
       .locator('[data-action="edit-guest"][data-id="' + guest.id + '"]')
       .first()
       .click();
+    await page
+      .locator('form[data-form="guest"]')
+      .getByLabel("Sex", { exact: true })
+      .waitFor();
     await page.locator('[data-action="recipient-children"]').click();
     await page
       .locator('[name="childFirst"]')
       .first()
       .fill("Riley " + width);
     await page.locator('[name="childSuffix"]').first().fill("Jr.");
+    await page.locator('[name="childSex"]').first().selectOption("female");
     assert.equal(
       await page
         .locator('form[data-form="contact-children"] [name="last"]')
@@ -2336,21 +2341,40 @@ try {
   const member = history.locator("details[data-family-history-member]").first();
   await member.locator("summary").click();
   await member.getByText(/Spouse of/).waitFor();
-  const tree = member.locator("details[data-family-tree-path]").first();
-  await tree.locator("summary").click();
+  const tree = member.locator("details[data-family-tree-root]");
+  await tree.locator("summary").first().click();
   await tree
     .getByRole("heading", { name: "Spouse or partner", exact: true })
     .waitFor();
-  await tree
-    .locator("details[data-family-tree-path] > summary")
+  const original = await tree.locator(".pedigree-focus").textContent();
+  const partner = tree.locator(".pedigree-partners .pedigree-card").first();
+  const partnerName = await partner.textContent();
+  await partner.click();
+  assert.equal(
+    await tree.locator(".pedigree-focus").textContent(),
+    partnerName,
+  );
+  const childCard = tree
+    .locator(".pedigree-children .pedigree-card")
+    .filter({ hasText: "Jamie" });
+  await childCard.waitFor();
+  const centerBox = await tree.locator(".pedigree-focus").boundingBox();
+  const childBox = await childCard.boundingBox();
+  assert.ok(childBox.y > centerBox.y + centerBox.height);
+  const graph = await tree.locator(".pedigree-scroll").boundingBox();
+  const partnerBox = await tree
+    .locator(".pedigree-partners .pedigree-card")
     .first()
-    .click();
+    .boundingBox();
+  assert.ok(partnerBox.x + partnerBox.width <= graph.x + graph.width);
+
   await tree
-    .locator(
-      "details[data-family-tree-path][open] [data-family-tree-branches][data-loaded]",
-    )
-    .last()
-    .waitFor();
+    .locator(".pedigree-scroll")
+    .screenshot({ path: "test-results/family-tree-390.png" });
+  await tree
+    .getByRole("button", { name: "Previous person", exact: true })
+    .click();
+  assert.equal(await tree.locator(".pedigree-focus").textContent(), original);
   const historyBack = adminPage
     .locator("#top-navigation")
     .getByRole("button", { name: "Back", exact: true });

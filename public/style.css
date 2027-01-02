@@ -4117,3 +4117,193 @@ body :is(#app, #editor) .information-top-toolbar :is(button, select) {
 .browse-disclosure > .browse-row-actions {
   flex-wrap: wrap;
 }
+
+.family-pedigree {
+  --pedigree-line: color-mix(in srgb, var(--ink) 46%, transparent);
+  --pedigree-card-width: clamp(4.75rem, 24vw, 7.75rem);
+  --pedigree-gap: 0.85rem;
+  margin-block: 0.65rem;
+}
+
+.pedigree-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--pedigree-line);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--ink) 4%, var(--bg));
+}
+
+.pedigree-diagram {
+  display: grid;
+  justify-items: center;
+  min-width: 100%;
+  width: max-content;
+  padding: 1.2rem 0.85rem 0.85rem;
+  margin-inline: auto;
+}
+
+.pedigree-diagram h3 {
+  margin: 0 0 0.35rem;
+  font:
+    600 0.75rem/1.2 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.pedigree-center {
+  display: grid;
+  grid-template-columns: 1fr var(--pedigree-card-width) 1fr;
+  align-items: stretch;
+  position: relative;
+}
+
+.pedigree-focus {
+  grid-column: 2;
+  box-shadow: inset 0 0 0 2px var(--pedigree-line);
+}
+
+.pedigree-partners {
+  display: grid;
+  gap: 0.35rem;
+  position: relative;
+  padding-inline-start: var(--pedigree-gap);
+}
+
+body #app .pedigree-partners h3 {
+  position: absolute;
+  inset-inline: var(--pedigree-gap) 0;
+  bottom: 100%;
+  margin-bottom: 0.2rem;
+  font-size: 0.65rem;
+  white-space: nowrap;
+  font-family: system-ui, sans-serif;
+}
+.pedigree-center:has(.pedigree-partners) {
+  min-width: calc(3 * var(--pedigree-card-width) + 2 * var(--pedigree-gap));
+}
+
+body #app .pedigree-card {
+  display: grid;
+  place-items: center;
+  width: var(--pedigree-card-width);
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--pedigree-line);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    600 0.85rem/1.2 system-ui,
+    sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#app button.pedigree-card:hover {
+  border-color: var(--ink);
+}
+
+.pedigree-generation ul {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pedigree-generation li {
+  position: relative;
+  padding-inline: calc(var(--pedigree-gap) / 2);
+}
+
+.pedigree-generation li::before,
+.pedigree-generation li::after,
+.pedigree-generation::after,
+.pedigree-children::before,
+.pedigree-partners::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.pedigree-generation {
+  position: relative;
+}
+
+.pedigree-parents {
+  padding-bottom: 1.45rem;
+}
+
+.pedigree-parents li::before,
+.pedigree-children li::before {
+  inset-inline-start: 50%;
+  height: 0.7rem;
+  border-inline-start: 1px solid var(--pedigree-line);
+}
+
+.pedigree-parents li::before {
+  top: 100%;
+}
+
+.pedigree-generation li::after {
+  inset-inline: 0;
+  border-top: 1px solid var(--pedigree-line);
+}
+
+.pedigree-generation li:first-child::after {
+  inset-inline-start: 50%;
+}
+
+.pedigree-generation li:last-child::after {
+  inset-inline-end: 50%;
+}
+
+.pedigree-parents li::after {
+  top: calc(100% + 0.7rem);
+}
+
+.pedigree-parents::after,
+.pedigree-children::before {
+  inset-inline-start: 50%;
+  height: 0.75rem;
+  border-inline-start: 1px solid var(--pedigree-line);
+}
+
+.pedigree-parents::after {
+  bottom: 0;
+}
+
+.pedigree-children {
+  padding-top: 1.45rem;
+}
+
+.pedigree-children h3 {
+  position: absolute;
+  top: 0.15rem;
+  left: calc(50% + 0.4rem);
+  white-space: nowrap;
+}
+
+.pedigree-children::before {
+  top: 0;
+}
+
+.pedigree-children::after {
+  content: none;
+}
+
+.pedigree-children li::before {
+  bottom: 100%;
+}
+
+.pedigree-children li::after {
+  bottom: calc(100% + 0.7rem);
+}
+
+.pedigree-partners::before {
+  top: 50%;
+  inset-inline-start: 0;
+  width: var(--pedigree-gap);
+  border-top: 2px solid var(--pedigree-line);
+}
